@@ -1,0 +1,6 @@
+-r ../requirements.txt
+
+# Desktop-only release tooling and the managed Hermes ACP runtime. Keeping
+# these out of the server requirements avoids shipping Hermes to hosted AHub.
+pyinstaller==6.22.3
+hermes-agent[acp]>=0.13.0

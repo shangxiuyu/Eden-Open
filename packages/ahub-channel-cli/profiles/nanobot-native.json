@@ -1,0 +1,24 @@
+{
+  "name": "nanobot-native",
+  "description": "Install AHub as a native nanobot channel/bus adapter.",
+  "priority": 100,
+  "detect": ["nanobotTree", "nanobotModule"],
+  "runtime": {
+    "kind": "nanobot",
+    "adapter": "native_channel"
+  },
+  "capabilities": {
+    "native_agent": true,
+    "tools": true,
+    "memory": true,
+    "streaming": true,
+    "proactive_push": true
+  },
+  "contextPolicy": {
+    "historyOwner": "ahub",
+    "inboundContext": "current_turn",
+    "durableOutboundOnly": true,
+    "progressVisible": false,
+    "reasoningVisible": false
+  }
+}

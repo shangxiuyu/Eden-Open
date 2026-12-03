@@ -1,0 +1,67 @@
+{
+  "version": "2026.10.06",
+  "chatbots": [
+    {
+      "name": "DeepSeek",
+      "url": "https://chat.deepseek.com",
+      "description": "DeepSeek 官方网页版，国产开源推理模型，思维链全程可见+代码数学能力突出，成本极低"
+    },
+    {
+      "name": "ChatGPT",
+      "url": "https://chatgpt.com",
+      "description": "OpenAI 官方网页版，插件/GPTs 生态最成熟，联网搜索与多模态能力最全面"
+    },
+    {
+      "name": "Claude",
+      "url": "https://claude.ai/new",
+      "description": "Anthropic 官方网页版，独家 Artifacts 可视化面板+超强代码/长文写作能力，业界公认最会写代码的对话模型"
+    },
+    {
+      "name": "Gemini",
+      "url": "https://gemini.google.com/app",
+      "description": "Google 官方网页版，原生打通搜索/Gmail/Workspace/YouTube，实时联网信息最新最全"
+    },
+    {
+      "name": "通义千问",
+      "url": "https://tongyi.aliyun.com/qianwen/",
+      "description": "阿里官方网页版，打通淘宝/钉钉/高德生态，电商选品与企业办公场景知识是独有优势"
+    },
+    {
+      "name": "Kimi",
+      "url": "https://kimi.moonshot.cn/",
+      "description": "月之暗面官方网页版，独家 200 万字超长上下文，一次性啃完整本书/长合同是它的招牌能力"
+    },
+    {
+      "name": "豆包",
+      "url": "https://www.doubao.com/chat/",
+      "description": "字节官方网页版，打通抖音内容生态+语音实时对话体验最流畅，C 端产品打磨最细"
+    },
+    {
+      "name": "元宝",
+      "url": "https://yuanbao.tencent.com/",
+      "description": "腾讯官方网页版，独家打通微信生态——能读公众号文章、搜微信内容，这是其他 AI 都做不到的"
+    },
+    {
+      "name": "小红书点点",
+      "url": "https://www.xiaohongshu.com/ai_chat",
+      "description": "小红书官方网页版，打通海量生活笔记与真实经验，专注旅游攻略、美食穿搭与生活决策搜索"
+    },
+    {
+      "name": "什么值得买·海纳",
+      "url": "https://ai.zhidemai.com/haina",
+      "avatar": "/avatars/smzdm.png",
+      "description": "什么值得买官方 AI 消费助手（海纳 Agent），基于全网消费大模型与消费数据，专注好价搜索、商品对比与选购决策"
+    },
+    {
+      "name": "OpenMAIC",
+      "url": "https://open.maic.chat/",
+      "avatar": "/avatars/openmaic.png",
+      "description": "清华 OpenMAIC 开源多智能体交互课堂，上传教材或输入主题即可生成多智能体沉浸式互动教学体验"
+    },
+    {
+      "name": "Grok",
+      "url": "https://grok.com",
+      "description": "xAI 官方网页版，实时整合 X (Twitter) 全球突发资讯与无拘束推理能力"
+    }
+  ]
+}

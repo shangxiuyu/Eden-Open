@@ -1,0 +1,174 @@
+# External agents installed from GitHub
+external_agents/*
+!external_agents/README.md
+!external_agents/registry.yaml
+
+# Logging
+*.log
+
+# Caches and temporary files
+__pycache__/
+.pycache-check/
+.pytest_cache/
+.DS_Store
+/.venv-build/
+/.build/
+/.ahub_server.pid
+/.archive_mini_programs/
+*_history.json
+*_sessions.json
+
+# Databases
+*.db
+*.db.bak*
+*.db.backup*
+*.db-shm
+*.db-wal
+*.sqlite-shm
+*.sqlite-wal
+
+# Frontend
+ahub/frontend/node_modules/
+ahub/frontend/.vite_cache/
+.vite_cache/
+ahub/frontend/dist/
+frontend_bundle/
+
+# Desktop
+ahub-desktop/node_modules/
+ahub-desktop/dist/
+ahub-desktop/backend-runtime/
+ahub-desktop/ahub.yaml
+ahub-desktop/llm_config.yaml
+# Standalone Node runtime bundled into the release as Resources/bin/node. It is
+# a ~95 MB prebuilt binary that release builds copy in; commit it and every
+# clone pays for it forever.
+ahub-desktop/bin/node
+
+# Mobile
+ahub-mobile/node_modules/
+ahub-mobile/.expo/
+ahub-mobile/dist/
+ahub-mobile/web-build/
+ahub-mobile/ios/
+ahub-mobile/android/
+
+# Environment Variables
+.env
+# The cloud gateway's own env file. Lives on the VPS outside the repo, but a
+# developer following the deployment guide locally must not be able to commit
+# it: it holds XORPAY_APP_SECRET, which is the only thing guarding the payment
+# callback.
+app.env
+eden_cloud_account.json*
+# This device's identity key. Whoever holds it holds the account, and during
+# development it lands in the repo root next to the cache above.
+eden_device_key
+eden_device_key.tmp
+*.orig
+
+# Runtime LLM config (may contain real API keys) — use llm_config.example.yaml as template
+/llm_config.yaml
+
+# Official-account articles published at runtime (agent output, not source).
+# The articles/<agent_id>/ tree is auto-created by ArticlePublisher on startup.
+/articles/
+
+# Personal / scratch notes (not part of the project)
+鸭先知_*.md
+下水日记_*.md
+water-temperature-report-plan.md
+extracted_edits.txt
+session_details_all_edits.txt
+step_807_command.txt
+profile.md
+朋友圈/
+自我定位/
+ChatGPT Image*.png
+/analyze_tension.py
+/clean_residual.py
+/compose_flawless.py
+/create_flawless_apple_wave.py
+/export_svg_masterpiece.py
+/extract_and_warp_strawberry.py
+/fine_tune_yellow_cashew.py
+/fit_strawberry_curves.py
+/fix_*.py
+/generate_*.py
+/get_straw_contour.py
+/inspect_strawberry_shapes.py
+/measure_strawberry_bounds.py
+/polar_harmonic_transplant.py
+/polish_masterpiece.py
+/render_*.html
+/render_*.py
+/scratch_*.py
+/test_clean_inpaint.py
+/test_matte_extraction.py
+/test_perfect_blend.py
+/test_pure_layer_composite.py
+/test_solid_bleed.py
+/test_tps_warp.py
+/trace_vector_smooth.py
+/transplant_*.py
+/*.svg
+
+# Runtime: user-uploaded chat attachments (images/files), not source
+uploads/
+
+# Runtime: mini-program backend data (SQLite libraries, uploaded audio), not source
+mini_programs/*/data/
+mini_programs/*/dist/
+
+# Channel package dependencies (installed deps, not source)
+packages/*/node_modules/
+
+# Config backups
+ahub.yaml.bak-*
+*.bak
+*.bak.*
+
+# Local recovery data; never part of a source release.
+/Eden-app-backups/
+/tree/
+/八爪鱼.png
+/登录.png
+/*.png
+
+# Local desktop development state
+.ahub/
+/.eden-dev/
+/.pi/
+/.skill/
+/dist/
+
+# Pi sidecar dependencies are installed from its lockfile.
+/ahub/pi_runtime/node_modules/
+
+# Local credentials and runtime storage
+/.flyai/
+/.npm/
+/.wechat-cli
+/public/
+/shared/
+/.bgm/
+/.promo_build/
+/.temp_shots/
+/eden-remotion/
+/build_eden_promo.py
+/eden_cloud_hubs.json
+/eden_cloud_data/
+
+# Local development symlinks in .agents/skills
+.agents/skills/brain-gym-mentor
+.agents/skills/frame-loom
+.agents/skills/guizang-product-video-skill
+.agents/skills/**/config.json
+.agents/skills/**/xiaoyuzhou_config.json
+.agents/skills/**/jike_config.json
+*xiaoyuzhou_config.json
+.agents/skills/**/data
+.agents/skills/**/data/**
+.agents/skills/**/.env
+
+

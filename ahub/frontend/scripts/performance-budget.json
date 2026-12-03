@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "routes": {
+    "login": { "maxGzipBytes": 197055 },
+    "chatroom": { "maxGzipBytes": 304061 }
+  },
+  "initialJavaScript": {
+    "maxBytes": 505989,
+    "maxGzipBytes": 163276
+  }
+}

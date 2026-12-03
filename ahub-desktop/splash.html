@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eden</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      background-color: #faf8f5;
+      color: #2c2420;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 核心小弹窗卡片：居中聚集，自然比例 */
+    .modal-card {
+      width: 360px;
+      height: 480px;
+      background-color: #faf8f5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .drag-header {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 40px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 0 12px;
+      -webkit-app-region: drag;
+    }
+
+    .close-btn {
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      color: #8c827a;
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+      background: transparent;
+      border: none;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .close-btn:hover {
+      background: rgba(0, 0, 0, 0.05);
+      color: #2c2420;
+    }
+
+    .content-container {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .avatar-box {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: #fbf6ee;
+      border: 1px solid #ebdccb;
+      box-shadow: 0 4px 14px rgba(185, 125, 77, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .avatar-box img {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+    }
+
+    .title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #2c2420;
+    }
+
+    .subtitle {
+      margin-top: 4px;
+      font-size: 12px;
+      color: #8c827a;
+    }
+
+    .form-area {
+      margin-top: 24px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #665c55;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .input-wrapper {
+      height: 44px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      border-radius: 12px;
+      border: 1px solid #e0dad2;
+      background: #ffffff;
+      padding: 0 12px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+    }
+
+    .input-inner {
+      width: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 14px;
+      font-weight: 500;
+      color: #2c2420;
+    }
+
+    .input-inner::placeholder {
+      color: #a89e96;
+    }
+
+    .btn-wrapper {
+      padding-top: 4px;
+    }
+
+    .action-btn {
+      height: 44px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 12px;
+      background: #b97d4d;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      border: none;
+      box-shadow: 0 4px 14px rgba(185, 125, 77, 0.28);
+      cursor: default;
+      opacity: 0.88;
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="modal-card">
+    <div class="drag-header">
+      <button class="close-btn" onclick="window.close()" title="关闭">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="content-container">
+      <div class="avatar-box">
+        <img src="icon.png" alt="Eden Logo" id="avatar-img" />
+      </div>
+      <h1 class="title">连接本地设备</h1>
+      <p class="subtitle">设备即账号 · 本地数据随行</p>
+
+      <div class="form-area">
+        <div>
+          <div class="field-label">
+            <span>用户名</span>
+          </div>
+          <div class="input-wrapper">
+            <input
+              type="text"
+              class="input-inner"
+              placeholder="正在检测本地设备..."
+              disabled
+              id="username-input"
+            />
+          </div>
+        </div>
+
+        <div class="btn-wrapper">
+          <div class="action-btn" id="action-btn">
+            <div class="spinner" id="spinner"></div>
+            <span id="status-text">正在唤醒本地服务...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tips = [
+      "正在唤醒本地服务...",
+      "与智能体世界对接中..."
+    ];
+    let index = 0;
+    const textEl = document.getElementById("status-text");
+    setInterval(() => {
+      index = (index + 1) % tips.length;
+      if (textEl && !textEl.textContent.includes("失败") && !textEl.textContent.includes("超时")) {
+        textEl.textContent = tips[index];
+      }
+    }, 3500);
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "hermes-acp",
+  "description": "Connect Hermes to AHub through its ACP server.",
+  "priority": 80,
+  "detect": ["hermesCli", "hermesProject", "acp"],
+  "runtime": {
+    "kind": "hermes",
+    "adapter": "acp_bridge"
+  },
+  "capabilities": {
+    "native_agent": true,
+    "tools": true,
+    "memory": true,
+    "streaming": true,
+    "proactive_push": false
+  }
+}

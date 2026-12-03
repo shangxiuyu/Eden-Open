@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ahub-channel-sdk"
+version = "0.1.0"
+description = "Connect any agent to AHub as a channel (AHub Channel Protocol v1) — inbound chat + streaming + proactive push."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "AHub" }]
+keywords = ["ahub", "agent", "channel", "chatbot", "websocket"]
+dependencies = ["websockets>=11"]
+
+[project.urls]
+Spec = "https://github.com/your-org/ahub/blob/main/AHUB_CHANNEL_PROTOCOL.md"
+
+[tool.setuptools]
+py-modules = ["ahub_channel"]

@@ -1,0 +1,94 @@
+{
+  "name": "Word",
+  "app_id": "doc",
+  "version": "3.1.0",
+  "icon": "assets/icon.svg",
+  "description": "Word 文档与公文工作台，支持 A4 沉浸排版、富文本编辑、Markdown 解析与 .docx 导入导出",
+  "author": {
+    "userId": "ahub-team",
+    "name": "AHub Office Team"
+  },
+  "backend": {
+    "command": "python3 server.py",
+    "healthPath": "/health"
+  },
+  "stateSchema": {
+    "type": "object",
+    "properties": {
+      "active_doc_id": { "type": "string", "description": "当前激活的文档ID" },
+      "documents": { "type": "array", "description": "所有文档列表" }
+    }
+  },
+  "actions": [],
+  "scenarios": [
+    {
+      "id": "write",
+      "title": "新建并起草公文/方案",
+      "description": "为用户自动创建排版优雅的 Word 公文文档",
+      "maps_to": ["create_document"]
+    },
+    {
+      "id": "read",
+      "title": "查看所有公文列表与当前内容",
+      "description": "读取用户的 Word 公文列表或当前正在编辑的文档",
+      "maps_to": ["list_documents", "get_active_doc"]
+    },
+    {
+      "id": "append",
+      "title": "向文档追加或润色内容",
+      "description": "向当前公文追加章节段落",
+      "maps_to": ["append_document_content"]
+    }
+  ],
+  "apiActions": [
+    {
+      "name": "list_documents",
+      "description": "获取当前所有 Word 文档公文列表",
+      "method": "GET",
+      "path": "/api/documents",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "get_active_doc",
+      "description": "获取当前正在编辑的 Word 文档内容",
+      "method": "GET",
+      "path": "/api/active",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "create_document",
+      "description": "新建一份 Word 公文方案或文章文档，并持久化保存",
+      "method": "POST",
+      "path": "/api/documents",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "description": "文档标题（如 架构升级方案.docx）" },
+          "content": { "type": "string", "description": "文档正文（支持 HTML 富文本与多级标题）" },
+          "summary": { "type": "string", "description": "文档简短摘要" }
+        },
+        "required": ["title"]
+      }
+    },
+    {
+      "name": "append_document_content",
+      "description": "向指定 Word 文档更新或追加内容",
+      "method": "PUT",
+      "path": "/api/documents/{doc_id}",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "doc_id": { "type": "string", "description": "文档ID" },
+          "content": { "type": "string", "description": "更新的正文内容" }
+        },
+        "required": ["doc_id", "content"]
+      }
+    }
+  ]
+}

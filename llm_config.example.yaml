@@ -1,0 +1,44 @@
+# Copy this file to `llm_config.yaml` and fill in your own credentials.
+# `llm_config.yaml` is git-ignored so your real API keys never get committed.
+#
+# Two ways to provide a key per provider:
+#   1. api_key:      put the key directly (kept local, never committed)
+#   2. api_key_env:  name of an environment variable to read the key from (recommended)
+
+llm_providers:
+  DeepSeek:
+    api_key: sk-your-deepseek-api-key
+    api_key_env: DEEPSEEK_API_KEY
+    base_url: https://api.deepseek.com/v1
+    default: true
+    description: DeepSeek AI (系统内置·开箱即用)
+    enabled: true
+    model: deepseek-v4-flash
+    provider: deepseek
+  minimax:
+    api_key: null
+    api_key_env: MINIMAX_API_KEY
+    base_url: https://api.minimax.chat/v1
+    default: false
+    description: MiniMax
+    enabled: true
+    model: MiniMax-M2.1
+    provider: minimax
+  openai:
+    api_key: null
+    api_key_env: OPENAI_API_KEY
+    base_url: null
+    default: false
+    description: OpenAI GPT-4o
+    enabled: true
+    model: gpt-4o
+    provider: openai
+  qwen:
+    api_key: null
+    api_key_env: DASHSCOPE_API_KEY
+    base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+    default: false
+    description: Alibaba Qwen
+    enabled: true
+    model: qwen-plus
+    provider: openai

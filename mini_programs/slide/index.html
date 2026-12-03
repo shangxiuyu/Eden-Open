@@ -1,0 +1,2617 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>智演 PPT · Eden Code as Design 原生演示工坊</title>
+  <style>
+    /* ==========================================================================
+       Eden Design System (伊甸园统一设计规范 · 智演 PPT 专属视觉系统)
+       Deep Pure Dark · Hermes Amber & Indigo · Pure SVG Icons · macOS Safe Padding
+       ========================================================================== */
+    :root, body.theme-dark {
+      --bg-base: #09090b;
+      --bg-card: #121215;
+      --bg-surface: #18181c;
+      --bg-hover: #222228;
+      --bg-input: #141418;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-subtle: rgba(255, 255, 255, 0.04);
+      --border-focus: #f97316;
+
+      /* PPT 专属高级主题色：琥珀金橙与科技微光 */
+      --primary: #f97316;
+      --primary-hover: #fb923c;
+      --primary-dim: rgba(249, 115, 22, 0.15);
+      --primary-border: rgba(249, 115, 22, 0.35);
+
+      --accent-cyan: #38bdf8;
+      --accent-indigo: #6366f1;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --danger: #ef4444;
+      --success: #10b981;
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+      --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.55);
+      --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.7);
+
+      --stage-bg: #060608;
+      --stage-grid: rgba(255, 255, 255, 0.05);
+      --stage-glow: rgba(249, 115, 22, 0.04);
+      --sandbox-bg: #09090b;
+      --sandbox-shadow: 0 25px 70px -10px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      --thumb-card-bg: #09090b;
+      --thumb-preview-bg: linear-gradient(180deg, #111114 0%, #09090b 100%);
+      --code-bg: #09090b;
+      --code-color: #38bdf8;
+      --toast-bg: rgba(24, 24, 28, 0.95);
+      --thumb-scale: 0.09167;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", Roboto, "Microsoft YaHei", sans-serif;
+    }
+
+    body.theme-light {
+      --bg-base: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-surface: #f1f5f9;
+      --bg-hover: #e2e8f0;
+      --bg-input: #ffffff;
+      --border: #e2e8f0;
+      --border-subtle: #f1f5f9;
+      --border-focus: #ea580c;
+
+      --primary: #ea580c;
+      --primary-hover: #c2410c;
+      --primary-dim: rgba(234, 88, 12, 0.08);
+      --primary-border: rgba(234, 88, 12, 0.28);
+
+      --accent-cyan: #0284c7;
+      --accent-indigo: #4f46e5;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --danger: #ef4444;
+      --success: #10b981;
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.12);
+
+      --stage-bg: #f1f5f9;
+      --stage-grid: rgba(0, 0, 0, 0.05);
+      --stage-glow: rgba(234, 88, 12, 0.03);
+      --sandbox-bg: #ffffff;
+      --sandbox-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.08);
+      --thumb-card-bg: #ffffff;
+      --thumb-preview-bg: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+      --code-bg: #1e293b;
+      --code-color: #38bdf8;
+      --toast-bg: rgba(255, 255, 255, 0.98);
+    }
+
+    body.theme-light .brand-section { color: #0f172a; }
+    body.theme-light .stage-page-title { color: #0f172a; }
+    body.theme-light .modal-title { color: #0f172a; }
+    body.theme-light .notes-textarea { color: #0f172a; }
+    body.theme-light .toast-card { color: #0f172a; border-color: rgba(234, 88, 12, 0.35); box-shadow: var(--shadow-md); }
+    body.theme-light .doc-tab:hover { background: #e2e8f0; color: #0f172a; border-color: #cbd5e1; }
+    body.theme-light .btn:hover { background: #e2e8f0; color: #0f172a; border-color: #cbd5e1; }
+    body.theme-light .btn-icon:hover { background: #e2e8f0; color: #0f172a; border-color: #cbd5e1; }
+    body.theme-light .thumb-item:hover { background: rgba(0, 0, 0, 0.04); }
+    body.theme-light .thumb-del-btn { background: rgba(255, 255, 255, 0.95); color: #64748b; border: 1px solid #cbd5e1; box-shadow: var(--shadow-sm); }
+    body.theme-light .sync-status-indicator { background: rgba(0, 0, 0, 0.04); }
+    body.theme-light .modal-overlay { background: rgba(15, 23, 42, 0.45); }
+    body.theme-light .image-empty-placeholder { border-color: rgba(0, 0, 0, 0.15); color: #64748b; }
+    body.theme-light .image-empty-placeholder:hover { border-color: var(--primary); color: var(--primary); background: rgba(234, 88, 12, 0.04); }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background: var(--bg-base);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* SVG Icon Helper */
+    .svg-icon {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+
+    /* Common Top Header */
+    header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      height: 48px;
+      min-height: 48px;
+      padding: 0 16px 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 40;
+      flex-shrink: 0;
+      -webkit-app-region: drag;
+    }
+
+    /* macOS Traffic Light Safe Spacer */
+    .macos-traffic-light-spacer {
+      display: none;
+      width: 68px;
+      height: 100%;
+      flex-shrink: 0;
+    }
+
+    @media screen and (min-width: 500px) {
+      body.is-mac-window .macos-traffic-light-spacer {
+        display: block;
+      }
+    }
+
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 13.5px;
+      color: #ffffff;
+      cursor: pointer;
+      white-space: nowrap;
+      -webkit-app-region: no-drag;
+    }
+
+    .brand-icon-box {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(249, 115, 22, 0.4);
+    }
+
+    .brand-badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      background: rgba(249, 115, 22, 0.18);
+      border: 1px solid rgba(249, 115, 22, 0.35);
+      color: #fb923c;
+      padding: 2px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+    }
+
+    /* Doc Tabs in Header */
+    .doc-tabs-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      flex: 1;
+      max-width: 52%;
+      scrollbar-width: none;
+      -webkit-app-region: no-drag;
+      padding: 2px 0;
+    }
+    .doc-tabs-wrapper::-webkit-scrollbar { display: none; }
+
+    .doc-tab {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 7px;
+      background: var(--bg-surface);
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      transition: all 0.15s ease;
+      max-width: 220px;
+    }
+    .doc-tab:hover {
+      background: var(--bg-hover);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+    .doc-tab.active {
+      background: rgba(249, 115, 22, 0.12);
+      color: #fb923c;
+      border-color: var(--primary-border);
+      font-weight: 600;
+      box-shadow: 0 0 10px rgba(249, 115, 22, 0.12);
+    }
+    .doc-tab-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .doc-tab-close {
+      width: 14px;
+      height: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 3px;
+      color: var(--text-dim);
+      transition: all 0.1s;
+    }
+    .doc-tab-close:hover {
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--danger);
+    }
+
+    /* Live Sync Status Pill */
+    .sync-status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-dim);
+      background: rgba(255, 255, 255, 0.03);
+      padding: 4px 8px;
+      border-radius: 20px;
+      border: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.8);
+      animation: pulseDot 2.2s infinite ease-in-out;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 0.5; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+
+    /* Premium Eden Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+      outline: none;
+    }
+    .btn:hover {
+      background: var(--bg-hover);
+      border-color: rgba(255, 255, 255, 0.15);
+      color: #fff;
+    }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(249, 115, 22, 0.3);
+    }
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+    .btn-accent {
+      background: rgba(249, 115, 22, 0.12);
+      border-color: var(--primary-border);
+      color: #fb923c;
+    }
+    .btn-accent:hover {
+      background: rgba(249, 115, 22, 0.22);
+      color: #fdba74;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.1);
+      border-color: rgba(239, 68, 68, 0.25);
+      color: #f87171;
+    }
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: #ef4444;
+      color: #fff;
+    }
+
+    /* Main Container Layout */
+    .app-body {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Left Thumbnails Sidebar */
+    .slide-sidebar {
+      width: 230px;
+      min-width: 230px;
+      background: var(--bg-card);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sidebar-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sidebar-actions {
+      display: flex;
+      gap: 5px;
+    }
+    .btn-icon {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 5px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .btn-icon:hover {
+      background: var(--bg-hover);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .thumb-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--bg-hover) transparent;
+    }
+    .thumb-list::-webkit-scrollbar { width: 5px; }
+    .thumb-list::-webkit-scrollbar-thumb { background: var(--bg-hover); border-radius: 4px; }
+
+    .thumb-item {
+      display: flex;
+      gap: 8px;
+      cursor: pointer;
+      border-radius: 8px;
+      padding: 5px;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+    .thumb-item:hover { background: rgba(255, 255, 255, 0.03); }
+    .thumb-item.active { background: rgba(249, 115, 22, 0.08); }
+
+    .thumb-index {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      width: 16px;
+      text-align: right;
+      padding-top: 6px;
+    }
+    .thumb-item.active .thumb-index { color: #fb923c; }
+
+    .thumb-card {
+      flex: 1;
+      aspect-ratio: 16 / 9;
+      background: var(--thumb-card-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.15s ease;
+    }
+    .thumb-item.active .thumb-card {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.35);
+    }
+
+    .thumb-badge {
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      font-size: 8px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      z-index: 4;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+      pointer-events: none;
+    }
+    .badge-html {
+      background: rgba(99, 102, 241, 0.35);
+      border: 1px solid rgba(99, 102, 241, 0.5);
+      color: #c7d2fe;
+    }
+    .badge-image {
+      background: rgba(56, 189, 248, 0.35);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #7dd3fc;
+    }
+
+    .thumb-stage-viewport {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background: var(--sandbox-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .thumb-mini-frame {
+      width: 1920px;
+      height: 1080px;
+      border: none;
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      transform: scale(var(--thumb-scale, 0.09167));
+      pointer-events: none;
+      user-select: none;
+      background: transparent;
+    }
+
+    .thumb-preview-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      user-select: none;
+    }
+    .thumb-preview-img.image-fit-cover {
+      object-fit: cover;
+    }
+
+    .thumb-empty-placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: var(--text-dim);
+      font-size: 9.5px;
+      font-weight: 600;
+      background: var(--thumb-preview-bg);
+      pointer-events: none;
+    }
+
+    .thumb-del-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(0, 0, 0, 0.8);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      width: 20px;
+      height: 20px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 5;
+      transition: all 0.1s;
+    }
+    .thumb-item:hover .thumb-del-btn { display: flex; }
+    .thumb-del-btn:hover {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+
+    /* Center Main Stage */
+    .slide-stage-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--stage-bg);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Sub Toolbar */
+    .stage-toolbar {
+      height: 44px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .stage-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .stage-page-title {
+      font-weight: 600;
+      color: #fff;
+      max-width: 380px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    .stage-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Matrix Sandbox Viewport Container with Canvas Grid */
+    .stage-canvas-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 28px;
+      position: relative;
+      background-color: var(--stage-bg);
+      background-image: 
+        radial-gradient(var(--stage-grid) 1px, transparent 1px),
+        radial-gradient(ellipse at 50% 50%, var(--stage-glow) 0%, transparent 80%);
+      background-size: 24px 24px, 100% 100%;
+    }
+
+    /* The 1920x1080 Physical Coordinate Frame */
+    .slide-sandbox-frame {
+      width: 1920px;
+      height: 1080px;
+      position: absolute;
+      transform-origin: center center;
+      background: var(--sandbox-bg);
+      border-radius: 14px;
+      box-shadow: var(--sandbox-shadow);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: text;
+    }
+
+    /* Image Slide Rendering */
+    .slide-image-wrapper {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background: #09090b;
+    }
+    .slide-image-wrapper img {
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      user-select: none;
+    }
+    .image-fit-contain img { object-fit: contain; }
+    .image-fit-cover img { object-fit: cover; }
+
+    .image-empty-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      color: #94a3b8;
+      font-size: 24px;
+      cursor: pointer;
+      width: 80%;
+      height: 70%;
+      border: 3px dashed rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      transition: all 0.2s ease;
+    }
+    .image-empty-placeholder:hover {
+      border-color: var(--primary);
+      color: #fff;
+      background: rgba(249, 115, 22, 0.03);
+    }
+
+    /* Bottom Speaker Notes Drawer */
+    .notes-drawer {
+      height: 135px;
+      min-height: 38px;
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      transition: height 0.2s ease;
+      flex-shrink: 0;
+    }
+    .notes-drawer.collapsed {
+      height: 38px;
+    }
+    .notes-header {
+      height: 38px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      background: var(--bg-surface);
+    }
+    .notes-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .notes-textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      padding: 10px 16px;
+      color: #f1f5f9;
+      font-size: 13px;
+      line-height: 1.6;
+      font-family: var(--font-sans);
+      resize: none;
+    }
+    .notes-textarea::placeholder {
+      color: var(--text-dim);
+    }
+
+    /* Fullscreen Presenter Mode */
+    body.is-presenting header,
+    body.is-presenting .slide-sidebar,
+    body.is-presenting .stage-toolbar,
+    body.is-presenting .notes-drawer {
+      display: none !important;
+    }
+    body.is-presenting .stage-canvas-container {
+      padding: 0 !important;
+      background: #000000 !important;
+    }
+    body.is-presenting .slide-sandbox-frame {
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+
+    .presenter-controls {
+      display: none;
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(18, 18, 21, 0.85);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      padding: 6px 14px;
+      gap: 12px;
+      align-items: center;
+      z-index: 100;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+    body.is-presenting .presenter-controls {
+      display: flex;
+    }
+
+    .presenter-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.15s ease;
+    }
+    .presenter-btn:hover {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .presenter-page-indicator {
+      font-size: 12px;
+      font-weight: 700;
+      color: #94a3b8;
+      min-width: 60px;
+      text-align: center;
+    }
+
+    /* Modal Styles */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .modal-overlay.active {
+      display: flex;
+    }
+    .modal-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 860px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal-body {
+      padding: 16px 20px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+    }
+    .code-textarea {
+      flex: 1;
+      min-height: 380px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      color: var(--code-color);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      resize: none;
+      outline: none;
+    }
+    .modal-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* Toast Notification */
+    .toast-container {
+      position: fixed;
+      top: 60px;
+      right: 20px;
+      z-index: 300;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .toast-card {
+      background: rgba(24, 24, 28, 0.95);
+      border: 1px solid var(--primary-border);
+      backdrop-filter: blur(16px);
+      padding: 10px 16px;
+      border-radius: 8px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #fff;
+      animation: toastIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: auto;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Hidden File Input */
+    #imageFileInput { display: none; }
+
+    /* ==========================================================================
+       Home Presentation Dashboard (All PPT List View)
+       ========================================================================== */
+    .home-dashboard-view {
+      flex: 1;
+      overflow-y: auto;
+      background-color: var(--stage-bg);
+      background-image: 
+        radial-gradient(var(--stage-grid) 1px, transparent 1px),
+        radial-gradient(ellipse at 50% 15%, var(--stage-glow) 0%, transparent 80%);
+      background-size: 24px 24px, 100% 100%;
+      padding: 32px 48px 64px 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      scrollbar-width: thin;
+      scrollbar-color: var(--bg-hover) transparent;
+      animation: fadeInDashboard 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes fadeInDashboard {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .home-dashboard-container {
+      width: 100%;
+      max-width: 1360px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .home-banner {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .home-banner-info {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .home-banner-title-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .home-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.3px;
+    }
+    .home-badge {
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--primary-dim);
+      border: 1px solid var(--primary-border);
+      color: var(--primary);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    .home-subtitle {
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    .home-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .search-input-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 250px;
+    }
+    .search-input-box input {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 30px 7px 32px;
+      font-size: 12.5px;
+      color: var(--text);
+      outline: none;
+      transition: all 0.15s ease;
+      box-shadow: var(--shadow-sm);
+    }
+    .search-input-box input:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 2px var(--primary-dim);
+    }
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      color: var(--text-dim);
+      pointer-events: none;
+      width: 14px;
+      height: 14px;
+    }
+    .clear-search-btn {
+      position: absolute;
+      right: 8px;
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 11px;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .clear-search-btn:hover {
+      color: var(--text);
+      background: var(--bg-hover);
+    }
+
+    /* Grid Layout */
+    .home-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 22px;
+      width: 100%;
+    }
+
+    /* Create New Card */
+    .create-ppt-card {
+      aspect-ratio: 16 / 10.5;
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.015);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      color: var(--text-dim);
+    }
+    .create-ppt-card:hover {
+      border-color: var(--primary);
+      background: var(--primary-dim);
+      color: var(--primary);
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-md);
+    }
+    .create-ppt-icon-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    .create-ppt-card:hover .create-ppt-icon-box {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 4px 14px rgba(249, 115, 22, 0.4);
+    }
+
+    /* PPT Item Card */
+    .ppt-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      position: relative;
+    }
+    .ppt-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--primary-border);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .ppt-card-cover {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: var(--sandbox-bg);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid var(--border);
+    }
+    .ppt-card-cover-scaler {
+      width: 1920px;
+      height: 1080px;
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      pointer-events: none;
+      user-select: none;
+    }
+    .ppt-card-cover iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      pointer-events: none;
+      background: transparent;
+    }
+
+    /* Quick Action Overlays on Card */
+    .ppt-card-actions {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      display: flex;
+      gap: 6px;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: all 0.15s ease;
+      z-index: 10;
+    }
+    .ppt-card:hover .ppt-card-actions {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .card-action-btn {
+      padding: 5px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: 6px;
+      background: rgba(18, 18, 21, 0.9);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .card-action-btn:hover {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .card-action-btn.btn-del:hover {
+      background: var(--danger);
+      border-color: var(--danger);
+    }
+
+    /* Card Meta Content */
+    .ppt-card-info {
+      padding: 12px 14px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ppt-card-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ppt-card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-dim);
+    }
+    .ppt-card-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Light Theme Adjustments */
+    body.theme-light .create-ppt-card {
+      background: rgba(0, 0, 0, 0.015);
+      border-color: #cbd5e1;
+    }
+    body.theme-light .create-ppt-card:hover {
+      background: rgba(234, 88, 12, 0.05);
+      border-color: var(--primary);
+    }
+    body.theme-light .card-action-btn {
+      background: rgba(255, 255, 255, 0.94);
+      color: #0f172a;
+      border-color: #cbd5e1;
+      box-shadow: var(--shadow-sm);
+    }
+    body.theme-light .card-action-btn:hover {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    body.theme-light .card-action-btn.btn-del:hover {
+      background: var(--danger);
+      color: #ffffff;
+      border-color: var(--danger);
+    }
+    body.theme-light .home-title {
+      color: #0f172a;
+    }
+
+    /* Empty state */
+    .home-empty-state {
+      grid-column: 1 / -1;
+      padding: 60px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: var(--text-dim);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header Navigation -->
+  <header>
+    <div class="macos-traffic-light-spacer"></div>
+
+    <div class="brand-section" onclick="goToHomeDashboard()" title="返回演示文稿首页 (查看全部 PPT)">
+      <div class="brand-icon-box">
+        <svg class="svg-icon" style="width:16px;height:16px;" viewBox="0 0 24 24">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+          <line x1="8" y1="21" x2="16" y2="21"/>
+          <line x1="12" y1="17" x2="12" y2="21"/>
+        </svg>
+      </div>
+      <span>智演 PPT</span>
+    </div>
+
+    <!-- Document Tabs -->
+    <div class="doc-tabs-wrapper" id="docTabsList"></div>
+
+    <!-- Live Sync Status Indicator (Hidden for clean UI) -->
+    <div class="sync-status-indicator" id="syncStatusIndicator" style="display:none !important;" title="实时监测 AI 创建或修改演示文稿">
+      <span class="sync-dot"></span>
+      <span id="syncStatusText">实时同步中</span>
+    </div>
+
+    <!-- Actions -->
+    <div class="header-actions">
+      <button class="btn" onclick="createNewPresentation()">
+        <svg class="svg-icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span>新建演示</span>
+      </button>
+      <button class="btn btn-accent" onclick="startPresentationMode()" title="快捷键 F">
+        <svg class="svg-icon" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span>放映 (F)</span>
+      </button>
+      <button class="btn" id="btnThemeToggle" onclick="cycleThemeMode()" title="外观: 跟随系统 · 点击切换" style="padding: 5px 10px;">
+        <span id="themeToggleIconSvg" style="display:inline-flex;align-items:center;"></span>
+        <span id="themeToggleText" style="font-size:11.5px;font-weight:600;">系统</span>
+      </button>
+      <button class="btn" onclick="exportOfficeFile()" style="display:none !important;">
+        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>导出 JSON</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Body -->
+  <div class="app-body">
+    
+    <!-- Left Sidebar (Slides Outline) -->
+    <div class="slide-sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title">
+          <svg class="svg-icon" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+            <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+          </svg>
+          <span>幻灯片大纲 (<span id="slideCountText">0</span>)</span>
+        </span>
+      </div>
+      <div class="thumb-list" id="thumbList"></div>
+    </div>
+
+    <!-- Center Stage Area -->
+    <div class="slide-stage-area">
+      <!-- Stage Toolbar -->
+      <div class="stage-toolbar">
+        <div class="stage-meta">
+          <span class="stage-page-title" id="stagePageTitle">页面标题</span>
+          <span id="slideTypeBadge" class="brand-badge" style="display:none !important;">HTML</span>
+        </div>
+        <div class="stage-tools">
+          <button class="btn" id="editCodeBtn" style="display:none !important;" onclick="openCodeEditorModal()">
+            <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <span>编辑代码 (HTML/CSS)</span>
+          </button>
+          <button class="btn" id="fitToggleBtn" style="display:none;" onclick="toggleImageFit()">
+            <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            <span>切换填充模式</span>
+          </button>
+          <button class="btn" id="changeImageBtn" style="display:none;" onclick="triggerImageUpload()">
+            <svg class="svg-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <span>替换图片</span>
+          </button>
+          <button class="btn btn-danger" onclick="deleteCurrentSlide()">
+            <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            <span>删除此页</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 16:9 Dynamic Matrix Scaling Sandbox -->
+      <div class="stage-canvas-container" id="stageCanvasContainer">
+        <div class="slide-sandbox-frame" id="slideSandboxFrame">
+          <!-- Slide Content will be dynamically rendered here -->
+        </div>
+      </div>
+
+      <!-- Bottom Speaker Notes -->
+      <div class="notes-drawer" id="notesDrawer">
+        <div class="notes-header" onclick="toggleNotesDrawer()">
+          <span class="notes-title">
+            <svg class="svg-icon" id="notesArrowIcon" style="width:12px;height:12px;transition:transform 0.2s;" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+            <svg class="svg-icon" style="color:#fb923c;" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+            <span>演讲者备忘录与口播转场提示 (Speaker Notes)</span>
+          </span>
+          <span style="font-size:11px;color:var(--text-dim);" id="notesSavedTip">实时自动保存</span>
+        </div>
+        <textarea class="notes-textarea" id="notesInput" placeholder="在此输入本页专属演讲台词、转场词、重点讲解细节..."></textarea>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Home Presentation Dashboard (All PPT List View) -->
+  <div class="home-dashboard-view" id="homeDashboardView" style="display: none;">
+    <div class="home-dashboard-container">
+      
+      <!-- Dashboard Top Banner -->
+      <div class="home-banner">
+        <div class="home-banner-info">
+          <div class="home-banner-title-row">
+            <h2 class="home-title">全部演示文稿</h2>
+            <span class="home-badge" id="homeDocCountBadge">0 份</span>
+          </div>
+          <p class="home-subtitle">基于原生 Code as Design 高性能引擎，纯净沉浸演示与放映</p>
+        </div>
+        <div class="home-banner-actions">
+          <div class="search-input-box">
+            <svg class="svg-icon search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="homeSearchInput" placeholder="按标题快速检索..." oninput="onSearchDocsInput()" />
+            <button class="clear-search-btn" id="clearSearchBtn" onclick="clearDocSearch()" style="display:none;">✕</button>
+          </div>
+          <button class="btn btn-primary" onclick="createNewPresentation()" style="padding: 7px 14px; font-size: 13px;">
+            <svg class="svg-icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>新建演示</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- PPT Grid Cards Container -->
+      <div class="home-grid" id="homeDocsGrid">
+        <!-- Dynamically injected cards -->
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Presenter Mode Controls Overlay -->
+  <div class="presenter-controls">
+    <button class="presenter-btn" onclick="prevSlide()" title="上一页 (←)">
+      <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <span class="presenter-page-indicator" id="presenterPageIndicator">1 / 1</span>
+    <button class="presenter-btn" onclick="nextSlide()" title="下一页 (→)">
+      <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <button class="presenter-btn" title="退出放映 (ESC)" onclick="exitPresentationMode()">
+      <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+
+  <!-- HTML / CSS Live Code Modal -->
+  <div class="modal-overlay" id="codeModalOverlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-title">
+          <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span>编辑当前幻灯片 HTML 代码</span>
+        </span>
+        <button class="btn-icon" onclick="closeCodeEditorModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;color:var(--text-muted);">编写任意现代 HTML/CSS 与 SVG 矢量图解。16:9 画布（1920×1080）自动等比缩放。</span>
+          <select id="templateSelector" onchange="applyCodeTemplate(this.value)" style="background:var(--bg-surface);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11.5px;outline:none;">
+            <option value="">-- 快速插入经典版式 --</option>
+            <option value="keynote">商业发布会大字排版</option>
+            <option value="metrics">三列核心硬核数据</option>
+            <option value="split">双栏图文/逻辑对比</option>
+          </select>
+        </div>
+        <textarea class="code-textarea" id="codeModalTextarea" spellcheck="false"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeCodeEditorModal()">取消</button>
+        <button class="btn btn-primary" onclick="saveCodeEditorModal()">保存并生效</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Hidden Image File Input -->
+  <input type="file" id="imageFileInput" accept="image/*" onchange="handleImageFileChosen(event)" />
+
+  <script>
+    // --- 1. Dynamic API Base Resolution Engine ---
+    function resolveApiBase() {
+      const pathParts = window.location.pathname.split('/').filter(Boolean);
+      const isMpProxy = pathParts[0] === 'mp' || pathParts[0] === 'mp-api';
+      const appId = isMpProxy ? (pathParts[1] || 'slide') : 'slide';
+      
+      // When accessed via AHub proxy path (/mp/slide or /mp-api/slide)
+      if (window.location.pathname.startsWith('/mp/') || window.location.pathname.startsWith('/mp-api/')) {
+        return `/mp-api/${appId}`;
+      }
+      
+      // When accessed on AHub main ports (8000, 3100, 5173, etc.)
+      if (['8000', '3100', '5173'].includes(window.location.port)) {
+        return `/mp-api/${appId}`;
+      }
+      
+      // Standalone backend port direct connection (e.g. 9107)
+      return '';
+    }
+
+    const API_BASE = resolveApiBase();
+    console.log("[Slide] API_BASE resolved to:", API_BASE);
+
+    let allDocuments = [];
+    let activeDoc = null;
+    let currentSlideIndex = 0;
+    let isNotesCollapsed = false;
+    let resizeObserver = null;
+    let pollInterval = null;
+    let lastDocVersion = 0;
+    let lastUpdatedTs = 0;
+
+    // Detect macOS window to adjust traffic light padding
+    if (navigator.platform.toUpperCase().indexOf('MAC') >= 0) {
+      document.body.classList.add('is-mac-window');
+    }
+
+    // --- Appearance & Theme (Dark, Light, System) ---
+    const THEME_STORAGE_KEY = 'ahub_slide_theme_pref';
+    let themePref = 'system';
+    try {
+      themePref = localStorage.getItem(THEME_STORAGE_KEY) || 'system';
+    } catch (e) {
+      themePref = 'system';
+    }
+
+    function getSystemIsDark() {
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
+    function applyTheme() {
+      const isDark = themePref === 'system' ? getSystemIsDark() : themePref === 'dark';
+      if (isDark) {
+        document.body.classList.add('theme-dark');
+        document.body.classList.remove('theme-light');
+      } else {
+        document.body.classList.add('theme-light');
+        document.body.classList.remove('theme-dark');
+      }
+
+      const iconContainer = document.getElementById('themeToggleIconSvg');
+      const textEl = document.getElementById('themeToggleText');
+      const btn = document.getElementById('btnThemeToggle');
+
+      if (themePref === 'system') {
+        if (textEl) textEl.innerText = '系统';
+        if (iconContainer) {
+          iconContainer.innerHTML = `
+            <svg class="svg-icon" viewBox="0 0 24 24">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+              <line x1="8" y1="21" x2="16" y2="21"/>
+              <line x1="12" y1="17" x2="12" y2="21"/>
+            </svg>
+          `;
+        }
+        if (btn) btn.title = `外观: 跟随系统 (${isDark ? '当前暗色' : '当前浅色'}) · 点击切换`;
+      } else if (themePref === 'light') {
+        if (textEl) textEl.innerText = '浅色';
+        if (iconContainer) {
+          iconContainer.innerHTML = `
+            <svg class="svg-icon" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="5"/>
+              <line x1="12" y1="1" x2="12" y2="3"/>
+              <line x1="12" y1="21" x2="12" y2="23"/>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+              <line x1="1" y1="12" x2="3" y2="12"/>
+              <line x1="21" y1="12" x2="23" y2="12"/>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+          `;
+        }
+        if (btn) btn.title = '外观: 极简浅色 · 点击切换';
+      } else {
+        if (textEl) textEl.innerText = '深色';
+        if (iconContainer) {
+          iconContainer.innerHTML = `
+            <svg class="svg-icon" viewBox="0 0 24 24">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          `;
+        }
+        if (btn) btn.title = '外观: 深邃暗黑 · 点击切换';
+      }
+    }
+
+    function cycleThemeMode() {
+      if (themePref === 'system') {
+        themePref = 'light';
+        showToast('已切换至「极简浅色」外观 ☀️');
+      } else if (themePref === 'light') {
+        themePref = 'dark';
+        showToast('已切换至「深邃暗黑」外观 🌙');
+      } else {
+        themePref = 'system';
+        const isSysDark = getSystemIsDark();
+        showToast(`已切换至「跟随系统」外观 🖥️ (${isSysDark ? '暗色' : '浅色'})`);
+      }
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, themePref);
+      } catch (e) {}
+      applyTheme();
+    }
+
+    if (window.matchMedia) {
+      const mql = window.matchMedia('(prefers-color-scheme: dark)');
+      const handler = () => {
+        if (themePref === 'system') applyTheme();
+      };
+      if (mql.addEventListener) mql.addEventListener('change', handler);
+      else if (mql.addListener) mql.addListener(handler);
+    }
+
+    // Apply theme immediately
+    applyTheme();
+
+    // --- Initialization ---
+    window.addEventListener('DOMContentLoaded', async () => {
+      applyTheme();
+      setupSandboxAutoScaling();
+      setupKeyboardNavigation();
+      await fetchDocumentsList();
+      startRealtimePolling();
+
+      window.addEventListener('focus', () => {
+        checkForServerUpdates();
+      });
+    });
+
+    // --- 16:9 Matrix Scaling Engine ---
+    function setupSandboxAutoScaling() {
+      const container = document.getElementById('stageCanvasContainer');
+      const frame = document.getElementById('slideSandboxFrame');
+
+      function updateScale() {
+        if (!container || !frame) return;
+        const cWidth = container.clientWidth;
+        const cHeight = container.clientHeight;
+        if (cWidth <= 0 || cHeight <= 0) return;
+
+        // Standard 16:9 coordinate system: 1920x1080
+        const baseW = 1920;
+        const baseH = 1080;
+
+        const pad = document.body.classList.contains('is-presenting') ? 1.0 : 0.92;
+        const scaleX = (cWidth * pad) / baseW;
+        const scaleY = (cHeight * pad) / baseH;
+        const scale = Math.min(scaleX, scaleY);
+
+        frame.style.transform = `scale(${scale})`;
+        if (typeof updateThumbScale === 'function') updateThumbScale();
+      }
+
+      window.addEventListener('resize', updateScale);
+      if (window.ResizeObserver) {
+        resizeObserver = new ResizeObserver(() => updateScale());
+        resizeObserver.observe(container);
+      }
+      updateScale();
+    }
+
+    // --- Keyboard Navigation ---
+    function setupKeyboardNavigation() {
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+          e.preventDefault();
+          nextSlide();
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          prevSlide();
+        } else if (e.key === 'f' || e.key === 'F') {
+          if (!document.body.classList.contains('is-presenting')) {
+            startPresentationMode();
+          }
+        } else if (e.key === 'Escape') {
+          if (document.body.classList.contains('is-presenting')) {
+            exitPresentationMode();
+          }
+        }
+      });
+    }
+
+    // --- Realtime Polling Engine (Detect AI creations immediately) ---
+    function startRealtimePolling() {
+      if (pollInterval) clearInterval(pollInterval);
+      pollInterval = setInterval(checkForServerUpdates, 1800);
+    }
+
+    async function checkForServerUpdates() {
+      try {
+        const res = await fetch(`${API_BASE}/api/documents`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const serverDocs = data.documents || [];
+        const serverActiveId = data.active_doc_id || (serverDocs[0] ? serverDocs[0].id : '');
+
+        let needsTabsRender = false;
+
+        // 1. Check if new documents were added by AI
+        if (serverDocs.length !== allDocuments.length) {
+          const oldLen = allDocuments.length;
+          allDocuments = serverDocs;
+          needsTabsRender = true;
+
+          // If AI created a new presentation while user was looking at an older one
+          if (serverDocs.length > oldLen && serverActiveId && serverActiveId !== (activeDoc ? activeDoc.id : '')) {
+            showToast(`✨ AI 已为您生成全新演示文稿《${getDocTitle(serverActiveId)}》`);
+            await loadDocumentById(serverActiveId);
+            return;
+          }
+        }
+
+        // 2. Check if active_doc_id was switched on server
+        if (serverActiveId && (!activeDoc || activeDoc.id !== serverActiveId)) {
+          allDocuments = serverDocs;
+          await loadDocumentById(serverActiveId);
+          return;
+        }
+
+        // 3. Check if current active document was modified by AI
+        if (activeDoc) {
+          const currentInList = serverDocs.find(d => d.id === activeDoc.id);
+          if (currentInList && currentInList.updated_at && currentInList.updated_at > lastUpdatedTs) {
+            lastUpdatedTs = currentInList.updated_at;
+            // Silent sync active doc details
+            const docRes = await fetch(`${API_BASE}/api/documents/${activeDoc.id}`);
+            if (docRes.ok) {
+              const latestDoc = await docRes.json();
+              if (latestDoc.version !== lastDocVersion) {
+                activeDoc = latestDoc;
+                lastDocVersion = activeDoc.version || 0;
+                renderSlideStage();
+                renderThumbnails();
+              }
+            }
+          }
+        }
+
+        if (isHomeViewActive) {
+          if (needsTabsRender) renderHomeDashboard();
+        } else if (needsTabsRender && activeDoc) {
+          renderDocTabs(allDocuments, activeDoc.id);
+        }
+      } catch (e) {
+        // Silent catch during network polling
+      }
+    }
+
+    function getDocTitle(docId) {
+      const doc = allDocuments.find(d => d.id === docId);
+      return doc ? doc.title : '新演示文稿';
+    }
+
+    // --- API & State Sync ---
+    async function fetchDocumentsList() {
+      try {
+        const res = await fetch(`${API_BASE}/api/documents`);
+        if (res.ok) {
+          const data = await res.json();
+          allDocuments = data.documents || [];
+          const activeId = data.active_doc_id || (allDocuments[0] ? allDocuments[0].id : '');
+          renderDocTabs(allDocuments, activeId);
+          if (activeId) {
+            await loadDocumentById(activeId);
+          } else if (allDocuments.length === 0) {
+            await createNewPresentation();
+          }
+        } else {
+          allDocuments = [{
+            id: 'local_default',
+            title: 'AHub 智演 2026：无模板原生设计演示.pptx',
+            slides: [createDefaultSlide()]
+          }];
+          renderDocTabs(allDocuments, 'local_default');
+          await loadDocumentById('local_default');
+        }
+      } catch (e) {
+        console.warn('[Slide] Fetch docs failed, using fallback:', e);
+        allDocuments = [{
+          id: 'local_default',
+          title: 'AHub 智演 2026：无模板原生设计演示.pptx',
+          slides: [createDefaultSlide()]
+        }];
+        renderDocTabs(allDocuments, 'local_default');
+        await loadDocumentById('local_default');
+      }
+    }
+
+    // --- Home Presentation Dashboard (All PPT List View) ---
+    let isHomeViewActive = false;
+    let docSearchKeyword = '';
+
+    async function goToHomeDashboard() {
+      isHomeViewActive = true;
+      const appBody = document.querySelector('.app-body');
+      const homeView = document.getElementById('homeDashboardView');
+      if (appBody) appBody.style.display = 'none';
+      if (homeView) homeView.style.display = 'flex';
+
+      await refreshDocumentsIndex();
+      renderHomeDashboard();
+      renderDocTabs(allDocuments, null);
+    }
+
+    function showEditorView() {
+      isHomeViewActive = false;
+      const homeView = document.getElementById('homeDashboardView');
+      const appBody = document.querySelector('.app-body');
+      if (homeView) homeView.style.display = 'none';
+      if (appBody) appBody.style.display = 'flex';
+
+      if (activeDoc) {
+        renderDocTabs(allDocuments, activeDoc.id);
+      }
+      requestAnimationFrame(() => {
+        setupSandboxAutoScaling();
+      });
+    }
+
+    async function refreshDocumentsIndex() {
+      try {
+        const res = await fetch(`${API_BASE}/api/documents`);
+        if (res.ok) {
+          const data = await res.json();
+          allDocuments = data.documents || [];
+        }
+      } catch (e) {}
+    }
+
+    function formatRelativeTime(ts) {
+      if (!ts) return '最近更新';
+      const now = Math.floor(Date.now() / 1000);
+      const diff = now - ts;
+      if (diff < 60) return '刚刚更新';
+      if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
+      const d = new Date(ts * 1000);
+      return `${d.getMonth() + 1}月${d.getDate()}日`;
+    }
+
+    function onSearchDocsInput() {
+      const input = document.getElementById('homeSearchInput');
+      const clearBtn = document.getElementById('clearSearchBtn');
+      docSearchKeyword = input ? input.value : '';
+      if (clearBtn) {
+        clearBtn.style.display = docSearchKeyword ? 'block' : 'none';
+      }
+      renderHomeDashboard();
+    }
+
+    function clearDocSearch() {
+      const input = document.getElementById('homeSearchInput');
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (input) input.value = '';
+      if (clearBtn) clearBtn.style.display = 'none';
+      docSearchKeyword = '';
+      renderHomeDashboard();
+    }
+
+    async function openPresentation(docId, shouldPresent = false) {
+      showEditorView();
+      await loadDocumentById(docId);
+      if (shouldPresent) {
+        startPresentationMode();
+      }
+    }
+
+    async function deleteDocumentFromHome(docId) {
+      const doc = allDocuments.find(d => d.id === docId);
+      const title = doc ? doc.title : '未命名演示文稿';
+      if (!confirm(`确定要彻底删除演示文稿《${title}》吗？`)) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/documents/${docId}`, { method: 'DELETE' });
+        if (res.ok) {
+          showToast(`已删除《${title}》`);
+          await refreshDocumentsIndex();
+          renderHomeDashboard();
+          if (activeDoc && activeDoc.id === docId) {
+            if (allDocuments.length > 0) {
+              await loadDocumentById(allDocuments[0].id);
+            } else {
+              await createNewPresentation();
+            }
+          }
+        }
+      } catch (e) {
+        showToast('删除失败，请稍后重试');
+      }
+    }
+
+    function renderHomeDashboard() {
+      const grid = document.getElementById('homeDocsGrid');
+      const countBadge = document.getElementById('homeDocCountBadge');
+      if (!grid) return;
+
+      const keyword = (docSearchKeyword || '').trim().toLowerCase();
+      const filtered = allDocuments.filter(d => {
+        if (!keyword) return true;
+        return (d.title || '').toLowerCase().includes(keyword);
+      });
+
+      if (countBadge) {
+        countBadge.innerText = `${allDocuments.length} 份`;
+      }
+
+      let html = '';
+
+      // 1. "新建演示文稿" 卡片 (当未在搜索时常驻在第一位)
+      if (!keyword) {
+        html += `
+          <div class="create-ppt-card" onclick="createNewPresentation()" title="创建全新的演示文稿">
+            <div class="create-ppt-icon-box">
+              <svg class="svg-icon" style="width:20px;height:20px;" viewBox="0 0 24 24">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+            </div>
+            <div style="font-weight:700;font-size:13.5px;color:var(--text);">新建演示文稿</div>
+            <div style="font-size:11.5px;color:var(--text-dim);">基于原生微缩沙盒自由排版</div>
+          </div>
+        `;
+      }
+
+      // 2. 循环生成现有 PPT 卡片
+      if (filtered.length === 0 && keyword) {
+        html += `
+          <div class="home-empty-state">
+            <svg class="svg-icon" style="width:40px;height:40px;opacity:0.4;" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <div style="font-size:14px;font-weight:600;">未找到与「${escapeHtml(keyword)}」相关的演示文稿</div>
+            <button class="btn" onclick="clearDocSearch()">清空搜索条件</button>
+          </div>
+        `;
+      } else {
+        filtered.forEach(doc => {
+          const slideCount = doc.slide_count || (doc.slides ? doc.slides.length : 1);
+          const updatedTimeStr = formatRelativeTime(doc.updated_at);
+          const cover = doc.cover_slide || (doc.slides ? doc.slides[0] : null);
+
+          let coverInner = '';
+          if (cover && cover.type === 'image' && cover.imageUrl) {
+            coverInner = `<img src="${escapeHtml(cover.imageUrl)}" style="width:100%;height:100%;object-fit:${cover.imageFit || 'cover'};" />`;
+          } else if (cover && cover.html) {
+            coverInner = `
+              <div class="ppt-card-cover-scaler" data-home-cover-doc="${doc.id}">
+                <iframe tabindex="-1" loading="lazy"></iframe>
+              </div>
+            `;
+          } else {
+            coverInner = `
+              <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--text-dim);">
+                <svg class="svg-icon" style="width:32px;height:32px;opacity:0.4;" viewBox="0 0 24 24">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+                  <line x1="8" y1="21" x2="16" y2="21"/>
+                  <line x1="12" y1="17" x2="12" y2="21"/>
+                </svg>
+                <span style="font-size:11px;font-weight:600;">${escapeHtml(doc.title || '演示文稿')}</span>
+              </div>
+            `;
+          }
+
+          html += `
+            <div class="ppt-card" onclick="openPresentation('${doc.id}')" title="点击打开并编辑">
+              <div class="ppt-card-cover">
+                ${coverInner}
+                <div class="ppt-card-actions">
+                  <button class="card-action-btn" onclick="event.stopPropagation(); openPresentation('${doc.id}', true)" title="全屏直接放映">
+                    <svg class="svg-icon" style="width:12px;height:12px;" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    <span>放映</span>
+                  </button>
+                  ${allDocuments.length > 1 ? `
+                    <button class="card-action-btn btn-del" onclick="event.stopPropagation(); deleteDocumentFromHome('${doc.id}')" title="删除该演示文稿">
+                      <svg class="svg-icon" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                      <span>删除</span>
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+              <div class="ppt-card-info">
+                <div class="ppt-card-title">${escapeHtml(doc.title || '未命名演示文稿')}</div>
+                <div class="ppt-card-meta">
+                  <span class="ppt-card-tag">
+                    <svg class="svg-icon" style="width:12px;height:12px;opacity:0.6;" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h10M7 12h10M7 17h6"/></svg>
+                    <span>${slideCount} 页幻灯片</span>
+                  </span>
+                  <span>${updatedTimeStr}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      grid.innerHTML = html;
+
+      // 动态计算封面微缩比例并注入内容
+      const coverScalers = grid.querySelectorAll('.ppt-card-cover-scaler');
+      coverScalers.forEach(scaler => {
+        const parent = scaler.parentElement;
+        const pWidth = parent ? parent.clientWidth : 300;
+        const coverScale = pWidth / 1920;
+        scaler.style.transform = `scale(${coverScale})`;
+
+        const docId = scaler.getAttribute('data-home-cover-doc');
+        const targetDoc = allDocuments.find(d => d.id === docId);
+        const cover = targetDoc ? (targetDoc.cover_slide || (targetDoc.slides ? targetDoc.slides[0] : null)) : null;
+        const iframe = scaler.querySelector('iframe');
+        if (iframe && cover && cover.html) {
+          iframe.srcdoc = buildSlidePreviewHtml(cover);
+        }
+      });
+    }
+
+    function renderDocTabs(docs, activeId) {
+      const container = document.getElementById('docTabsList');
+      if (!container) return;
+
+      const homeTabHtml = `
+        <div class="doc-tab ${isHomeViewActive ? 'active' : ''}" onclick="goToHomeDashboard()" title="全部演示文稿 (首页)">
+          <svg class="svg-icon" style="width:13px;height:13px;" viewBox="0 0 24 24">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            <polyline points="9 22 9 12 15 12 15 22"/>
+          </svg>
+          <span class="doc-tab-title">全部演示</span>
+        </div>
+      `;
+
+      const tabsHtml = docs.map(doc => `
+        <div class="doc-tab ${!isHomeViewActive && doc.id === activeId ? 'active' : ''}" onclick="openPresentation('${doc.id}')" title="${escapeHtml(doc.title || '未命名')}">
+          <svg class="svg-icon" style="width:13px;height:13px;opacity:0.8;" viewBox="0 0 24 24">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+          <span class="doc-tab-title">${escapeHtml(doc.title || '未命名演示文稿')}</span>
+          ${docs.length > 1 ? `
+            <span class="doc-tab-close" title="删除该演示文稿" onclick="event.stopPropagation(); deleteDocumentById('${doc.id}')">✕</span>
+          ` : ''}
+        </div>
+      `).join('');
+
+      container.innerHTML = homeTabHtml + tabsHtml;
+    }
+
+    async function loadDocumentById(docId) {
+      try {
+        const res = await fetch(`${API_BASE}/api/documents/${docId}`);
+        if (res.ok) {
+          activeDoc = await res.json();
+          lastDocVersion = activeDoc.version || 0;
+          lastUpdatedTs = activeDoc.updated_at || Math.floor(Date.now() / 1000);
+
+          if (!activeDoc.slides || !activeDoc.slides.length) {
+            activeDoc.slides = [createDefaultSlide()];
+          }
+          currentSlideIndex = 0;
+          showEditorView();
+          renderDocTabs(allDocuments, docId);
+          renderSlideStage();
+          renderThumbnails();
+
+          fetch(`${API_BASE}/api/active`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ doc_id: docId })
+          }).catch(()=>{});
+        }
+      } catch (e) {
+        console.error('Load doc error', e);
+      }
+    }
+
+    async function deleteDocumentById(docId) {
+      if (!confirm('确定要删除该演示文稿吗？')) return;
+      try {
+        await fetch(`${API_BASE}/api/documents/${docId}`, { method: 'DELETE' });
+        await fetchDocumentsList();
+        if (isHomeViewActive) {
+          renderHomeDashboard();
+        }
+      } catch (e) {
+        console.error('Delete doc error', e);
+      }
+    }
+
+    function createDefaultSlide() {
+      return {
+        type: 'html',
+        title: 'AHub 智演：代码即设计',
+        html: `
+<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:80px 110px;background:radial-gradient(ellipse at 80% 20%, #1c1917 0%, #09090b 100%);color:#ffffff;font-family:system-ui,-apple-system,sans-serif;position:relative;overflow:hidden;box-sizing:border-box;">
+  <div style="position:absolute;top:-120px;right:-120px;width:600px;height:600px;background:radial-gradient(circle, rgba(249,115,22,0.18) 0%, transparent 70%);border-radius:50%;filter:blur(60px);pointer-events:none;"></div>
+  <div style="display:inline-flex;align-items:center;gap:8px;padding:6px 14px;background:rgba(249,115,22,0.15);border:1px solid rgba(251,146,60,0.35);border-radius:999px;font-size:15px;color:#fb923c;font-weight:700;margin-bottom:28px;letter-spacing:1px;text-transform:uppercase;">
+    <span>⚡ NEXT-GEN PRESENTATION</span>
+  </div>
+  <h1 style="font-size:64px;font-weight:800;line-height:1.15;margin:0 0 20px 0;background:linear-gradient(135deg, #ffffff 0%, #e2e8f0 60%, #94a3b8 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">
+    代码即设计 · Code as Design
+  </h1>
+  <p style="font-size:24px;color:#94a3b8;line-height:1.5;max-width:900px;margin:0 0 48px 0;">
+    彻底告别千篇一律的传统死板模板。每一页幻灯片由 AI 自由创作高性能 Web 视觉画面，支持极客深色质感、数据卡片与整页海报。
+  </p>
+  <div style="display:flex;gap:20px;">
+    <div style="background:rgba(255,255,255,0.04);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.08);padding:20px 32px;border-radius:16px;display:flex;align-items:center;gap:16px;">
+      <div style="font-size:32px;">🎨</div>
+      <div>
+        <div style="font-size:17px;font-weight:700;color:#f8fafc;">100% 自由排版</div>
+        <div style="font-size:13px;color:#64748b;">支持任意现代 CSS、Flex/Grid 与动画</div>
+      </div>
+    </div>
+    <div style="background:rgba(255,255,255,0.04);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.08);padding:20px 32px;border-radius:16px;display:flex;align-items:center;gap:16px;">
+      <div style="font-size:32px;">🖼️</div>
+      <div>
+        <div style="font-size:17px;font-weight:700;color:#f8fafc;">全景海报与图解</div>
+        <div style="font-size:13px;color:#64748b;">支持架构拓扑图与整页大图海报流</div>
+      </div>
+    </div>
+  </div>
+</div>
+        `,
+        css: '',
+        notes: '开场致意：向各位嘉宾隆重介绍智演 PPT 的 Code as Design 核心哲学——告别传统模板束缚，让 AI 真正按需设计每页视觉。'
+      };
+    }
+
+    // --- Main Stage Rendering ---
+    function renderSlideStage() {
+      if (!activeDoc || !activeDoc.slides || !activeDoc.slides[currentSlideIndex]) return;
+      const slide = activeDoc.slides[currentSlideIndex];
+      const frame = document.getElementById('slideSandboxFrame');
+      const stageTitle = document.getElementById('stagePageTitle');
+      const badge = document.getElementById('slideTypeBadge');
+      const editCodeBtn = document.getElementById('editCodeBtn');
+      const fitToggleBtn = document.getElementById('fitToggleBtn');
+      const changeImageBtn = document.getElementById('changeImageBtn');
+      const notesInput = document.getElementById('notesInput');
+
+      stageTitle.innerText = `第 ${currentSlideIndex + 1} 页：${slide.title || '未命名幻灯片'}`;
+      notesInput.value = slide.notes || '';
+
+      const isImage = slide.type === 'image';
+      if (badge) badge.style.display = 'none';
+      if (editCodeBtn) editCodeBtn.style.display = 'none';
+      fitToggleBtn.style.display = isImage ? 'inline-flex' : 'none';
+      changeImageBtn.style.display = isImage ? 'inline-flex' : 'none';
+
+      if (isImage) {
+        const fit = slide.imageFit || 'contain';
+        const imgUrl = slide.imageUrl || '';
+        frame.innerHTML = `
+          <div class="slide-image-wrapper image-fit-${fit}">
+            ${imgUrl ? `<img src="${escapeHtml(imgUrl)}" alt="Slide Image" />` : `
+              <div class="image-empty-placeholder" onclick="triggerImageUpload()">
+                <svg class="svg-icon" style="width:48px;height:48px;opacity:0.6;" viewBox="0 0 24 24">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                  <circle cx="8.5" cy="8.5" r="1.5"/>
+                  <polyline points="21 15 16 10 5 21"/>
+                </svg>
+                <div style="font-weight:700;">点击上传或替换图片作为幻灯片</div>
+                <div style="font-size:15px;color:var(--text-dim);">支持 PNG, JPG, WebP, SVG 高清全屏无损展示</div>
+              </div>
+            `}
+          </div>
+        `;
+      } else {
+        frame.innerHTML = `
+          <div style="width:100%;height:100%;overflow:hidden;position:relative;">
+            ${slide.css ? `<style>${slide.css}</style>` : ''}
+            ${slide.html || ''}
+          </div>
+        `;
+      }
+
+      document.getElementById('presenterPageIndicator').innerText = `${currentSlideIndex + 1} / ${activeDoc.slides.length}`;
+      document.getElementById('slideCountText').innerText = activeDoc.slides.length;
+    }
+
+    // --- Thumbnail Scale & Miniature Sandbox Builder ---
+    function updateThumbScale() {
+      const sampleCard = document.querySelector('.thumb-card');
+      if (sampleCard && sampleCard.clientWidth > 0) {
+        const scale = sampleCard.clientWidth / 1920;
+        document.documentElement.style.setProperty('--thumb-scale', scale.toString());
+      }
+    }
+
+    function buildSlidePreviewHtml(slide) {
+      const css = slide.css || '';
+      const html = slide.html || '';
+      return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #09090b;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", Roboto, sans-serif;
+    }
+    ::-webkit-scrollbar { display: none; }
+    ${css}
+  </style>
+</head>
+<body>
+  <div style="width:1920px;height:1080px;position:relative;overflow:hidden;display:flex;flex-direction:column;">
+    ${html}
+  </div>
+</body>
+</html>`;
+    }
+
+    // --- Left Sidebar Thumbnails Rendering ---
+    function renderThumbnails() {
+      if (!activeDoc || !activeDoc.slides) return;
+      const list = document.getElementById('thumbList');
+      updateThumbScale();
+
+      list.innerHTML = activeDoc.slides.map((s, idx) => {
+        const isImage = s.type === 'image';
+        const activeCls = idx === currentSlideIndex ? 'active' : '';
+        const badgeCls = isImage ? 'badge-image' : 'badge-html';
+        const badgeText = isImage ? 'IMG' : 'HTML';
+
+        let innerPreview = '';
+        if (isImage) {
+          if (s.imageUrl) {
+            innerPreview = `
+              <div class="thumb-stage-viewport">
+                <img class="thumb-preview-img image-fit-${s.imageFit || 'contain'}" src="${escapeHtml(s.imageUrl)}" alt="Preview" />
+              </div>
+            `;
+          } else {
+            innerPreview = `
+              <div class="thumb-empty-placeholder">
+                <svg class="svg-icon" viewBox="0 0 24 24" style="width:18px;height:18px;opacity:0.5;">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                  <circle cx="8.5" cy="8.5" r="1.5"/>
+                  <polyline points="21 15 16 10 5 21"/>
+                </svg>
+                <span>待上传图片</span>
+              </div>
+            `;
+          }
+        } else {
+          if (s.html && s.html.trim()) {
+            innerPreview = `
+              <div class="thumb-stage-viewport">
+                <iframe class="thumb-mini-frame" tabindex="-1" data-slide-idx="${idx}" loading="lazy"></iframe>
+              </div>
+            `;
+          } else {
+            innerPreview = `
+              <div class="thumb-empty-placeholder">
+                <svg class="svg-icon" viewBox="0 0 24 24" style="width:18px;height:18px;opacity:0.5;">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+                  <line x1="8" y1="21" x2="16" y2="21"/>
+                  <line x1="12" y1="17" x2="12" y2="21"/>
+                </svg>
+                <span>空白页面</span>
+              </div>
+            `;
+          }
+        }
+
+        return `
+          <div class="thumb-item ${activeCls}" data-slide-index="${idx}" onclick="selectSlide(${idx})">
+            <span class="thumb-index">${idx + 1}</span>
+            <div class="thumb-card">
+              <span class="thumb-badge ${badgeCls}">${badgeText}</span>
+              ${innerPreview}
+            </div>
+            <button class="thumb-del-btn" title="删除本页" onclick="event.stopPropagation(); deleteSlideByIndex(${idx})">✕</button>
+          </div>
+        `;
+      }).join('');
+
+      // Inject HTML into sandboxed iframes safely
+      const miniFrames = list.querySelectorAll('iframe.thumb-mini-frame');
+      miniFrames.forEach((frame) => {
+        const sIdx = parseInt(frame.getAttribute('data-slide-idx'), 10);
+        const slide = activeDoc.slides[sIdx];
+        if (slide && slide.type !== 'image') {
+          frame.srcdoc = buildSlidePreviewHtml(slide);
+        }
+      });
+
+      requestAnimationFrame(updateThumbScale);
+    }
+
+    function updateThumbActiveState(idx) {
+      const items = document.querySelectorAll('.thumb-item');
+      items.forEach((it, i) => {
+        if (i === idx) {
+          it.classList.add('active');
+          it.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        } else {
+          it.classList.remove('active');
+        }
+      });
+    }
+
+    function selectSlide(idx) {
+      if (idx < 0 || !activeDoc || idx >= activeDoc.slides.length) return;
+      currentSlideIndex = idx;
+      renderSlideStage();
+      updateThumbActiveState(idx);
+    }
+
+    function nextSlide() {
+      if (!activeDoc || currentSlideIndex >= activeDoc.slides.length - 1) return;
+      selectSlide(currentSlideIndex + 1);
+    }
+
+    function prevSlide() {
+      if (!activeDoc || currentSlideIndex <= 0) return;
+      selectSlide(currentSlideIndex - 1);
+    }
+
+    function prevSlide() {
+      if (!activeDoc || currentSlideIndex <= 0) return;
+      selectSlide(currentSlideIndex - 1);
+    }
+
+    // --- Slide Actions: Add, Edit, Delete ---
+    function addBlankHtmlSlide() {
+      if (!activeDoc) return;
+      const newSlide = {
+        type: 'html',
+        title: `设计页 ${activeDoc.slides.length + 1}`,
+        html: `
+<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;padding:80px 110px;background:radial-gradient(circle at 10% 20%, #1c1917 0%, #09090b 90%);color:#fff;font-family:system-ui,-apple-system,sans-serif;box-sizing:border-box;">
+  <span style="font-size:15px;color:#fb923c;font-weight:700;letter-spacing:1px;text-transform:uppercase;">SECTION OVERVIEW</span>
+  <h1 style="font-size:56px;font-weight:800;margin:16px 0 24px 0;">在此输入主要观点与标题</h1>
+  <p style="font-size:22px;color:#94a3b8;line-height:1.6;max-width:900px;">
+    使用现代 CSS 与 Flex/Grid 自由构筑版式。点击上方“编辑代码”即可实时自定义。
+  </p>
+</div>
+        `,
+        css: '',
+        notes: '演讲者备忘录提示...'
+      };
+      activeDoc.slides.push(newSlide);
+      currentSlideIndex = activeDoc.slides.length - 1;
+      renderThumbnails();
+      renderSlideStage();
+      syncDocToServer();
+    }
+
+    function addImageSlide(url = '') {
+      if (!activeDoc) return;
+      const newSlide = {
+        type: 'image',
+        title: `海报图 ${activeDoc.slides.length + 1}`,
+        imageUrl: url,
+        imageFit: 'contain',
+        notes: '讲解大图架构与海报视觉要点...'
+      };
+      activeDoc.slides.push(newSlide);
+      currentSlideIndex = activeDoc.slides.length - 1;
+      renderThumbnails();
+      renderSlideStage();
+      syncDocToServer();
+    }
+
+    function deleteCurrentSlide() {
+      if (!activeDoc || activeDoc.slides.length <= 1) {
+        alert('演示文稿至少保留一页幻灯片！');
+        return;
+      }
+      if (!confirm('确定要删除当前幻灯片吗？')) return;
+      activeDoc.slides.splice(currentSlideIndex, 1);
+      if (currentSlideIndex >= activeDoc.slides.length) {
+        currentSlideIndex = activeDoc.slides.length - 1;
+      }
+      renderThumbnails();
+      renderSlideStage();
+      syncDocToServer();
+    }
+
+    function deleteSlideByIndex(idx) {
+      if (!activeDoc || activeDoc.slides.length <= 1) {
+        alert('演示文稿至少保留一页幻灯片！');
+        return;
+      }
+      activeDoc.slides.splice(idx, 1);
+      if (currentSlideIndex >= activeDoc.slides.length) {
+        currentSlideIndex = activeDoc.slides.length - 1;
+      }
+      renderThumbnails();
+      renderSlideStage();
+      syncDocToServer();
+    }
+
+    function toggleImageFit() {
+      if (!activeDoc) return;
+      const s = activeDoc.slides[currentSlideIndex];
+      if (s && s.type === 'image') {
+        s.imageFit = s.imageFit === 'cover' ? 'contain' : 'cover';
+        renderSlideStage();
+        syncDocToServer();
+      }
+    }
+
+    // --- Image Upload Handling ---
+    function triggerImageUpload() {
+      document.getElementById('imageFileInput').click();
+    }
+
+    async function handleImageFileChosen(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async (event) => {
+        const base64Data = event.target.result;
+        try {
+          const res = await fetch(`${API_BASE}/api/upload`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              filename: file.name,
+              data: base64Data
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const imageUrl = data.url;
+            if (activeDoc && activeDoc.slides[currentSlideIndex] && activeDoc.slides[currentSlideIndex].type === 'image') {
+              activeDoc.slides[currentSlideIndex].imageUrl = imageUrl;
+              activeDoc.slides[currentSlideIndex].title = file.name;
+              renderSlideStage();
+              renderThumbnails();
+              syncDocToServer();
+            } else {
+              addImageSlide(imageUrl);
+            }
+          }
+        } catch (err) {
+          console.error('Upload error', err);
+          if (activeDoc && activeDoc.slides[currentSlideIndex] && activeDoc.slides[currentSlideIndex].type === 'image') {
+            activeDoc.slides[currentSlideIndex].imageUrl = base64Data;
+            renderSlideStage();
+            renderThumbnails();
+            syncDocToServer();
+          } else {
+            addImageSlide(base64Data);
+          }
+        }
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+
+    // --- Code Editor Modal ---
+    function openCodeEditorModal() {
+      if (!activeDoc) return;
+      const s = activeDoc.slides[currentSlideIndex];
+      if (!s) return;
+      document.getElementById('codeModalTextarea').value = s.html || '';
+      document.getElementById('codeModalOverlay').classList.add('active');
+    }
+
+    function closeCodeEditorModal() {
+      document.getElementById('codeModalOverlay').classList.remove('active');
+    }
+
+    function saveCodeEditorModal() {
+      if (!activeDoc) return;
+      const s = activeDoc.slides[currentSlideIndex];
+      if (s) {
+        s.html = document.getElementById('codeModalTextarea').value;
+        renderSlideStage();
+        renderThumbnails();
+        syncDocToServer();
+      }
+      closeCodeEditorModal();
+    }
+
+    function applyCodeTemplate(type) {
+      if (!type) return;
+      const txt = document.getElementById('codeModalTextarea');
+      if (type === 'keynote') {
+        txt.value = `<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:80px 110px;background:radial-gradient(ellipse at 85% 15%, #1c1917 0%, #09090b 100%);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;box-sizing:border-box;position:relative;overflow:hidden;">
+  <div style="display:inline-flex;align-items:center;gap:8px;padding:6px 14px;background:rgba(249,115,22,0.15);border:1px solid rgba(251,146,60,0.35);border-radius:999px;font-size:15px;color:#fb923c;font-weight:700;margin-bottom:24px;"><span>⚡ KEYNOTE 2026</span></div>
+  <h1 style="font-size:62px;font-weight:800;line-height:1.2;margin:0 0 16px 0;background:linear-gradient(135deg, #ffffff 0%, #e2e8f0 60%, #94a3b8 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">颠覆性新一代原生架构</h1>
+  <p style="font-size:24px;color:#94a3b8;margin:0 0 40px 0;max-width:950px;line-height:1.5;">无需套用固定模板，代码即设计，像素级还原现代商业路演级品质。</p>
+</div>`;
+      } else if (type === 'metrics') {
+        txt.value = `<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;padding:70px 100px;background:#09090b;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;box-sizing:border-box;">
+  <span style="font-size:14px;color:#fb923c;font-weight:700;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;">PERFORMANCE</span>
+  <h2 style="font-size:46px;font-weight:800;margin:0 0 40px 0;">三大工业级硬核技术指标</h2>
+  <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:24px;">
+    <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(16px);border-radius:18px;padding:32px;">
+      <div style="font-size:52px;font-weight:900;color:#38bdf8;line-height:1;margin-bottom:12px;">0 ms</div>
+      <div style="font-size:20px;font-weight:700;margin-bottom:8px;">脱机秒开引擎</div>
+      <div style="font-size:14px;color:#94a3b8;line-height:1.5;">零打包开销，原生轻量沙箱即开即用。</div>
+    </div>
+    <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(16px);border-radius:18px;padding:32px;">
+      <div style="font-size:52px;font-weight:900;color:#fb923c;line-height:1;margin-bottom:12px;">1920</div>
+      <div style="font-size:20px;font-weight:700;margin-bottom:8px;">全屏无损等比</div>
+      <div style="font-size:14px;color:#94a3b8;line-height:1.5;">基于 16:9 Matrix 矩阵缩放，从小窗到巨幕永不爆框。</div>
+    </div>
+    <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(16px);border-radius:18px;padding:32px;">
+      <div style="font-size:52px;font-weight:900;color:#34d399;line-height:1;margin-bottom:12px;">100%</div>
+      <div style="font-size:20px;font-weight:700;margin-bottom:8px;">本地隐私沉淀</div>
+      <div style="font-size:14px;color:#94a3b8;line-height:1.5;">文稿数据与资产全部沉淀在本地，数据无忧。</div>
+    </div>
+  </div>
+</div>`;
+      } else if (type === 'split') {
+        txt.value = `<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;padding:70px 100px;background:#09090b;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;box-sizing:border-box;">
+  <h2 style="font-size:46px;font-weight:800;margin:0 0 40px 0;">传统模式 vs 原生 Agent 模式对比</h2>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;">
+    <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:18px;padding:36px;">
+      <div style="font-size:22px;font-weight:700;color:#94a3b8;margin-bottom:16px;">❌ 传统办公套件</div>
+      <p style="font-size:18px;color:#64748b;line-height:1.7;">死板固定模具、模板套版千篇一律；AI 只能生成文本无法真正构筑精美排版；排版与口播分离。</p>
+    </div>
+    <div style="background:rgba(249,115,22,0.08);border:1px solid rgba(249,115,22,0.3);border-radius:18px;padding:36px;">
+      <div style="font-size:22px;font-weight:700;color:#fb923c;margin-bottom:16px;">✨ 智演 Code as Design</div>
+      <p style="font-size:18px;color:#e2e8f0;line-height:1.7;">智能体按需自由编写现代 Web 画面；16:9 画布自动 Matrix 等比呈现；演讲演练双轨并行。</p>
+    </div>
+  </div>
+</div>`;
+      }
+    }
+
+    // --- Notes Synchronization ---
+    document.getElementById('notesInput').addEventListener('input', (e) => {
+      if (!activeDoc || !activeDoc.slides[currentSlideIndex]) return;
+      activeDoc.slides[currentSlideIndex].notes = e.target.value;
+      const tip = document.getElementById('notesSavedTip');
+      tip.innerText = '正在保存...';
+      debounceSyncDoc();
+    });
+
+    function toggleNotesDrawer() {
+      const drawer = document.getElementById('notesDrawer');
+      const arrow = document.getElementById('notesArrowIcon');
+      isNotesCollapsed = !isNotesCollapsed;
+      if (isNotesCollapsed) {
+        drawer.classList.add('collapsed');
+        arrow.style.transform = 'rotate(-90deg)';
+      } else {
+        drawer.classList.remove('collapsed');
+        arrow.style.transform = 'rotate(0deg)';
+      }
+    }
+
+    // --- Presentation Mode ---
+    function startPresentationMode() {
+      document.body.classList.add('is-presenting');
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(()=>{});
+      }
+      setTimeout(() => {
+        window.dispatchEvent(new Event('resize'));
+      }, 100);
+    }
+
+    function exitPresentationMode() {
+      document.body.classList.remove('is-presenting');
+      if (document.exitFullscreen && document.fullscreenElement) {
+        document.exitFullscreen().catch(()=>{});
+      }
+      setTimeout(() => {
+        window.dispatchEvent(new Event('resize'));
+      }, 100);
+    }
+
+    // --- Sync & Storage ---
+    let syncTimer = null;
+    function debounceSyncDoc() {
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(async () => {
+        await syncDocToServer();
+        const tip = document.getElementById('notesSavedTip');
+        if (tip) tip.innerText = '实时已保存';
+      }, 600);
+    }
+
+    async function syncDocToServer() {
+      if (!activeDoc) return;
+      try {
+        await fetch(`${API_BASE}/api/documents/${activeDoc.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(activeDoc)
+        });
+        lastUpdatedTs = Math.floor(Date.now() / 1000);
+      } catch (e) {
+        console.error('Sync doc error', e);
+      }
+    }
+
+    async function createNewPresentation() {
+      const docId = `slide_${Date.now().toString(36)}`;
+      const title = `新演示文稿-${Date.now().toString().slice(-4)}.pptx`;
+      const newDoc = {
+        id: docId,
+        title: title,
+        type: 'ppt',
+        version: 1,
+        slides: [createDefaultSlide()],
+        created_at: Math.floor(Date.now() / 1000),
+        updated_at: Math.floor(Date.now() / 1000)
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/api/documents`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newDoc)
+        });
+        if (res.ok) {
+          await fetchDocumentsList();
+          await loadDocumentById(docId);
+          showToast(`已新建《${title}》`);
+        }
+      } catch (e) {
+        console.error('Create doc error', e);
+      }
+    }
+
+    function exportOfficeFile() {
+      if (!activeDoc) return;
+      const dataStr = JSON.stringify(activeDoc, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = activeDoc.title.endsWith('.json') ? activeDoc.title : `${activeDoc.title}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('演示文稿 JSON 已导出');
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const toast = document.createElement('div');
+      toast.className = 'toast-card';
+      toast.innerHTML = `
+        <svg class="svg-icon" style="color:#fb923c;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span>${escapeHtml(message)}</span>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>

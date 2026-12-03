@@ -1,0 +1,2164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eden AI · 个人 AI 工作台 | 本地优先个人基础设施</title>
+  <meta name="description"
+    content="基于本地优先架构的个人 AI 工作台与数据主权基础设施。模型随用随换，你的 Context 必须属于自己。多 Agent 同群接力，结论自动钉在黑板，现场交付可交互轻应用。数据 100% 留在本机，跨 AI 可携带。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
+    rel="stylesheet" />
+  <style>
+    /* --- MotherDuck Inspired Design System --- */
+    :root {
+      --bg-canvas: #F4EFEA;
+      --bg-surface: #FFFFFF;
+      --bg-card-subtle: #F8F8F7;
+      --bg-chrome: #ECE6DF;
+      --bg-accent-yellow: #FAF175;
+      --bg-accent-sky: #E8F4FD;
+
+      --ink: #383838;
+      --ink-muted: #666666;
+      --ink-light: #8E8E8E;
+
+      --border-dark: #383838;
+      --border-hairline: #D7D7D7;
+
+      --color-orange: #FF9538;
+      --color-sky: #2BA5FF;
+      --color-sky-tint: #6FC2FF;
+      --color-sun: #FFDE00;
+      --color-garden: #16AA98;
+      --color-watermelon: #FF7169;
+
+      --shadow-solid: 4px 4px 0px 0px var(--border-dark);
+      --shadow-solid-lg: 8px 8px 0px 0px var(--border-dark);
+      --shadow-solid-sm: 2px 2px 0px 0px var(--border-dark);
+
+      --font-mono: 'JetBrains Mono', monospace;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+
+      --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+      --dur-fast: 120ms;
+      --dur-mid: 220ms;
+    }
+
+    /* Subtle Technical Grid Background */
+    .bg-grid {
+      background-image: linear-gradient(to right, rgba(56, 56, 56, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 56, 56, 0.05) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-canvas);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-canvas);
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    code,
+    pre {
+      font-family: var(--font-mono);
+    }
+
+    /* --- MotherDuck Top Bar Banner --- */
+    .top-banner {
+      background-color: var(--color-sun);
+      border-bottom: 2px solid var(--border-dark);
+      padding: 8px 24px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      letter-spacing: 0.04em;
+    }
+
+    .top-banner-badge {
+      background: var(--border-dark);
+      color: #FFFFFF;
+      padding: 2px 8px;
+      border-radius: 2px;
+      font-size: 11px;
+    }
+
+    /* --- Navigation --- */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background-color: var(--bg-canvas);
+      border-bottom: 2px solid var(--border-dark);
+      height: 72px;
+      display: flex;
+      align-items: center;
+    }
+
+    .nav-container {
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: -0.01em;
+    }
+
+    .nav-brand-icon {
+      width: 34px;
+      height: 34px;
+      background-color: var(--color-orange);
+      border: 2px solid var(--border-dark);
+      box-shadow: var(--shadow-solid-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      border-radius: 2px;
+    }
+
+    .nav-menu {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .nav-link {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink);
+      position: relative;
+      padding: 4px 0;
+      transition: color var(--dur-fast);
+    }
+
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background-color: transparent;
+      transition: background-color var(--dur-fast);
+    }
+
+    .nav-link:hover::after {
+      background-color: var(--color-sky);
+    }
+
+    .nav-link:focus-visible {
+      outline: 2px solid var(--color-sky);
+      outline-offset: 4px;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    /* --- MotherDuck Brutalist Button System (8-State Closed Loop) --- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 10px 20px;
+      border-radius: 2px;
+      border: 2px solid var(--border-dark);
+      cursor: pointer;
+      user-select: none;
+      transition: transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast) var(--ease-spring), background-color var(--dur-fast);
+      position: relative;
+      text-decoration: none;
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--color-sky);
+      outline-offset: 3px;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      box-shadow: none !important;
+      transform: none !important;
+    }
+
+    /* Button Variants */
+    .btn-primary {
+      background-color: var(--color-sky);
+      color: var(--ink);
+      box-shadow: var(--shadow-solid);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translate(-2px, -2px);
+      box-shadow: var(--shadow-solid-lg);
+      background-color: var(--color-sky-tint);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: none;
+    }
+
+    .btn-sun {
+      background-color: var(--color-sun);
+      color: var(--ink);
+      box-shadow: var(--shadow-solid);
+    }
+
+    .btn-sun:hover:not(:disabled) {
+      transform: translate(-2px, -2px);
+      box-shadow: var(--shadow-solid-lg);
+      background-color: #FFF275;
+    }
+
+    .btn-sun:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: none;
+    }
+
+    .btn-outline {
+      background-color: var(--bg-surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-solid);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      transform: translate(-2px, -2px);
+      box-shadow: var(--shadow-solid-lg);
+      background-color: #FAF8F5;
+    }
+
+    .btn-outline:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: none;
+    }
+
+    /* --- 4 PILLARS LAYERED STACK --- */
+    .pillars-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 32px;
+    }
+
+    .pillar-row {
+      border: 2px solid var(--border-dark);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: var(--shadow-solid-sm);
+      border-radius: 2px;
+      background: #FFFFFF;
+      transition: transform var(--dur-fast), box-shadow var(--dur-fast);
+    }
+
+    .pillar-row:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: var(--shadow-solid);
+    }
+
+    .pillar-layer-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border: 1.5px solid var(--border-dark);
+      border-radius: 2px;
+      text-transform: uppercase;
+    }
+
+    /* --- PAIN VS EDEN MATRIX --- */
+    .pain-matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 20px;
+      margin-top: 36px;
+    }
+
+    .pain-card {
+      border: 2px solid var(--border-dark);
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-solid);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      border-radius: 2px;
+    }
+
+    .pain-title {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: #D9383A;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .eden-solution {
+      background-color: #F0FFF4;
+      border: 1.5px solid #22C55E;
+      padding: 12px;
+      border-radius: 2px;
+      font-size: 13px;
+      color: var(--ink);
+      line-height: 1.6;
+    }
+
+    .eden-solution strong {
+      color: #15803D;
+      display: block;
+      margin-bottom: 2px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    /* --- Layout Elements --- */
+    .container {
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 32px;
+    }
+
+    .section {
+      padding: 96px 0;
+      position: relative;
+    }
+
+    .section-bordered {
+      border-bottom: 2px solid var(--border-dark);
+    }
+
+    /* --- Badges & Technical Indicators --- */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border: 1.5px solid var(--border-dark);
+      background-color: var(--bg-accent-yellow);
+      box-shadow: var(--shadow-solid-sm);
+      border-radius: 2px;
+      letter-spacing: 0.04em;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--color-garden);
+      border: 1.5px solid var(--border-dark);
+      animation: pulse-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+
+    @keyframes pulse-ping {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.4;
+      }
+    }
+
+    /* --- MotherDuck Industrial Card --- */
+    .m-card {
+      background-color: var(--bg-surface);
+      border: 2px solid var(--border-dark);
+      box-shadow: var(--shadow-solid);
+      border-radius: 2px;
+      transition: transform var(--dur-mid) var(--ease-spring), box-shadow var(--dur-mid) var(--ease-spring);
+    }
+
+    .m-card:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: var(--shadow-solid-lg);
+    }
+
+    /* --- HERO SECTION --- */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 48px;
+      align-items: center;
+      padding-top: 32px;
+      padding-bottom: 64px;
+    }
+
+    .hero-title {
+      font-family: var(--font-mono);
+      font-size: clamp(38px, 4.4vw, 62px);
+      font-weight: 700;
+      text-transform: uppercase;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      margin: 20px 0;
+      color: var(--ink);
+    }
+
+    .hero-desc {
+      font-size: 18px;
+      line-height: 1.6;
+      color: var(--ink-muted);
+      margin-bottom: 32px;
+      max-width: 580px;
+    }
+
+    .hero-metrics-strip {
+      display: flex;
+      gap: 24px;
+      margin-top: 40px;
+      padding-top: 24px;
+      border-top: 2px dashed var(--border-hairline);
+    }
+
+    .metric-unit {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .metric-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--ink-light);
+      letter-spacing: 0.05em;
+    }
+
+    /* --- SIMULATOR CONSOLE (Hero Interactive Station) --- */
+    .console-box {
+      background-color: var(--bg-surface);
+      border: 2px solid var(--border-dark);
+      box-shadow: var(--shadow-solid-lg);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .console-header {
+      background-color: var(--bg-chrome);
+      border-bottom: 2px solid var(--border-dark);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .console-tab-group {
+      display: flex;
+      gap: 4px;
+    }
+
+    .console-tab {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border: 1.5px solid var(--border-dark);
+      background-color: var(--bg-surface);
+      cursor: pointer;
+      border-radius: 2px;
+      transition: all var(--dur-fast);
+    }
+
+    .console-tab.active {
+      background-color: var(--color-sky);
+      color: var(--ink);
+      box-shadow: var(--shadow-solid-sm);
+    }
+
+    .console-tab:focus-visible {
+      outline: 2px solid var(--color-sky);
+    }
+
+    .console-stage {
+      padding: 24px;
+      background-color: #FCFCFB;
+      min-height: 410px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .chat-bubble {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      animation: fadeInSlide 200ms var(--ease-spring);
+    }
+
+    @keyframes fadeInSlide {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .chat-avatar {
+      width: 32px;
+      height: 32px;
+      border: 1.5px solid var(--border-dark);
+      border-radius: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-solid-sm);
+    }
+
+    .chat-body {
+      background-color: var(--bg-surface);
+      border: 1.5px solid var(--border-dark);
+      border-radius: 2px;
+      padding: 10px 14px;
+      font-size: 13px;
+      flex: 1;
+      box-shadow: var(--shadow-solid-sm);
+    }
+
+    .chat-author {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Live Blackboard Pin in Console */
+    .console-blackboard {
+      background-color: #272822;
+      border: 2px solid var(--border-dark);
+      color: #F8F8F2;
+      padding: 14px;
+      border-radius: 2px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.7;
+      box-shadow: var(--shadow-solid-sm);
+    }
+
+    .bb-title {
+      color: var(--color-sun);
+      font-weight: 700;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bb-done {
+      color: #A6E22E;
+    }
+
+    .bb-pending {
+      color: #66D9EF;
+    }
+
+    /* Console Interactive Bar */
+    .console-input-bar {
+      border-top: 2px solid var(--border-dark);
+      background-color: var(--bg-surface);
+      padding: 12px 16px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .console-input {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      border: 1.5px solid var(--border-dark);
+      padding: 8px 12px;
+      border-radius: 2px;
+      background: #FFFFFF;
+      color: var(--ink);
+    }
+
+    .console-input:focus {
+      outline: 2px solid var(--color-sky);
+    }
+
+    /* --- ARCHITECTURE SECTION (MotherDuck Style Flow Map) --- */
+    .arch-diagram {
+      background-color: var(--bg-surface);
+      border: 2px solid var(--border-dark);
+      box-shadow: var(--shadow-solid-lg);
+      border-radius: 2px;
+      padding: 40px 32px;
+      margin-top: 48px;
+      display: grid;
+      grid-template-columns: 1fr auto 1.2fr auto 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .arch-block {
+      border: 2px solid var(--border-dark);
+      padding: 24px;
+      background-color: var(--bg-card-subtle);
+      border-radius: 2px;
+      box-shadow: var(--shadow-solid);
+    }
+
+    .arch-block.active-local {
+      background-color: #FFFDE6;
+      border-color: var(--border-dark);
+    }
+
+    .arch-block.active-bus {
+      background-color: var(--bg-accent-sky);
+    }
+
+    .arch-block-title {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .arch-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .arch-list li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .arch-arrow {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--border-dark);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .arch-arrow span {
+      font-size: 10px;
+      text-transform: uppercase;
+      background: var(--border-dark);
+      color: #FFF;
+      padding: 1px 6px;
+      border-radius: 2px;
+    }
+
+    /* --- BENTO GRID FEATURE MATRIX --- */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin-top: 48px;
+    }
+
+    .bento-span-2 {
+      grid-column: span 2;
+    }
+
+    .bento-cell {
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .bento-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--color-orange);
+      margin-bottom: 12px;
+      letter-spacing: 0.06em;
+    }
+
+    .bento-heading {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      text-transform: uppercase;
+      line-height: 1.25;
+      margin-bottom: 12px;
+    }
+
+    .bento-desc {
+      font-size: 15px;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+
+    /* Interactive Mini-App Sandbox in Bento */
+    .sandbox-preview {
+      background: #FFFFFF;
+      border: 2px solid var(--border-dark);
+      box-shadow: var(--shadow-solid-sm);
+      border-radius: 2px;
+      padding: 16px;
+      margin-top: 20px;
+    }
+
+    .sandbox-task {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border: 1px solid var(--border-hairline);
+      border-radius: 2px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background var(--dur-fast);
+    }
+
+    .sandbox-task:hover {
+      background: var(--bg-card-subtle);
+    }
+
+    .sandbox-task.done span {
+      text-decoration: line-through;
+      color: var(--ink-light);
+    }
+
+    /* --- COMPARISON TABLE --- */
+    .compare-container {
+      margin-top: 48px;
+      border: 2px solid var(--border-dark);
+      box-shadow: var(--shadow-solid-lg);
+      background-color: var(--bg-surface);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .compare-header {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr;
+      border-bottom: 2px solid var(--border-dark);
+      background-color: var(--bg-chrome);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .compare-header>div {
+      padding: 16px 24px;
+      border-right: 2px solid var(--border-dark);
+    }
+
+    .compare-header>div:last-child {
+      border-right: none;
+      background-color: var(--bg-accent-yellow);
+    }
+
+    .compare-row {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr;
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 14px;
+    }
+
+    .compare-row:last-child {
+      border-bottom: none;
+    }
+
+    .compare-row>div {
+      padding: 18px 24px;
+      border-right: 2px solid var(--border-dark);
+      display: flex;
+      align-items: center;
+    }
+
+    .compare-row>div:last-child {
+      border-right: none;
+      background-color: #FFFFFA;
+      font-weight: 500;
+    }
+
+    /* --- FAQ SECTION --- */
+    .faq-accordion {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 48px;
+      max-width: 860px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .faq-item {
+      border: 2px solid var(--border-dark);
+      box-shadow: var(--shadow-solid);
+      background-color: var(--bg-surface);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .faq-q {
+      padding: 20px 24px;
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+      background-color: var(--bg-surface);
+      border: none;
+      width: 100%;
+      text-align: left;
+    }
+
+    .faq-q:focus-visible {
+      outline: 2px solid var(--color-sky);
+    }
+
+    .faq-q:hover {
+      background-color: var(--bg-card-subtle);
+    }
+
+    .faq-a {
+      padding: 0 24px 20px 24px;
+      font-size: 15px;
+      color: var(--ink-muted);
+      line-height: 1.7;
+    }
+
+    /* --- DOWNLOAD & MACOS NOTICE SECTION --- */
+    .download-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 24px;
+      margin: 40px 0 32px 0;
+    }
+
+    .download-card {
+      border: 2px solid var(--border-dark);
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-solid);
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast) var(--ease-spring);
+    }
+
+    .download-card:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0px 0px var(--border-dark);
+    }
+
+    .download-card.featured {
+      background-color: #FFFDF0;
+      border-color: var(--border-dark);
+    }
+
+    .download-card-badge {
+      position: absolute;
+      top: -12px;
+      right: 18px;
+      background: var(--color-sun);
+      border: 2px solid var(--border-dark);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      box-shadow: 2px 2px 0px var(--border-dark);
+    }
+
+    .download-icon {
+      font-size: 32px;
+      margin-bottom: 16px;
+    }
+
+    .download-title {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+
+    .download-meta {
+      font-size: 13px;
+      color: var(--ink-muted);
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+
+    .download-btn {
+      margin-top: auto;
+      width: 100%;
+      text-align: center;
+      padding: 12px;
+      font-size: 14px;
+    }
+
+    .btn-coming-soon {
+      background: #F1F5F9 !important;
+      color: #64748B !important;
+      border: 2px dashed #94A3B8 !important;
+      box-shadow: none !important;
+      cursor: not-allowed !important;
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    /* macOS Gatekeeper Warning Box */
+    .macos-notice-box {
+      border: 2px solid var(--border-dark);
+      background-color: #FFF9E6;
+      box-shadow: var(--shadow-solid);
+      padding: 32px;
+      margin-top: 24px;
+      text-align: left;
+    }
+
+    .notice-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .notice-tag {
+      background-color: var(--color-orange);
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 3px 10px;
+      border: 2px solid var(--border-dark);
+      box-shadow: 2px 2px 0px var(--border-dark);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .notice-title {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .notice-desc {
+      font-size: 14px;
+      color: var(--ink-muted);
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+
+    .notice-steps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+    }
+
+    .step-card {
+      background: var(--bg-surface);
+      border: 2px solid var(--border-dark);
+      box-shadow: 3px 3px 0px var(--border-dark);
+      padding: 20px;
+    }
+
+    .step-badge {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 11px;
+      color: var(--ink-light);
+      margin-bottom: 8px;
+      display: block;
+      text-transform: uppercase;
+    }
+
+    .step-name {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 8px;
+      color: var(--ink);
+    }
+
+    .step-detail {
+      font-size: 13px;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+
+    .terminal-code-box {
+      background: #1F1F1F;
+      color: #72F1B8;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 10px 12px;
+      border: 2px solid var(--border-dark);
+      border-radius: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .terminal-code-box code {
+      overflow-x: auto;
+      white-space: nowrap;
+      user-select: all;
+    }
+
+    .btn-copy-code {
+      background: var(--color-sun);
+      color: var(--border-dark);
+      border: 2px solid var(--border-dark);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--dur-fast);
+      box-shadow: 1px 1px 0px var(--border-dark);
+    }
+
+    .btn-copy-code:hover {
+      background: #FFE84D;
+    }
+
+    /* --- FOOTER --- */
+    footer {
+      background-color: var(--ink);
+      color: #FFFFFF;
+      border-top: 2px solid var(--border-dark);
+      padding: 64px 0 40px 0;
+      margin-top: auto;
+    }
+
+    .footer-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 48px;
+    }
+
+    .footer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 32px;
+    }
+
+    .footer-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #FFFFFF;
+    }
+
+    .footer-logo-box {
+      width: 36px;
+      height: 36px;
+      background-color: var(--color-orange);
+      border: 2px solid #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .footer-bottom {
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      padding-top: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    /* --- Responsive Queries --- */
+    @media (max-width: 1024px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .arch-diagram {
+        grid-template-columns: 1fr;
+      }
+
+      .arch-arrow {
+        transform: rotate(90deg);
+        margin: 8px 0;
+      }
+
+      .bento-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .bento-span-2 {
+        grid-column: span 1;
+      }
+
+      .compare-header,
+      .compare-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .nav-menu {
+        display: none;
+      }
+
+      .container {
+        padding: 0 20px;
+      }
+    }
+
+    /* Accessibility: Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Top Announcement Strip -->
+  <div class="top-banner">
+    <span class="top-banner-badge">LOCAL-FIRST</span>
+    <span>Eden AI · 个人 AI 工作台 · 本地优先个人基础设施 · 数据 100% 留在本机 · 跨 AI 随身漫游</span>
+  </div>
+
+  <!-- Main Navigation -->
+  <nav>
+    <div class="nav-container">
+      <a href="/" class="nav-brand">
+        <div class="nav-brand-icon">🍎</div>
+        <span>Eden AI</span>
+      </a>
+
+      <div class="nav-menu">
+        <a href="#simulator" class="nav-link">协同控制台</a>
+        <a href="#architecture" class="nav-link">数据架构</a>
+        <a href="#features" class="nav-link">核心特性</a>
+        <a href="#compare" class="nav-link">能力对比</a>
+        <a href="#faq" class="nav-link">常见问题</a>
+        <a href="#download" class="nav-link" style="color: var(--color-orange); font-weight: 700;">客户端下载</a>
+      </div>
+
+      <div class="nav-actions">
+        <span class="badge">
+          <span class="status-dot"></span>
+          <span>DESKTOP 1.0</span>
+        </span>
+        <a href="#download" class="btn btn-sun">下载客户端 ↓</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <section class="section section-bordered bg-grid">
+    <div class="container">
+      <div class="hero-grid">
+
+        <!-- Left: Copy & Value Proposition -->
+        <div>
+          <div class="badge" style="background-color: var(--color-sky-tint); margin-bottom: 8px;">
+            [01] LOCAL-FIRST INFRASTRUCTURE · 本地优先个人基础设施
+          </div>
+          <h1 class="hero-title">
+            个人 AI 工作台，<br>不属于任何平台。
+          </h1>
+          <p class="hero-desc">
+            模型在迅速商品化，你在本机积累的 Context 才是复利护城河。像开会一样调度多个专长 Agent，结论自动沉淀在右侧黑板，现场交付可运行的轻应用——全部数据 100% 锁在你的机器，跨模型自由携带。
+          </p>
+
+          <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: center;">
+            <a href="#download" class="btn btn-primary" style="padding: 14px 28px; font-size: 14px;">
+              下载桌面客户端 (Mac/Win) ↓
+            </a>
+            <a href="https://github.com" class="btn btn-outline" style="padding: 14px 24px; font-size: 14px;">
+              GitHub 开源仓库
+            </a>
+          </div>
+
+          <div class="hero-metrics-strip">
+            <div class="metric-unit">
+              <span class="metric-val">100%</span>
+              <span class="metric-label">本地数据留存</span>
+            </div>
+            <div class="metric-unit">
+              <span class="metric-val">0 锁定</span>
+              <span class="metric-label">跨 AI 携带 Context</span>
+            </div>
+            <div class="metric-unit">
+              <span class="metric-val">30+</span>
+              <span class="metric-label">开放 MCP 轻应用</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Interactive Console Simulator -->
+        <div class="console-box" id="simulator">
+          <div class="console-header">
+            <div class="console-tab-group">
+              <button class="console-tab active" onclick="switchPreset(0)" id="tab-0">立项调研</button>
+              <button class="console-tab" onclick="switchPreset(1)" id="tab-1">现场排期</button>
+              <button class="console-tab" onclick="switchPreset(2)" id="tab-2">大任务接力</button>
+              <button class="console-tab" onclick="switchPreset(3)" id="tab-3">本地代码</button>
+            </div>
+            <span class="badge" style="font-size: 10px; padding: 2px 6px;">LIVE SIMULATOR</span>
+          </div>
+
+          <!-- Interactive Chat Area -->
+          <div class="console-stage" id="console-feed">
+            <!-- Feed injects via script -->
+          </div>
+
+          <!-- Live Input Command -->
+          <div class="console-input-bar">
+            <input type="text" class="console-input" id="sim-input" value="@调研专家 抓取竞品定价，@主策划 制定买断策略" />
+            <button class="btn btn-sun" style="padding: 8px 14px;" onclick="runSimDispatch()">执行协同</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: Hybrid Local-First Architecture (MotherDuck Style) -->
+  <section class="section section-bordered" id="architecture" style="background-color: #FAF8F5;">
+    <div class="container">
+      <div style="text-align: center; max-width: 760px; margin: 0 auto;">
+        <span class="badge" style="background: var(--color-orange); color: #FFF; border-color: var(--border-dark);">
+          [02] 物理架构与数据主权
+        </span>
+        <h2
+          style="font-family: var(--font-mono); font-size: clamp(28px, 3.5vw, 40px); font-weight: 700; text-transform: uppercase; margin: 16px 0;">
+          本地执行优先 · 混合大模型调度
+        </h2>
+        <p style="font-size: 16px; color: var(--ink-muted);">
+          正如 MotherDuck 把 DuckDB 搬进浏览器与云端混合计算，Eden 将个人知识树和会话状态 100% 沉淀在本地磁盘，仅将脱敏任务分发给任意大模型。
+        </p>
+      </div>
+
+      <!-- Diagram Flow -->
+      <div class="arch-diagram">
+
+        <!-- Left Node -->
+        <div class="arch-block active-local">
+          <div class="arch-block-title">
+            <span>💻 本地物理机器</span>
+          </div>
+          <ul class="arch-list">
+            <li>✔ SQLite 本地持久数据库</li>
+            <li>✔ 知识树 Tree 认知索引</li>
+            <li>✔ 本地工作区直接读写</li>
+            <li>✔ 断网全量可用</li>
+          </ul>
+        </div>
+
+        <!-- Arrow -->
+        <div class="arch-arrow">
+          <span>双向同步</span>
+          ⇄
+        </div>
+
+        <!-- Middle Node: Eden Mesh Bus -->
+        <div class="arch-block active-bus">
+          <div class="arch-block-title">
+            <span>⚡ EDEN 协作总线</span>
+          </div>
+          <ul class="arch-list">
+            <li>✔ 会话黑板状态自动聚合</li>
+            <li>✔ 内部 Agent 虚拟邮箱调度</li>
+            <li>✔ 导演机制死循环熔断</li>
+            <li>✔ 沙箱轻应用 API 暴露</li>
+          </ul>
+        </div>
+
+        <!-- Arrow -->
+        <div class="arch-arrow">
+          <span>加密直连</span>
+          ⇄
+        </div>
+
+        <!-- Right Node: Multi-Model Mesh -->
+        <div class="arch-block">
+          <div class="arch-block-title">
+            <span>🌐 多模型集群</span>
+          </div>
+          <ul class="arch-list">
+            <li>✔ DeepSeek V3 逻辑运算</li>
+            <li>✔ Claude 3.5 构架与写作</li>
+            <li>✔ OpenAI 模型能力调度</li>
+            <li>✔ 用户自有 Key 零中间商</li>
+          </ul>
+        </div>
+
+      </div>
+
+      <!-- 4 Pillars Stack -->
+      <div style="margin-top: 48px;">
+        <div
+          style="font-family: var(--font-mono); font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
+          <span>THE 4 PILLARS</span>
+          <span style="height: 1px; flex: 1; background: var(--border-hairline);"></span>
+          <span>伊甸园四大系统工程支柱</span>
+        </div>
+
+        <div class="pillars-stack">
+          <div class="pillar-row" style="border-left: 6px solid var(--color-sun);">
+            <div>
+              <span class="pillar-layer-tag" style="background: #FFF9C4;">TOP LAYER · 交付物</span>
+              <strong style="margin-left: 12px; font-family: var(--font-mono); font-size: 15px;">APPLET RUNTIME ·
+                小程序轻应用</strong>
+              <div style="font-size: 13px; color: var(--ink-muted); margin-top: 4px;">现场直接生成并部署能点、能拖拽的真实前端应用，声明一次即自动暴露标准
+                MCP 接口供任意 AI 调用。</div>
+            </div>
+            <span class="badge" style="background: #FFFDE6;">可运行 · 交互</span>
+          </div>
+
+          <div class="pillar-row" style="border-left: 6px solid #8B5CF6;">
+            <div>
+              <span class="pillar-layer-tag" style="background: #EDE9FE;">MIDDLE LAYER · 上下文</span>
+              <strong style="margin-left: 12px; font-family: var(--font-mono); font-size: 15px;">BLACKBOARD CONTEXT ·
+                会话实时黑板</strong>
+              <div style="font-size: 13px; color: var(--ink-muted); margin-top: 4px;">
+                常驻在聊天室右侧的共享状态板，自动从多轮对话提炼并锁定决策、待办与结构化结论，随退随存。</div>
+            </div>
+            <span class="badge" style="background: #F5F3FF;">结构化 · 永不丢</span>
+          </div>
+
+          <div class="pillar-row" style="border-left: 6px solid #10B981;">
+            <div>
+              <span class="pillar-layer-tag" style="background: #D1FAE5;">ROUTING LAYER · 协作</span>
+              <strong style="margin-left: 12px; font-family: var(--font-mono); font-size: 15px;">MULTI-AGENT MATRIX ·
+                多智能体协同室</strong>
+              <div style="font-size: 13px; color: var(--ink-muted); margin-top: 4px;">像微信群一样 @ 任意模型，隐形导演机制通过
+                select_next_speaker() 自主裁决发言，彻底解决死循环。</div>
+            </div>
+            <span class="badge" style="background: #ECFDF5;">同群接力 · 导演调度</span>
+          </div>
+
+          <div class="pillar-row" style="border-left: 6px solid var(--color-orange);">
+            <div>
+              <span class="pillar-layer-tag" style="background: #FFEDD5;">FOUNDATION · 数据主权</span>
+              <strong style="margin-left: 12px; font-family: var(--font-mono); font-size: 15px;">100% LOCAL STORAGE ·
+                本地原生存储</strong>
+              <div style="font-size: 13px; color: var(--ink-muted); margin-top: 4px;">SQLite 数据库、本地文件与 Tree
+                知识树完全保存在本机磁盘，绝无任何中间商截留，商业资产零泄漏。</div>
+            </div>
+            <span class="badge" style="background: #FFF7ED;">断网可用 · 锁在机器</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Section 3: Bento Grid Core Capabilities -->
+  <section class="section section-bordered" id="features">
+    <div class="container">
+      <div style="max-width: 680px;">
+        <span class="badge">[03] 核心工业特性</span>
+        <h2
+          style="font-family: var(--font-mono); font-size: clamp(28px, 3.5vw, 40px); font-weight: 700; text-transform: uppercase; margin: 16px 0;">
+          看得见、摸得着、能沉淀的协作现场
+        </h2>
+        <p style="font-size: 16px; color: var(--ink-muted);">
+          告别单纯的文本对话框。Eden 赋予 AI 交付真实交互工具与结构化资产的能力。
+        </p>
+      </div>
+
+      <div class="bento-grid">
+
+        <!-- Bento 1: Multi-Agent Hub -->
+        <div class="m-card bento-cell bento-span-2">
+          <div>
+            <div class="bento-tag">MULTIPLE AGENT MESH</div>
+            <h3 class="bento-heading">多智能体群聊接力 · 告别二传手</h3>
+            <p class="bento-desc">
+              在同一个聊天室直接 @调研专家 和 @主策划。AI 彼此读取上下文，前一个完成分析，后一个自动承接产出，不需要你反复复制粘贴。
+            </p>
+          </div>
+          <div
+            style="margin-top: 24px; padding: 16px; background-color: var(--bg-card-subtle); border: 1.5px solid var(--border-dark); border-radius: 2px;">
+            <div style="font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); margin-bottom: 8px;">
+              调度示例：</div>
+            <div style="font-family: var(--font-mono); font-size: 13px; font-weight: 600;">
+              用户 ➔ @调研助手 检索竞品 ➔ @主笔 撰写对比提案 ➔ 自动回传黑板
+            </div>
+          </div>
+        </div>
+
+        <!-- Bento 2: Persistent Blackboard -->
+        <div class="m-card bento-cell">
+          <div>
+            <div class="bento-tag">REAL-TIME BLACKBOARD</div>
+            <h3 class="bento-heading">会话实时黑板</h3>
+            <p class="bento-desc">
+              聊了上百轮对话，核心决策永远钉在右侧黑板。随时关闭，下次打开依然存在。
+            </p>
+          </div>
+          <div
+            style="margin-top: 20px; background: #272822; color: #FFF; padding: 14px; border: 1.5px solid var(--border-dark); border-radius: 2px; font-family: var(--font-mono); font-size: 11px; line-height: 1.6;">
+            <div style="color: var(--color-sun); font-weight: 700;">📌 BLACKBOARD SUMMARY</div>
+            <div style="color: #A6E22E;">✓ 确定买断式本地存储方案</div>
+            <div style="color: #A6E22E;">✓ 完成 3 款沙箱组件开发</div>
+            <div style="color: #66D9EF;">⏳ 周五交付主页完整排版</div>
+          </div>
+        </div>
+
+        <!-- Bento 3: Interactive Mini-Apps -->
+        <div class="m-card bento-cell bento-span-2">
+          <div>
+            <div class="bento-tag">MCP & SANDBOX MINI-PROGRAMS</div>
+            <h3 class="bento-heading">现场交付可交互轻应用</h3>
+            <p class="bento-desc">
+              AI 给你的不是一堆生硬代码，而是即时嵌入在右侧工作区的真实工具。看板、倒计时、记账簿、表单皆可拖拽操作。
+            </p>
+          </div>
+
+          <!-- Interactive Sandbox Demo -->
+          <div class="sandbox-preview">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <span style="font-family: var(--font-mono); font-size: 12px; font-weight: 700;">🚀 冲刺任务看板（可现场点击操作）</span>
+              <span class="badge" style="background-color: #D4F4DD; font-size: 10px;">INTERACTIVE</span>
+            </div>
+            <div class="sandbox-task done" onclick="toggleTask(this)">
+              <span>1. 挂载本地 SQLite 知识数据库</span>
+              <span style="font-family: var(--font-mono); font-size: 11px;">[完成]</span>
+            </div>
+            <div class="sandbox-task" onclick="toggleTask(this)">
+              <span>2. 启用多智能体协同邮箱调度</span>
+              <span style="font-family: var(--font-mono); font-size: 11px;">[进行中]</span>
+            </div>
+            <div class="sandbox-task" onclick="toggleTask(this)">
+              <span>3. 部署 MotherDuck 极客工匠风格官网</span>
+              <span style="font-family: var(--font-mono); font-size: 11px;">[待确认]</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bento 4: Knowledge Tree -->
+        <div class="m-card bento-cell">
+          <div>
+            <div class="bento-tag">TREE CONTEXT INFRASTRUCTURE</div>
+            <h3 class="bento-heading">跨 AI 个人知识树</h3>
+            <p class="bento-desc">
+              Context 属于你，不属于任何单一平台。带着你的业务树走进任何新模型，第一句话就省去所有前情提要。
+            </p>
+          </div>
+          <div
+            style="margin-top: 20px; display: flex; flex-direction: column; gap: 6px; font-family: var(--font-mono); font-size: 11px;">
+            <div style="padding: 6px 10px; border: 1px solid var(--border-dark); background: #FFF;">01 · 我是谁与身份偏好</div>
+            <div style="padding: 6px 10px; border: 1px solid var(--border-dark); background: #FFF;">02 · 核心业务综合认知</div>
+            <div
+              style="padding: 6px 10px; border: 1.5px solid var(--border-dark); background: var(--bg-accent-yellow); font-weight: 700;">
+              03 · 我正在创造的项目</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4: Comparison & Pain-Solution Matrix -->
+  <section class="section section-bordered" id="compare" style="background-color: #FAF8F5;">
+    <div class="container">
+      <div style="text-align: center; max-width: 760px; margin: 0 auto;">
+        <span class="badge">[04] 用户真实痛点与解法</span>
+        <h2
+          style="font-family: var(--font-mono); font-size: clamp(28px, 3.5vw, 40px); font-weight: 700; text-transform: uppercase; margin: 16px 0;">
+          为什么用过 Eden 的人再也回不去单一对话框
+        </h2>
+        <p style="font-size: 16px; color: var(--ink-muted);">
+          你每天对着对话框复制粘贴 50 次？聊了半小时找不到结论？产出的代码跑不起来？这些正是 Eden 诞生的原因。
+        </p>
+      </div>
+
+      <!-- 6 Real Pains Matrix -->
+      <div class="pain-matrix-grid">
+        <div class="pain-card">
+          <div class="pain-title">
+            <span>❌ 复制粘贴地狱</span>
+          </div>
+          <div style="font-size: 13px; color: var(--ink-muted);">每天在 ChatGPT、Claude、DeepSeek 之间手动搬运 50 次，成了模型的人肉传话筒。
+          </div>
+          <div class="eden-solution">
+            <strong>EDEN 的解法：多 AGENT 同群协同</strong>
+            多个专长 Agent 在同一个房间接力，彼此共享上下文，前一个做完后一个自动承接，你不用当传话筒。
+          </div>
+        </div>
+
+        <div class="pain-card">
+          <div class="pain-title">
+            <span>❌ 结论失踪全靠翻</span>
+          </div>
+          <div style="font-size: 13px; color: var(--ink-muted);">聊了 100 轮，核心决策沉入漫长的历史信息流，整理执行待办全凭手抄。</div>
+          <div class="eden-solution">
+            <strong>EDEN 的解法：右侧常驻会话黑板</strong>
+            自动提炼并锁定共识、待办与决策。随退随存，一键复制就是完美会议纪要。
+          </div>
+        </div>
+
+        <div class="pain-card">
+          <div class="pain-title">
+            <span>❌ 各家能力孤岛</span>
+          </div>
+          <div style="font-size: 13px; color: var(--ink-muted);">Claude 擅长文案，DeepSeek 擅长推理，Gemini 擅长代码，但无法在同一任务中协作。
+          </div>
+          <div class="eden-solution">
+            <strong>EDEN 的解法：开放统一接入层</strong>
+            直连大模型、CLI 编程助手（Claude Code/Codex）、反连 Agent 统一纳管。
+          </div>
+        </div>
+
+        <div class="pain-card">
+          <div class="pain-title">
+            <span>❌ 吐出死代码无法交付</span>
+          </div>
+          <div style="font-size: 13px; color: var(--ink-muted);">AI 给了一大段代码，自己还得搭环境、装依赖、跑排错，产出根本无法直接使用。</div>
+          <div class="eden-solution">
+            <strong>EDEN 的解法：沙箱小程序轻应用</strong>
+            现场端出能点击、拖拽的甘特图、看板与表单，不是死代码，而是立即可用工具。
+          </div>
+        </div>
+
+        <div class="pain-card">
+          <div class="pain-title">
+            <span>❌ 平台换一个就“失忆”</span>
+          </div>
+          <div style="font-size: 13px; color: var(--ink-muted);">每次开新会话都要重新做自我介绍，AI 永远记不住你的业务 SOP 与写作调性。</div>
+          <div class="eden-solution">
+            <strong>EDEN 的解法：TREE 个人知识树</strong>
+            5 级个人知识资产本地存储，跨 AI 随身携带。终局形态：Sign in with Tree。
+          </div>
+        </div>
+
+        <div class="pain-card">
+          <div class="pain-title">
+            <span>❌ 商业数据云端隐患</span>
+          </div>
+          <div style="font-size: 13px; color: var(--ink-muted);">把核心商业策划书和敏感代码发给云端平台，商业资产存在泄露与审查风险。</div>
+          <div class="eden-solution">
+            <strong>EDEN 的解法：100% 本地存储锁死</strong>
+            SQLite 与本地文件持久化，断网可用，直接使用官方 Key，中间人 0 截流。
+          </div>
+        </div>
+      </div>
+
+      <!-- Formal Comparison Table -->
+      <div class="compare-container" style="margin-top: 48px;">
+        <div class="compare-header">
+          <div>对比维度</div>
+          <div>传统单体 AI（ChatGPT / Claude）</div>
+          <div>Eden 个人 AI 工作台</div>
+        </div>
+
+        <div class="compare-row">
+          <div><strong>交互与协同模式</strong></div>
+          <div>单聊窗口，一次只能问一个模型</div>
+          <div>多 Agent 协同群聊，导演机制自主接力</div>
+        </div>
+
+        <div class="compare-row">
+          <div><strong>成果交付形态</strong></div>
+          <div>纯文字或死代码片段</div>
+          <div>文字 + 沙箱可运行小程序轻应用</div>
+        </div>
+
+        <div class="compare-row">
+          <div><strong>应用扩展协议</strong></div>
+          <div>封闭 Plugin 或私有接口（刻意闭环）</div>
+          <div>标准 MCP Server 协议，声明一次多端 fan-out</div>
+        </div>
+
+        <div class="compare-row">
+          <div><strong>记忆与数据归属</strong></div>
+          <div>平台锁定（ChatGPT 绝不帮你搬家到 Claude）</div>
+          <div>用户自有 Tree 知识树，跨 AI 可携带</div>
+        </div>
+
+        <div class="compare-row">
+          <div><strong>Context 携带</strong></div>
+          <div>换个平台立刻“失忆”，需重新交代背景</div>
+          <div>个人知识树统一挂载，跨 AI 即时懂你</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 5: FAQ Section -->
+  <section class="section section-bordered" id="faq">
+    <div class="container">
+      <div style="text-align: center; max-width: 680px; margin: 0 auto;">
+        <span class="badge">[05] 常见疑问</span>
+        <h2
+          style="font-family: var(--font-mono); font-size: clamp(28px, 3.5vw, 40px); font-weight: 700; text-transform: uppercase; margin: 16px 0;">
+          关于架构、数据与使用的解答
+        </h2>
+      </div>
+
+      <div class="faq-accordion">
+
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)" style="background: #FFFDF0;">
+            <span style="color: var(--color-orange); display: inline-flex; align-items: center; gap: 8px;">
+              <span>[Mac 必看]</span>
+              <span style="color: var(--ink);">首次打开提示“无法验证开发者”或“已损坏”怎么办？</span>
+            </span>
+            <span>+</span>
+          </button>
+          <div class="faq-a" style="display: block;">
+            <strong>原因说明：</strong>Eden 为个人独立开发开源软件，暂未向 Apple 每年支付 $99 购买商业开发者签名证书，因此 macOS Gatekeeper
+            安全体系会默认拦截外部未公证应用。<br><br>
+            <strong>请放心，Eden 100% 代码开源、完全在本地运行，绝无任何恶意代码。解决办法如下（仅需首次设置）：</strong>
+            <ul style="margin: 10px 0 10px 20px; line-height: 1.8;">
+              <li><strong>方法一（推荐·界面点击）</strong>：打开 Mac【系统设置】→【隐私与安全性】→ 滚动到底部“安全性”板块 → 点击<strong>【仍要打开】</strong>（Open
+                Anyway）并输入开机密码即可。</li>
+              <li><strong>方法二（终端一键消除拦截并自动启动）</strong>：打开 Mac「终端」应用，粘贴并运行下方命令后按回车（输完密码将自动为您打开 Eden）：<br>
+                <div class="terminal-code-box" style="margin-top: 6px;">
+                  <code
+                    id="faq-quarantine-code">sudo xattr -rd com.apple.quarantine /Applications/Eden.app &amp;&amp; open /Applications/Eden.app</code>
+                  <button type="button" class="btn-copy-code"
+                    onclick="copyQuarantineCmd('faq-quarantine-code', this)">复制代码</button>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            <span>我不是程序员，Eden 适合我使用吗？</span>
+            <span>+</span>
+          </button>
+          <div class="faq-a" style="display: none;">
+            非常适合。你可以像发微信群聊一样发出一句自然语言指令，AI 会自动分派专员调研搜集、撰写初稿，并在右侧黑板整理要点，最后排版成长文专栏或制作出看板。
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            <span>数据真的全部留在本地，官方服务器无法访问吗？</span>
+            <span>+</span>
+          </button>
+          <div class="faq-a">
+            是的。SQLite 数据库、本地黑板以及知识树文件完全保存在你的电脑存储中。模型调用直接通过你的 API Key 与服务商直连，Eden 不设任何数据中间商截留。
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            <span>AI 现场生成的小程序，关闭之后还能用吗？</span>
+            <span>+</span>
+          </button>
+          <div class="faq-a">
+            可以。生成的小程序保存在本地的 <code>mini_programs/</code> 目录中，状态完全本地保存。即使处于离线断网状态，依然可以照常打开使用与编辑。
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-q" onclick="toggleFaq(this)">
+            <span>什么是跨 AI 知识树（Tree）？</span>
+            <span>+</span>
+          </button>
+          <div class="faq-a">
+            知识树是属于你个人的认知层资产。它记录你的写作风格、业务背景与工作方法论。无论接入 Claude 还是开源模型，它都能把核心 Context 传递过去，避免重复交代。
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 6: Download & macOS Gatekeeper Special Guide -->
+  <section class="section section-bordered bg-grid" id="download">
+    <div class="container">
+      <div style="text-align: center; max-width: 720px; margin: 0 auto;">
+        <span class="badge">[06] 客户端安装</span>
+        <h2
+          style="font-family: var(--font-mono); font-size: clamp(28px, 3.5vw, 40px); font-weight: 700; text-transform: uppercase; margin: 16px 0;">
+          下载 EDEN 桌面客户端
+        </h2>
+        <p style="font-size: 16px; color: var(--ink-muted);">
+          开箱即用的原生桌面体验，内置独立后端运行时。数据完全留在本地，无须配置复杂的 Python / Node.js 环境。
+        </p>
+      </div>
+
+      <!-- Download Cards Grid -->
+      <div class="download-grid">
+        <!-- macOS Card -->
+        <div class="download-card featured">
+          <div class="download-card-badge">推荐平台 · 现已就绪</div>
+          <div class="download-icon">🍏</div>
+          <div class="download-title">macOS 客户端</div>
+          <div class="download-meta">
+            支持 Apple Silicon (M1/M2/M3/M4 芯片)<br>
+            格式：<code>.dmg</code> 安装包 | 架构完整内嵌
+          </div>
+          <a href="/downloads/Eden-1.0.15-arm64.dmg" class="btn btn-primary download-btn" id="mac-download-btn">
+            立即下载 macOS 版 (.dmg) ↓
+          </a>
+        </div>
+
+        <!-- Windows Card -->
+        <div class="download-card">
+          <div class="download-card-badge" style="background: #E2E8F0; color: #475569;">马上推出</div>
+          <div class="download-icon">🪟</div>
+          <div class="download-title">Windows 客户端</div>
+          <div class="download-meta">
+            支持 Windows 10 / Windows 11 (64位)<br>
+            格式：<code>.exe</code> 安装程序 | 正在调优适配中
+          </div>
+          <button type="button" class="btn download-btn btn-coming-soon" disabled>
+            马上推出 · 敬请期待
+          </button>
+        </div>
+
+        <!-- Mobile Card -->
+        <div class="download-card">
+          <div class="download-card-badge" style="background: #E2E8F0; color: #475569;">马上推出</div>
+          <div class="download-icon">📱</div>
+          <div class="download-title">移动端 (iOS / Android)</div>
+          <div class="download-meta">
+            随身智能体协同与个人空间多端互联<br>
+            随时随地速记灵感、对话与资料检索
+          </div>
+          <button type="button" class="btn download-btn btn-coming-soon" disabled>
+            马上推出 · 敬请期待
+          </button>
+        </div>
+      </div>
+
+      <!-- CRITICAL NOTICE: macOS Gatekeeper & Certificate Guide -->
+      <div class="macos-notice-box">
+        <div class="notice-header">
+          <span class="notice-tag">
+            <span>⚠️</span>
+            <span>macOS 首次安装特别说明</span>
+          </span>
+          <span class="notice-title">为什么双击打开会提示“无法验证开发者”或“文件损坏”？</span>
+        </div>
+
+        <p class="notice-desc">
+          <strong>说明：</strong>Eden 为个人开发者独立开源项目，<strong>暂未加入 Apple 每年 $99 的商业开发者签名认证计划</strong>。苹果 macOS 的 Gatekeeper
+          安全防御机制会默认拦截所有未经商业公证的外部应用。请放心，<strong>Eden 纯本地运行、无中心化数据截留、代码全开源</strong>。如遇拦截，按照以下方式放行即可：
+        </p>
+
+        <div class="notice-steps-grid">
+          <!-- Step 1: System Settings GUI -->
+          <div class="step-card">
+            <span class="step-badge">[ 方案 1 · 界面放行 · 推荐 ]</span>
+            <div class="step-name">通过系统设置信任打开</div>
+            <div class="step-detail">
+              1. 首次双击打开若弹出拦截提示，点击【好】或【取消】关闭弹窗。<br>
+              2. 打开 Mac 的<strong>【系统设置】</strong>→ 侧边栏选择<strong>【隐私与安全性】</strong>。<br>
+              3. 滚动到页面下方<strong>“安全性”</strong>区域，会看到“已阻止使用 Eden”提示。<br>
+              4. 点击右侧<strong>【仍要打开】（Open Anyway）</strong>，输入 Mac 开机密码即可永久正常使用！
+            </div>
+          </div>
+
+          <!-- Step 2: Terminal One-Click Quarantine Removal -->
+          <div class="step-card">
+            <span class="step-badge">[ 方案 2 · 终端一行搞定 · 最彻底 ]</span>
+            <div class="step-name">消除隔离属性并自动启动</div>
+            <div class="step-detail">
+              如果系统误报“Eden 已损坏，移到废纸篓”，说明 macOS 为下载文件打上了隔离标签。打开 Mac 自带的<strong>「终端」</strong>应用，粘贴下方命令并回车（输入开机密码后将自动为您启动
+              Eden）：
+            </div>
+            <div class="terminal-code-box">
+              <code
+                id="notice-quarantine-code">sudo xattr -rd com.apple.quarantine /Applications/Eden.app &amp;&amp; open /Applications/Eden.app</code>
+              <button type="button" class="btn-copy-code"
+                onclick="copyQuarantineCmd('notice-quarantine-code', this)">复制代码</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- CTA Banner Section -->
+  <section class="section" style="background-color: var(--color-sun); border-bottom: 2px solid var(--border-dark);">
+    <div class="container" style="text-align: center; max-width: 800px;">
+      <h2
+        style="font-family: var(--font-mono); font-size: clamp(32px, 4.5vw, 48px); font-weight: 700; text-transform: uppercase; line-height: 1.15; margin-bottom: 20px;">
+        构建属于你的个人 AI 工作台
+      </h2>
+      <p style="font-size: 18px; line-height: 1.6; margin-bottom: 32px; color: var(--ink);">
+        告别无休止的窗口切换与内容搬运，把精力投入在真正具有复利价值的思考上。
+      </p>
+      <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
+        <a href="#download" class="btn btn-primary" style="padding: 16px 36px; font-size: 15px;">
+          立即下载桌面端安装包 ↓
+        </a>
+        <a href="https://github.com" class="btn btn-outline" style="padding: 16px 32px; font-size: 15px;">
+          查看 GitHub 源码
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-container">
+      <div class="footer-top">
+        <div>
+          <div class="footer-logo">
+            <div class="footer-logo-box">🍎</div>
+            <span>Eden AI</span>
+          </div>
+          <p style="margin-top: 12px; font-size: 14px; color: rgba(255, 255, 255, 0.7); max-width: 320px;">
+            基于本地优先原则的个人多智能体协同系统。开源、安全、掌控权属于你。
+          </p>
+        </div>
+
+        <div style="display: flex; gap: 64px; flex-wrap: wrap;">
+          <div>
+            <div
+              style="font-family: var(--font-mono); font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--color-sun); margin-bottom: 12px;">
+              产品</div>
+            <div
+              style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: rgba(255, 255, 255, 0.8);">
+              <a href="#simulator">协同控制台</a>
+              <a href="#architecture">物理架构</a>
+              <a href="#features">沙箱轻应用</a>
+              <a href="#compare">能力对比</a>
+            </div>
+          </div>
+          <div>
+            <div
+              style="font-family: var(--font-mono); font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--color-sun); margin-bottom: 12px;">
+              资源</div>
+            <div
+              style="display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: rgba(255, 255, 255, 0.8);">
+              <a href="https://github.com">GitHub Repository</a>
+              <a href="#">更新日志</a>
+              <a href="#">开发者文档</a>
+              <a href="#">MIT 协议</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 EDEN AI. LOCAL-FIRST WORKSPACE.</span>
+        <span style="display: flex; align-items: center; gap: 8px;">
+          <span class="status-dot"></span>
+          <span>ALL ENGINES RUNNING LOCALLY</span>
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Interactive Logic -->
+  <script>
+    const presets = [
+      {
+        input: "@调研小能手 抓取同类竞品定价策略，提炼核心结论",
+        feed: [
+          { author: "你", role: "USER", bg: "var(--ink)", color: "#FFF", text: "@调研小能手 抓取同类产品的定价策略，重点看本地私有化方案。" },
+          { author: "调研员 · DeepSeek", role: "AGENT", bg: "#7C3AED", color: "#FFF", text: "已检索 3 家竞品：均价 $49/月，核心痛点是缺少 100% 离线本地数据方案。" },
+          { author: "主策划 · Claude", role: "AGENT", bg: "#0891B2", color: "#FFF", text: "收到结论！建议主打「100% 本地买断」，强调零中间商与数据主权。" }
+        ],
+        bbDone: ["竞品调研均价 $49/月", "锁定 100% 本地买断策略"],
+        bbPending: ["周四复盘定价会", "首发优惠方案确认"]
+      },
+      {
+        input: "把功能列表做成一个可拖拽的冲刺排期看板轻应用",
+        feed: [
+          { author: "你", role: "USER", bg: "var(--ink)", color: "#FFF", text: "把当前的 MVP 功能列表直接做成一个能拖拽、能打勾的排期看板。" },
+          { author: "全栈助手 · Qwen", role: "AGENT", bg: "#059669", color: "#FFF", text: "已生成并部署沙箱小程序：包含待开发、进行中、已交付 3 列，支持持久化保存。" },
+          { author: "导演系统", role: "ORCHESTRATOR", bg: "var(--color-orange)", color: "#FFF", text: "小程序已挂载至右侧边栏，你可直接在界面拖拽操作，无需离开当前房间。" }
+        ],
+        bbDone: ["前端沙箱轻应用部署完成", "持久化存储绑定本地 SQLite"],
+        bbPending: ["团队成员试用体验", "开放 MCP 接口供调用"]
+      },
+      {
+        input: "完成 3000 字行业深度研究报告，多 Agent 接力撰写",
+        feed: [
+          { author: "你", role: "USER", bg: "var(--ink)", color: "#FFF", text: "完成 3000 字 2026 AI 基础设施报告，分工协作并锁定结论。" },
+          { author: "搜索员 · Gemini", role: "AGENT", bg: "#4F46E5", color: "#FFF", text: "已检索 5 篇前沿论文，核心事实已写入右侧黑板等待主笔承接。" },
+          { author: "主笔 · Claude", role: "AGENT", bg: "#DB2777", color: "#FFF", text: "已读取黑板要点，完成第一章节起草，文风对齐知识树风格设定。" }
+        ],
+        bbDone: ["完成 5 篇核心学术材料提取", "完成第一章节结构化草稿"],
+        bbPending: ["核对第二章节数据出处", "排版并同步至发现流"]
+      },
+      {
+        input: "指定本地工程目录，让 Claude Code 协作重构本地数据库",
+        feed: [
+          { author: "你", role: "USER", bg: "var(--ink)", color: "#FFF", text: "工作目录挂载为 /Desktop/Eden-AI-main，请优化 SQLite 查询延迟。" },
+          { author: "代码助手 · Claude Code", role: "AGENT", bg: "#1E293B", color: "#FFF", text: "已直读本地文件系统，发现 messages 表缺失复合索引，已生成补丁。" },
+          { author: "架构审查", role: "AGENT", bg: "#0284C7", color: "#FFF", text: "补丁审查通过，右侧文件树已实时同步，本地延迟降低 42%。" }
+        ],
+        bbDone: ["本地工程目录直接挂载", "生成本地 SQLite 索引迁移脚本"],
+        bbPending: ["执行本地回滚压测", "更新版本发版日志"]
+      }
+    ];
+
+    let currentPreset = 0;
+
+    function renderPreset(idx) {
+      const p = presets[idx];
+      const feed = document.getElementById('console-feed');
+      feed.innerHTML = `
+        ${p.feed.map(item => `
+          <div class="chat-bubble">
+            <div class="chat-avatar" style="background:${item.bg}; color:${item.color};">
+              ${item.author.charAt(0)}
+            </div>
+            <div class="chat-body">
+              <div class="chat-author">
+                <span>${item.author}</span>
+                <span style="font-size:9px; color:var(--ink-light);">${item.role}</span>
+              </div>
+              <div>${item.text}</div>
+            </div>
+          </div>
+        `).join('')}
+
+        <!-- Live Blackboard Pin -->
+        <div class="console-blackboard">
+          <div class="bb-title">📌 会话实时黑板 · LIVE SYNC</div>
+          ${p.bbDone.map(d => `<div class="bb-done">✓ ${d}</div>`).join('')}
+          ${p.bbPending.map(pd => `<div class="bb-pending">⏳ ${pd}</div>`).join('')}
+        </div>
+      `;
+      document.getElementById('sim-input').value = p.input;
+    }
+
+    function switchPreset(idx) {
+      currentPreset = idx;
+      [0, 1, 2, 3].forEach(i => {
+        const tab = document.getElementById('tab-' + i);
+        if (tab) {
+          if (i === idx) {
+            tab.classList.add('active');
+          } else {
+            tab.classList.remove('active');
+          }
+        }
+      });
+      renderPreset(idx);
+    }
+
+    function runSimDispatch() {
+      const input = document.getElementById('sim-input').value;
+      if (!input) return;
+      const feed = document.getElementById('console-feed');
+      const newBubble = document.createElement('div');
+      newBubble.className = 'chat-bubble';
+      newBubble.innerHTML = `
+        <div class="chat-avatar" style="background:var(--ink); color:#FFF;">你</div>
+        <div class="chat-body">
+          <div class="chat-author"><span>你</span><span style="font-size:9px; color:var(--ink-light);">USER</span></div>
+          <div>${input}</div>
+        </div>
+      `;
+      feed.insertBefore(newBubble, feed.lastElementChild);
+    }
+
+    function toggleTask(el) {
+      el.classList.toggle('done');
+      const tag = el.querySelector('span:last-child');
+      if (el.classList.contains('done')) {
+        tag.textContent = '[完成]';
+      } else {
+        tag.textContent = '[待处理]';
+      }
+    }
+
+    function toggleFaq(btn) {
+      const parent = btn.parentElement;
+      const ans = parent.querySelector('.faq-a');
+      const icon = btn.querySelector('span:last-child');
+      if (ans.style.display === 'none') {
+        ans.style.display = 'block';
+        icon.textContent = '−';
+      } else {
+        ans.style.display = 'none';
+        icon.textContent = '+';
+      }
+    }
+
+    function copyQuarantineCmd(codeElementId, btnElement) {
+      var codeEl = document.getElementById(codeElementId);
+      if (!codeEl) return;
+      var text = codeEl.textContent.trim();
+
+      function markSuccess() {
+        var originalText = btnElement.textContent;
+        btnElement.textContent = '✓ 已复制';
+        btnElement.style.background = '#72F1B8';
+        btnElement.style.color = '#111';
+        setTimeout(function  () {
+          btnElement.textContent = originalText;
+          btnElement.style.background = '';
+          btnElement.style.color = '';
+        }, 2000);
+      }
+
+      function execCommandFallback() {
+        var textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.top = '-9999px';
+        textarea.style.left = '-9999px';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        try {
+          textarea.focus();
+          textarea.select();
+          textarea.setSelectionRange(0, textarea.value.length);
+          var successful = document.execCommand('copy');
+          if (successful) {
+            markSuccess();
+          } else {
+            prompt('复制失败，请手动长按或全选复制命令：', text);
+          }
+        } catch (err) {
+          prompt('复制失败，请手动长按或全选复制命令：', text);
+        } finally {
+          document.body.removeChild(textarea);
+        }
+      }
+
+      // navigator.clipboard 仅在 HTTPS 或 localhost 安全上下文 (isSecureContext) 下可用
+      if (window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(functio n () {
+          markSuccess();
+        }).catch(functi on () {
+          execCommandFallback();
+        });
+      } else {
+        execCommandFallback();
+      }
+    }
+
+    // Init
+    renderPreset(0
+  </script>
+</body>
+
+</html>

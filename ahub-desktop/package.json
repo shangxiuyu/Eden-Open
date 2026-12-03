@@ -1,0 +1,95 @@
+{
+  "name": "eden",
+  "version": "1.0.15",
+  "description": "Eden Desktop App - Dedicated desktop client for Eden",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev:desktop": "bash scripts/dev-desktop.sh",
+    "test": "node --test capture_adapters.test.js capture_store.test.js shadow_runtime.test.js site_learnings.test.js chrome_import.test.js backend_runtime.test.js backend_port.test.js desktop_environment.test.js legacy_data_migration.test.js update_check.test.js lifestyle_cookie_sync.test.js",
+    "build": "npm run verify:backend-runtime && electron-builder",
+    "prepare:pi-runtime": "npm --prefix ../ahub/pi_runtime ci",
+    "prepare:node-runtime": "bash ../scripts/fetch_node_runtime.sh",
+    "prepare:backend-runtime": "python3 scripts/build_backend_runtime.py",
+    "verify:backend-runtime": "node scripts/verify_backend_runtime.js",
+    "build:selection-helper": "mkdir -p bin && xcrun clang++ -fobjc-arc -O2 -std=c++17 -I/usr/local/include/node -framework Cocoa -framework ApplicationServices -undefined dynamic_lookup -bundle -o bin/eden-selection-watcher.node native/selection_watcher_addon.mm",
+    "prebuild:mac": "npm run build:selection-helper",
+    "build:mac": "npm run verify:backend-runtime && electron-builder --mac",
+    "build:win": "npm run verify:backend-runtime && electron-builder --win"
+  },
+  "keywords": [
+    "eden",
+    "desktop",
+    "electron"
+  ],
+  "author": "Eden Team",
+  "license": "MIT",
+  "dependencies": {
+    "tree-kill": "^1.2.2"
+  },
+  "devDependencies": {
+    "electron": "^41.0.0",
+    "electron-builder": "^24.9.1"
+  },
+  "build": {
+    "appId": "com.eden.desktop",
+    "productName": "Eden",
+    "executableName": "Eden",
+    "publish": null,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "backend_runtime.js",
+      "backend_port.js",
+      "desktop_environment.js",
+      "legacy_data_migration.js",
+      "main_preload.js",
+      "global_selection_preload.js",
+      "global_selection_toolbar.html",
+      "chatbot_view_preload.js",
+      "auth_window_preload.js",
+      "local_storage_seed_preload.js",
+      "capture_adapters.js",
+      "capture_store.js",
+      "shadow_runtime.js",
+      "site_learnings.js",
+      "dom_collect.js",
+      "splash.html",
+      "icon.png",
+      "update_check.js",
+      "lifestyle_cookie_sync.js",
+      "chrome_import.js",
+      "chrome_leveldb.js",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "Eden needs permission to read the text you select in other apps when global selection is enabled.",
+        "NSInputMonitoringUsageDescription": "Eden uses input monitoring to show the collection toolbar after you select text in another app."
+      },
+      "target": [
+        "dmg"
+      ],
+      "icon": "icon.png"
+    },
+    "extraResources": [
+      {
+        "from": "backend-runtime",
+        "to": "backend"
+      },
+      {
+        "from": "bin/eden-selection-watcher.node",
+        "to": "bin/eden-selection-watcher.node"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "icon.png"
+    }
+  }
+}

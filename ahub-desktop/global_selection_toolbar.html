@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Eden 全局划选</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        font-family: "PingFang SC", "Hiragino Sans GB", sans-serif;
+        background: transparent;
+      }
+      .toolbar {
+        display: flex;
+        align-items: center;
+        height: 44px;
+        margin: 4px;
+        padding: 4px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 8px;
+        background: rgba(28, 30, 31, 0.97);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      }
+      button {
+        height: 34px;
+        border: 0;
+        border-radius: 5px;
+        padding: 0 12px;
+        background: transparent;
+        color: #f5f5f5;
+        font: inherit;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      button:hover, button:focus-visible { background: rgba(255, 255, 255, 0.1); outline: none; }
+      .favorite { color: #b9f5d6; font-weight: 600; }
+      .divider { width: 1px; height: 20px; margin: 0 2px; background: rgba(255, 255, 255, 0.14); }
+      .source { max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px; color: #a1a1aa; font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar" role="toolbar" aria-label="全局划选工具栏">
+      <button class="favorite" type="button" data-action="favorite">收藏</button>
+      <div class="divider" aria-hidden="true"></div>
+      <button type="button" data-action="copy">复制</button>
+      <div class="source" id="source" title="">全局划选</div>
+    </div>
+    <script>
+      const source = document.getElementById('source');
+      window.ahubGlobalSelection.onPayload((payload) => {
+        const appName = typeof payload?.sourceApp === 'string' && payload.sourceApp.trim()
+          ? payload.sourceApp.trim()
+          : '其他应用';
+        source.textContent = appName;
+        source.title = appName;
+      });
+      document.querySelectorAll('[data-action]').forEach((button) => {
+        button.addEventListener('click', () => window.ahubGlobalSelection.action(button.dataset.action));
+      });
+    </script>
+  </body>
+</html>

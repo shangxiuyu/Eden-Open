@@ -1,0 +1,21 @@
+{
+  "name": "飞书云文档",
+  "builtin": true,
+  "version": "1.0.0",
+  "description": "飞书云文档与工作台：查看与编辑个人/团队在线文档、多维表格与知识库。登录态自动持久化，无需重复登录。",
+  "url": "https://my.feishu.cn/drive/home/",
+  "appMode": "remote",
+  "exposure": "human-only",
+  "icon": "assets/icon.svg",
+  "author": {
+    "userId": "system",
+    "name": "Feishu"
+  },
+  "scenarios": [
+    {
+      "id": "open_feishu_docs",
+      "title": "打开飞书云文档与工作台",
+      "description": "在 AHub 内直接协同编辑飞书文档"
+    }
+  ]
+}

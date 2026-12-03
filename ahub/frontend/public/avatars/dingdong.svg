@@ -1,0 +1,55 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgGrad" x1="256" y1="0" x2="256" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18D874" />
+      <stop offset="100%" stop-color="#08A850" />
+    </linearGradient>
+    <linearGradient id="radishGrad" x1="256" y1="180" x2="256" y2="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF3868" />
+      <stop offset="100%" stop-color="#EB093B" />
+    </linearGradient>
+    <linearGradient id="leafLeft" x1="210" y1="90" x2="256" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#42E68D" />
+      <stop offset="100%" stop-color="#0CB85B" />
+    </linearGradient>
+    <linearGradient id="leafRight" x1="300" y1="90" x2="256" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34DB80" />
+      <stop offset="100%" stop-color="#069E4B" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.12" />
+    </filter>
+  </defs>
+
+  <!-- App Icon Squircle Background -->
+  <rect width="512" height="512" rx="115" fill="url(#bgGrad)" />
+
+  <!-- Shadow Group for Logo Body -->
+  <g filter="url(#dropShadow)">
+    <!-- Leaves (Top Heart-Shaped Sprout) -->
+    <!-- Left Leaf -->
+    <path d="M256 195 C230 150 170 120 185 85 C200 50 255 105 256 195 Z" fill="url(#leafLeft)" />
+    <!-- Right Leaf -->
+    <path d="M256 195 C275 140 340 110 330 75 C310 40 255 115 256 195 Z" fill="url(#leafRight)" />
+    <!-- Leaf Center Ribs -->
+    <path d="M256 195 C238 155 208 120 196 95" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.5" />
+    <path d="M256 195 C270 150 295 120 310 90" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.5" />
+
+    <!-- Radish Body (Plump Cute Turnip) -->
+    <path d="M256 190 
+             C330 190 380 235 380 300 
+             C380 365 315 410 262 430 
+             C258 432 254 432 250 430 
+             C197 410 132 365 132 300 
+             C132 235 182 190 256 190 Z" 
+          fill="url(#radishGrad)" />
+
+    <!-- Radish Root Tip -->
+    <path d="M256 429 C255 442 248 452 240 458 C242 450 248 440 252 429 Z" fill="#D90632" />
+
+    <!-- Glossy Highlight Curve (Left) -->
+    <path d="M170 245 C152 275 152 320 170 345" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" opacity="0.35" />
+    <!-- Small Gloss Dot (Top Left) -->
+    <circle cx="190" cy="228" r="7" fill="#FFFFFF" opacity="0.4" />
+  </g>
+</svg>

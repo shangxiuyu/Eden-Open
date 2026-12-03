@@ -1,0 +1,163 @@
+{
+  "name": "OOMOL",
+  "app_id": "open-connector",
+  "builtin": true,
+  "version": "1.2.0",
+  "description": "连接 1,500+ 款主流应用（Notion、GitHub、Slack、Gmail、Stripe 等），一键管理 OAuth 授权与 AI 动作权限，让 Eden 智能体具备真实跨应用操作能力。",
+  "appMode": "local",
+  "icon": "assets/icon.svg",
+  "author": {
+    "userId": "system",
+    "name": "Eden Studio"
+  },
+  "backend": {
+    "command": "python3 server.py",
+    "healthPath": "/health"
+  },
+  "exposure": "human-and-ai",
+  "scenarios": [
+    {
+      "id": "notion_search_and_read",
+      "title": "检索与读取 Notion 完整正文",
+      "description": "搜索 Notion 知识库页面并一键提取页面完整正文（转换为 Markdown 格式）",
+      "maps_to": [
+        "search_notion",
+        "read_notion_page"
+      ]
+    },
+    {
+      "id": "list_connected_apps",
+      "title": "查看已授权的第三方应用",
+      "description": "查看当前绑定的 Notion、GitHub、Slack 等应用账号与在线状态",
+      "maps_to": [
+        "list_connections"
+      ]
+    },
+    {
+      "id": "connect_new_app",
+      "title": "连接新的应用平台",
+      "description": "为用户生成直达上游官方（Notion、GitHub 等）的 OAuth 2.1 授权绑定直链",
+      "maps_to": [
+        "get_connect_url"
+      ]
+    },
+    {
+      "id": "execute_connector_action",
+      "title": "执行跨应用 Action",
+      "description": "跨应用执行已授权动作（发送 Slack 消息、创建 GitHub Issue 等）",
+      "maps_to": [
+        "run_action"
+      ]
+    }
+  ],
+  "apiActions": [
+    {
+      "name": "search_notion",
+      "description": "在已授权的 Notion 知识库中搜索页面或数据库，返回匹配的页面标题、URL 及 page_id。",
+      "method": "POST",
+      "path": "/api/notion/search",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "搜索关键词（传空字符串 \"\" 则检索所有已授权页面）"
+          }
+        }
+      }
+    },
+    {
+      "name": "read_notion_page",
+      "description": "读取指定 Notion 页面的完整正文内容（自动递归子块并转换为结构清晰的 content_markdown 文本）。入参支持 page_id、block_id 或 Notion 页面 URL。",
+      "method": "POST",
+      "path": "/api/notion/page",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "description": "Notion 页面 ID、Block ID 或页面完整 URL"
+          },
+          "block_id": {
+            "type": "string",
+            "description": "兼容别名：Notion 块 ID"
+          }
+        }
+      }
+    },
+    {
+      "name": "read_notion_block",
+      "description": "兼容接口：读取 Notion 页面或 Block 的详细正文及 Markdown 内容（同 read_notion_page）。",
+      "method": "POST",
+      "path": "/api/notion/block",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "block_id": {
+            "type": "string",
+            "description": "Notion 页面 ID 或 Block ID"
+          },
+          "page_id": {
+            "type": "string",
+            "description": "Notion 页面 ID"
+          }
+        }
+      }
+    },
+    {
+      "name": "list_connections",
+      "description": "查询当前工作区已连接并授权的所有第三方 SaaS / 平台列表（如 notion, github, slack 等）。",
+      "method": "GET",
+      "path": "/api/connections",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "get_connect_url",
+      "description": "当用户需要绑定新应用（如 Notion、GitHub、Jira 等）时，生成直达官方 OAuth 授权页面的直链发给用户。",
+      "method": "POST",
+      "path": "/api/connect",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "服务名，如 notion, github, slack, jira, linear, stripe 等"
+          }
+        },
+        "required": [
+          "service"
+        ]
+      }
+    },
+    {
+      "name": "run_action",
+      "description": "执行指定平台的通用 Action（支持 1,500+ 款主流 SaaS 的全部开放动作，自动适配参数大小写与下划线命名）。",
+      "method": "POST",
+      "path": "/api/action/run",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "服务标识，如 notion, github, slack, linear 等"
+          },
+          "action": {
+            "type": "string",
+            "description": "Action 名称，如 search, list_block_children, retrieve_block, create_issue 等"
+          },
+          "payload": {
+            "type": "object",
+            "description": "Action 执行所需的 JSON 参数载荷"
+          }
+        },
+        "required": [
+          "service",
+          "action"
+        ]
+      }
+    }
+  ]
+}

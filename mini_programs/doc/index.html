@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Word - 工业级文档与公文工作台</title>
+
+  <!-- Fully Offline Local Industrial Rich-Text Engine -->
+  <link rel="stylesheet" href="./static/quill.snow.css" />
+  <script src="./static/marked.min.js"></script>
+  <script src="./static/quill.js"></script>
+
+  <style>
+    :root,
+    body.theme-light {
+      --bg-main: #f8fafc;
+      --bg-surface: #ffffff;
+      --border-color: #cbd5e1;
+      --border-light: #e2e8f0;
+      --word-blue: #185abd;
+      --word-blue-hover: #103c80;
+      --word-blue-light: #eff6ff;
+      --text-main: #1e293b;
+      --text-title: #0f172a;
+      --text-muted: #64748b;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --card-hover-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+      --preview-bg: #f8fafc;
+      --preview-border: #edf2f7;
+      --preview-text: #64748b;
+      --input-bg: #ffffff;
+      --input-border: #cbd5e1;
+      --input-text: #1e293b;
+      --tab-bg: #f8fafc;
+      --tab-active-bg: #ffffff;
+      --tab-border: #e2e8f0;
+      --tab-text: #64748b;
+      --btn-bg: #ffffff;
+      --btn-border: #cbd5e1;
+      --btn-text: #1e293b;
+      --btn-hover-bg: #f8fafc;
+      --badge-bg: #e2e8f0;
+      --badge-text: #475569;
+      --editor-canvas-bg: #e2e8f0;
+      --paper-bg: #ffffff;
+      --paper-shadow: 0 4px 24px rgba(0, 0, 0, 0.07), 0 1px 4px rgba(0, 0, 0, 0.04);
+      --paper-text: #1e293b;
+      --paper-title: #0f172a;
+      --toolbar-bg: #ffffff;
+      --toolbar-border: #cbd5e1;
+      --toolbar-btn-color: #334155;
+      --toolbar-btn-hover: #f1f5f9;
+      --code-bg: #0f172a;
+      --code-text: #f8fafc;
+      --quote-bg: #f8fafc;
+      --table-border: #cbd5e1;
+      --table-header-bg: #f8fafc;
+      --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    body.theme-dark {
+      --bg-main: #09090b;
+      --bg-surface: #121215;
+      --border-color: rgba(255, 255, 255, 0.08);
+      --border-light: rgba(255, 255, 255, 0.04);
+      --word-blue: #3b82f6;
+      --word-blue-hover: #60a5fa;
+      --word-blue-light: rgba(59, 130, 246, 0.15);
+      --text-main: #f8fafc;
+      --text-title: #ffffff;
+      --text-muted: #94a3b8;
+      --card-bg: #121215;
+      --card-border: rgba(255, 255, 255, 0.08);
+      --card-hover-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      --preview-bg: #18181c;
+      --preview-border: rgba(255, 255, 255, 0.06);
+      --preview-text: #94a3b8;
+      --input-bg: #141418;
+      --input-border: rgba(255, 255, 255, 0.1);
+      --input-text: #f8fafc;
+      --tab-bg: #141418;
+      --tab-active-bg: #1c1c22;
+      --tab-border: rgba(255, 255, 255, 0.08);
+      --tab-text: #94a3b8;
+      --btn-bg: #18181c;
+      --btn-border: rgba(255, 255, 255, 0.1);
+      --btn-text: #f8fafc;
+      --btn-hover-bg: #222228;
+      --badge-bg: rgba(255, 255, 255, 0.08);
+      --badge-text: #94a3b8;
+      --editor-canvas-bg: #09090b;
+      --paper-bg: #121216;
+      --paper-shadow: 0 4px 24px rgba(0, 0, 0, 0.5), 0 1px 4px rgba(0, 0, 0, 0.4);
+      --paper-text: #e2e8f0;
+      --paper-title: #f8fafc;
+      --toolbar-bg: #121215;
+      --toolbar-border: rgba(255, 255, 255, 0.08);
+      --toolbar-btn-color: #cbd5e1;
+      --toolbar-btn-hover: #1f1f26;
+      --code-bg: #000000;
+      --code-text: #38bdf8;
+      --quote-bg: #18181c;
+      --table-border: rgba(255, 255, 255, 0.12);
+      --table-header-bg: #18181c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-family);
+      background: var(--bg-main);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .svg-icon {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    /* Common Top Nav */
+    header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      height: 48px;
+      min-height: 48px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+      z-index: 20;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    header::-webkit-scrollbar {
+      display: none;
+    }
+
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-title);
+      cursor: pointer;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .brand-section svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .back-home-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--btn-bg);
+      color: var(--btn-text);
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border-color);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .back-home-btn:hover {
+      background: var(--btn-hover-bg);
+      color: var(--text-title);
+    }
+
+    .doc-tabs-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      flex: 1;
+      max-width: 45%;
+      scrollbar-width: none;
+      flex-shrink: 1;
+      min-width: 0;
+    }
+
+    .doc-tabs-wrapper::-webkit-scrollbar {
+      display: none;
+    }
+
+    .doc-tab {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--tab-bg);
+      font-size: 12px;
+      color: var(--tab-text);
+      cursor: pointer;
+      white-space: nowrap;
+      border: 1px solid var(--tab-border);
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .doc-tab:hover {
+      background: var(--btn-hover-bg);
+      color: var(--text-main);
+    }
+
+    .doc-tab.active {
+      background: var(--tab-active-bg);
+      color: var(--word-blue);
+      border-color: var(--word-blue);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(24, 90, 189, 0.15);
+    }
+
+    .doc-tab .close-btn {
+      opacity: 0.3;
+      margin-left: 4px;
+      font-size: 12px;
+      padding: 1px 3px;
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .doc-tab:hover .close-btn {
+      opacity: 0.8;
+    }
+
+    .doc-tab .close-btn:hover {
+      background: rgba(239, 68, 68, 0.15);
+      opacity: 1;
+      color: #ef4444;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 500;
+      border-radius: 6px;
+      border: 1px solid var(--btn-border);
+      background: var(--btn-bg);
+      color: var(--btn-text);
+      cursor: pointer;
+      transition: all 0.12s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn:hover {
+      background: var(--btn-hover-bg);
+      border-color: var(--border-color);
+    }
+
+    .btn-blue {
+      background: var(--word-blue);
+      color: #ffffff !important;
+      border-color: var(--word-blue);
+    }
+
+    .btn-blue:hover {
+      background: var(--word-blue-hover);
+      border-color: var(--word-blue-hover);
+    }
+
+    .theme-toggle-btn {
+      padding: 4px 8px;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Clean Dashboard Home View */
+    .home-view {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      background: var(--bg-main);
+      transition: background-color 0.2s ease;
+    }
+
+    .home-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .home-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-title);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .home-title .badge {
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .search-input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input-wrapper .search-icon {
+      position: absolute;
+      left: 10px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      padding: 6px 14px 6px 32px;
+      font-size: 12px;
+      border: 1px solid var(--input-border);
+      border-radius: 6px;
+      outline: none;
+      width: 240px;
+      background: var(--input-bg);
+      color: var(--input-text);
+      transition: all 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--word-blue);
+      box-shadow: 0 0 0 2px rgba(24, 90, 189, 0.15);
+    }
+
+    .docs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+
+    .new-blank-card {
+      background: var(--card-bg);
+      border: 2px dashed var(--border-color);
+      border-radius: 10px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 8px;
+      cursor: pointer;
+      min-height: 140px;
+      transition: all 0.2s ease;
+    }
+
+    .new-blank-card:hover {
+      border-color: var(--word-blue);
+      background: var(--word-blue-light);
+      transform: translateY(-2px);
+    }
+
+    .new-blank-card .plus-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--preview-bg);
+      color: var(--word-blue);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .doc-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+      min-height: 140px;
+      transition: all 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .doc-card:hover {
+      border-color: var(--word-blue);
+      transform: translateY(-2px);
+      box-shadow: var(--card-hover-shadow);
+    }
+
+    .doc-card-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .doc-card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-title);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    .doc-card-preview {
+      background: var(--preview-bg);
+      border: 1px solid var(--preview-border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      flex: 1;
+      font-size: 11px;
+      color: var(--preview-text);
+      overflow: hidden;
+      line-height: 1.5;
+    }
+
+    .doc-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: auto;
+    }
+
+    .doc-card-del {
+      opacity: 0.4;
+      padding: 3px 6px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+    }
+
+    .doc-card-del:hover {
+      opacity: 1;
+      color: #ef4444;
+      background: rgba(239, 68, 68, 0.15);
+    }
+
+    /* Industrial Document Editor View */
+    .editor-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--editor-canvas-bg);
+      position: relative;
+    }
+
+    #quill-toolbar-container {
+      background: var(--toolbar-bg);
+      border-bottom: 1px solid var(--toolbar-border);
+      padding: 0 12px;
+      height: 42px;
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      z-index: 10;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      white-space: nowrap;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      -webkit-overflow-scrolling: touch;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    #quill-toolbar-container::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+
+    /* Quill Snow Base Toolbar Reset & Modern Flex Rules */
+    .ql-toolbar.ql-snow {
+      border: none !important;
+      border-bottom: 1px solid var(--toolbar-border) !important;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+
+    .ql-toolbar.ql-snow .ql-formats {
+      display: inline-flex !important;
+      align-items: center;
+      flex-shrink: 0;
+      margin-right: 6px !important;
+      padding-right: 6px;
+      border-right: 1px solid var(--border-light);
+      gap: 2px;
+    }
+
+    .ql-toolbar.ql-snow .ql-formats:last-of-type {
+      border-right: none;
+      margin-right: 0 !important;
+      padding-right: 0;
+    }
+
+    .ql-toolbar.ql-snow button {
+      float: none !important;
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 4px;
+      border-radius: 4px;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+
+    .ql-toolbar.ql-snow button:hover {
+      background-color: var(--toolbar-btn-hover) !important;
+    }
+
+    .ql-toolbar.ql-snow .ql-picker {
+      float: none !important;
+      display: inline-flex !important;
+      align-items: center;
+      flex-shrink: 0;
+      height: 28px;
+      border-radius: 4px;
+      font-size: 12px;
+      transition: all 0.15s ease;
+    }
+
+    .ql-toolbar.ql-snow .ql-picker-label {
+      display: inline-flex !important;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      border-color: transparent !important;
+    }
+
+    .ql-toolbar.ql-snow .ql-picker-label:hover {
+      background-color: var(--toolbar-btn-hover);
+    }
+
+    .ql-toolbar.ql-snow .ql-picker.ql-expanded .ql-picker-label {
+      background-color: var(--toolbar-btn-hover);
+    }
+
+    /* AI Collaboration Badge in Toolbar */
+    .toolbar-ai-status-wrap {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      padding-left: 8px;
+    }
+
+    .toolbar-ai-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      background: var(--word-blue-light);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--word-blue);
+      white-space: nowrap;
+      flex-shrink: 0;
+      user-select: none;
+      transition: all 0.2s ease;
+    }
+
+    .ai-status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--word-blue);
+      flex-shrink: 0;
+      box-shadow: 0 0 6px rgba(59, 130, 246, 0.6);
+      animation: pulse-dot 2.5s infinite ease-in-out;
+    }
+
+    @keyframes pulse-dot {
+
+      0%,
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      50% {
+        opacity: 0.5;
+        transform: scale(0.85);
+      }
+    }
+
+    .word-scroll-view {
+      flex: 1;
+      overflow-y: auto;
+      background: var(--editor-canvas-bg);
+      padding: 32px 16px;
+      display: flex;
+      justify-content: center;
+      transition: background-color 0.2s ease;
+    }
+
+    .word-page-card {
+      width: 100%;
+      max-width: 860px;
+      min-height: 1120px;
+      background: var(--paper-bg);
+      box-shadow: var(--paper-shadow);
+      border-radius: 4px;
+      padding: 60px 72px;
+      transition: all 0.2s ease;
+    }
+
+    @media (max-width: 900px) {
+      .word-scroll-view {
+        padding: 20px 12px;
+      }
+
+      .word-page-card {
+        padding: 40px 40px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .word-scroll-view {
+        padding: 12px 6px;
+      }
+
+      .word-page-card {
+        padding: 24px 16px;
+        border-radius: 6px;
+        min-height: 600px;
+      }
+
+      .ql-editor {
+        font-size: 14.5px;
+      }
+
+      .toolbar-ai-pill span:last-child {
+        font-size: 10.5px;
+      }
+    }
+
+    .ql-container.ql-snow {
+      border: none !important;
+      font-size: 15px;
+      line-height: 1.85;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: var(--paper-text);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+    }
+
+    .ql-editor {
+      padding: 0 !important;
+      min-height: 960px;
+      font-size: 15px;
+      line-height: 1.85;
+      color: var(--paper-text);
+    }
+
+    /* Paragraph Spacing & Typography */
+    .ql-editor p {
+      margin-top: 0;
+      margin-bottom: 14px;
+      line-height: 1.85;
+      text-align: justify;
+      text-justify: inter-ideograph;
+      letter-spacing: 0.015em;
+      color: var(--paper-text);
+    }
+
+    /* Heading Hierarchies & Margins */
+    .ql-editor h1 {
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--paper-title);
+      margin-top: 32px;
+      margin-bottom: 18px;
+      padding-bottom: 6px;
+      letter-spacing: -0.01em;
+    }
+
+    .ql-editor h1:first-child {
+      margin-top: 0;
+      margin-bottom: 22px;
+    }
+
+    .ql-editor h2 {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--paper-title);
+      margin-top: 26px;
+      margin-bottom: 12px;
+      letter-spacing: -0.005em;
+    }
+
+    .ql-editor h2:first-child {
+      margin-top: 0;
+    }
+
+    .ql-editor h3 {
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.5;
+      color: var(--paper-title);
+      margin-top: 20px;
+      margin-bottom: 10px;
+    }
+
+    .ql-editor strong,
+    .ql-editor b {
+      font-weight: 600;
+      color: var(--paper-title);
+    }
+
+    /* Lists */
+    .ql-editor ul,
+    .ql-editor ol {
+      margin-top: 6px;
+      margin-bottom: 16px;
+      padding-left: 24px;
+    }
+
+    .ql-editor li {
+      margin-bottom: 6px;
+      line-height: 1.85;
+      color: var(--paper-text);
+    }
+
+    /* Quotes & Callouts */
+    .ql-editor blockquote {
+      margin: 16px 0;
+      padding: 12px 18px;
+      background: var(--quote-bg);
+      border-left: 4px solid var(--word-blue);
+      border-radius: 0 6px 6px 0;
+      color: var(--text-muted);
+      font-style: normal;
+      line-height: 1.75;
+    }
+
+    /* Code Blocks */
+    .ql-editor pre,
+    .ql-editor .ql-code-block-container {
+      margin: 16px 0;
+      padding: 14px 18px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13.5px;
+      line-height: 1.6;
+    }
+
+    /* Tables */
+    .ql-editor table {
+      margin: 16px 0;
+      border-collapse: collapse;
+      width: 100%;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .ql-editor table td,
+    .ql-editor table th {
+      border: 1px solid var(--table-border);
+      padding: 8px 12px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    /* Quill Snow Theme Dark Mode Overrides */
+    body.theme-dark .ql-snow .ql-stroke {
+      stroke: var(--toolbar-btn-color) !important;
+    }
+
+    body.theme-dark .ql-snow .ql-stroke.ql-transparent {
+      stroke: transparent !important;
+    }
+
+    body.theme-dark .ql-snow .ql-fill {
+      fill: var(--toolbar-btn-color) !important;
+    }
+
+    body.theme-dark .ql-snow .ql-picker {
+      color: var(--toolbar-btn-color) !important;
+    }
+
+    body.theme-dark .ql-snow .ql-picker-label {
+      border-color: transparent !important;
+    }
+
+    body.theme-dark .ql-snow .ql-picker-options {
+      background-color: #1a1a20 !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6) !important;
+      border-radius: 6px !important;
+    }
+
+    body.theme-dark .ql-snow .ql-picker-item {
+      color: #cbd5e1 !important;
+    }
+
+    body.theme-dark .ql-snow .ql-picker-item:hover,
+    body.theme-dark .ql-snow .ql-picker-item.ql-selected {
+      color: var(--word-blue) !important;
+      background: rgba(59, 130, 246, 0.15) !important;
+    }
+
+    body.theme-dark .ql-snow.ql-toolbar button:hover,
+    body.theme-dark .ql-snow .ql-toolbar button:hover,
+    body.theme-dark .ql-snow.ql-toolbar button.ql-active,
+    body.theme-dark .ql-snow .ql-toolbar button.ql-active {
+      background-color: var(--toolbar-btn-hover) !important;
+      border-radius: 4px;
+    }
+
+    body.theme-dark .ql-snow.ql-toolbar button:hover .ql-stroke,
+    body.theme-dark .ql-snow .ql-toolbar button:hover .ql-stroke,
+    body.theme-dark .ql-snow.ql-toolbar button.ql-active .ql-stroke,
+    body.theme-dark .ql-snow .ql-toolbar button.ql-active .ql-stroke {
+      stroke: var(--word-blue) !important;
+    }
+
+    body.theme-dark .ql-snow.ql-toolbar button:hover .ql-fill,
+    body.theme-dark .ql-snow .ql-toolbar button:hover .ql-fill,
+    body.theme-dark .ql-snow.ql-toolbar button.ql-active .ql-fill,
+    body.theme-dark .ql-snow .ql-toolbar button.ql-active .ql-fill {
+      fill: var(--word-blue) !important;
+    }
+
+    body.theme-dark .ql-snow .ql-tooltip {
+      background-color: #1a1a20 !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      color: #f8fafc !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6) !important;
+      border-radius: 6px !important;
+    }
+
+    body.theme-dark .ql-snow .ql-tooltip input[type=text] {
+      background: #141418 !important;
+      border: 1px solid rgba(255, 255, 255, 0.15) !important;
+      color: #f8fafc !important;
+    }
+
+    /* Theme Toast Message */
+    .theme-toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      z-index: 10000;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    body.theme-dark .theme-toast {
+      background: #27272a;
+      color: #f4f4f5;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+    }
+
+    .theme-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .drag-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(24, 90, 189, 0.12);
+      border: 3px dashed var(--word-blue);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--word-blue);
+      z-index: 1000;
+      backdrop-filter: blur(3px);
+      pointer-events: none;
+    }
+
+    .drag-overlay.active {
+      display: flex;
+    }
+
+    #hiddenFileInput {
+      display: none;
+    }
+
+    /* Custom Scrollbar for sleek aesthetic */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.25);
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.45);
+    }
+
+    body.theme-dark ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    body.theme-dark ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    /* Responsive Media Queries */
+    @media (max-width: 768px) {
+      header {
+        padding: 0 10px;
+      }
+
+      .doc-tabs-wrapper {
+        max-width: 30%;
+      }
+
+      .home-view {
+        padding: 16px 14px;
+      }
+
+      .home-top-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+
+      .search-input {
+        width: 100%;
+      }
+
+      .docs-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .word-page-card {
+        padding: 24px 20px;
+        border-radius: 4px;
+      }
+
+      .word-scroll-view {
+        padding: 10px 8px;
+      }
+
+      .btn span {
+        display: none;
+      }
+
+      .btn {
+        padding: 5px 8px;
+      }
+
+      .btn-blue span {
+        display: inline;
+      }
+
+      .theme-toggle-btn span:first-child {
+        display: inline !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Top Navigation Header -->
+  <header>
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <button class="back-home-btn" id="btnBackHome" onclick="switchView('home')" style="display: none;">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <path d="M19 12H5M12 19l-7-7 7-7" />
+        </svg>
+        <span>全部公文</span>
+      </button>
+
+      <div class="brand-section" onclick="switchView('home')">
+        <svg viewBox="0 0 48 48">
+          <rect x="4" y="6" width="40" height="36" rx="8" fill="#185abd" />
+          <rect x="10" y="12" width="28" height="24" rx="4" fill="#ffffff" />
+          <path d="M14 18h20M14 24h15M14 30h18" stroke="#185abd" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+        <span>Word</span>
+      </div>
+    </div>
+
+    <div class="doc-tabs-wrapper" id="docTabsContainer" style="display: none;"></div>
+
+    <div class="header-actions">
+      <button class="btn theme-toggle-btn" id="btnThemeToggle" onclick="cycleThemeMode()" title="外观模式: 跟随系统 · 点击切换">
+        <span id="themeToggleIcon" style="font-size:13px;line-height:1;">🖥️</span>
+        <span id="themeToggleText" style="font-size:11px;">系统</span>
+      </button>
+
+      <button class="btn" onclick="triggerOpenLocalFile()">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+        </svg>
+        <span>打开本地文档</span>
+      </button>
+      <button class="btn btn-blue" onclick="createNewWordDoc()">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+        <span>新建文档</span>
+      </button>
+      <button class="btn" id="btnExportTop" onclick="exportOfficeFile()" style="display: none;">
+        <svg class="svg-icon" viewBox="0 0 24 24">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        <span>导出文档</span>
+      </button>
+      <input type="file" id="hiddenFileInput" accept=".docx,.doc,.txt,.md" onchange="handleFilePicked(event)" />
+    </div>
+  </header>
+
+  <!-- Clean Dashboard Home View -->
+  <div class="home-view" id="homeView">
+    <div class="home-top-bar">
+      <div class="home-title">
+        <span>我的公文方案</span>
+        <span class="badge" id="docCountBadge">0</span>
+      </div>
+      <div class="search-input-wrapper">
+        <svg class="svg-icon search-icon" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input type="text" id="homeSearchInput" class="search-input" placeholder="搜索文档名称..."
+          oninput="filterHomeCards(this.value)" />
+      </div>
+    </div>
+
+    <div class="docs-grid" id="docsCardGrid"></div>
+  </div>
+
+  <!-- Industrial Document Editor View -->
+  <div class="editor-view" id="editorView" style="display: none;">
+    <div id="quill-toolbar-container">
+      <span class="ql-formats">
+        <select class="ql-header">
+          <option value="1">标题 1</option>
+          <option value="2">标题 2</option>
+          <option value="3">标题 3</option>
+          <option selected>正文</option>
+        </select>
+        <select class="ql-font"></select>
+      </span>
+      <span class="ql-formats">
+        <button class="ql-bold"></button>
+        <button class="ql-italic"></button>
+        <button class="ql-underline"></button>
+        <button class="ql-strike"></button>
+      </span>
+      <span class="ql-formats">
+        <select class="ql-color"></select>
+        <select class="ql-background"></select>
+      </span>
+      <span class="ql-formats">
+        <button class="ql-list" value="ordered" title="有序列表"></button>
+        <button class="ql-list" value="bullet" title="无序列表"></button>
+        <button class="ql-indent" value="-1" title="减少缩进"></button>
+        <button class="ql-indent" value="+1" title="增加缩进"></button>
+        <select class="ql-align" title="对齐方式"></select>
+      </span>
+      <span class="ql-formats">
+        <button class="ql-blockquote"></button>
+        <button class="ql-code-block"></button>
+        <button class="ql-clean"></button>
+      </span>
+      <div class="toolbar-ai-status-wrap">
+        <div class="toolbar-ai-pill" title="AI 协同就绪">
+          <span class="ai-status-dot"></span>
+          <span>AI 协同就绪</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="word-scroll-view" id="dropArea">
+      <div class="drag-overlay" id="dragOverlay">释放鼠标，立即在本地解析并打开 Word 文档...</div>
+      <div class="word-page-card">
+        <div id="quill-editor"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Box for Theme / Actions -->
+  <div class="theme-toast" id="themeToast">已更新设置</div>
+
+  <script>
+    let currentView = 'home';
+    let allDocuments = [];
+    let activeDoc = null;
+    let quillInstance = null;
+    let pollInterval = null;
+
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+    const APP_ID = (pathParts[0] === 'mp' || pathParts[0] === 'mp-api') ? (pathParts[1] || 'doc') : 'doc';
+    const API_BASE = window.location.pathname.startsWith('/mp') || window.location.pathname.startsWith('/mp-api')
+      ? `/mp-api/${APP_ID}`
+      : (window.location.port === "3100" || window.location.port === "5173" || window.location.port === "8000" ? `/mp-api/${APP_ID}` : "");
+
+    const STORAGE_KEY = 'ahub_office_word_docs';
+    const THEME_STORAGE_KEY = 'ahub_doc_theme_pref';
+
+    // Theme Management Engine (三态切换引擎: system / light / dark)
+    let themePref = localStorage.getItem(THEME_STORAGE_KEY) || 'system';
+
+    function getSystemIsDark() {
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
+    function applyTheme() {
+      const isDark = themePref === 'system' ? getSystemIsDark() : themePref === 'dark';
+      if (isDark) {
+        document.body.classList.add('theme-dark');
+        document.body.classList.remove('theme-light');
+      } else {
+        document.body.classList.add('theme-light');
+        document.body.classList.remove('theme-dark');
+      }
+
+      const iconEl = document.getElementById('themeToggleIcon');
+      const textEl = document.getElementById('themeToggleText');
+      const btn = document.getElementById('btnThemeToggle');
+
+      if (themePref === 'system') {
+        if (iconEl) iconEl.innerText = '🖥️';
+        if (textEl) textEl.innerText = '系统';
+        if (btn) btn.title = `外观: 跟随系统 (${isDark ? '当前暗色' : '当前浅色'}) · 点击切换`;
+      } else if (themePref === 'light') {
+        if (iconEl) iconEl.innerText = '☀️';
+        if (textEl) textEl.innerText = '浅色';
+        if (btn) btn.title = '外观: 极简浅色 · 点击切换';
+      } else {
+        if (iconEl) iconEl.innerText = '🌙';
+        if (textEl) textEl.innerText = '深色';
+        if (btn) btn.title = '外观: 深邃暗黑 · 点击切换';
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('themeToast');
+      if (!toast) return;
+      toast.innerText = msg;
+      toast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2000);
+    }
+
+    function cycleThemeMode() {
+      if (themePref === 'system') {
+        themePref = 'light';
+        showToast('已切换至「极简浅色」模式 ☀️');
+      } else if (themePref === 'light') {
+        themePref = 'dark';
+        showToast('已切换至「深邃暗黑」模式 🌙');
+      } else {
+        themePref = 'system';
+        const isSysDark = getSystemIsDark();
+        showToast(`已切换至「跟随系统」模式 🖥️ (${isSysDark ? '暗色' : '浅色'})`);
+      }
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, themePref);
+      } catch (e) { }
+      applyTheme();
+    }
+
+    // 监听操作系统深浅模式动态变化
+    if (window.matchMedia) {
+      const mql = window.matchMedia('(prefers-color-scheme: dark)');
+      const handleSysThemeChange = () => {
+        if (themePref === 'system') {
+          applyTheme();
+        }
+      };
+      if (mql.addEventListener) {
+        mql.addEventListener('change', handleSysThemeChange);
+      } else if (mql.addListener) {
+        mql.addListener(handleSysThemeChange);
+      }
+    }
+
+    // 监听来自宿主 (Eden / Ahub 主窗口) 的主题同步消息
+    window.addEventListener('message', (e) => {
+      if (!e.data) return;
+      if (e.data.type === 'THEME_CHANGE' || e.data.type === 'SET_THEME') {
+        if (e.data.mode && ['system', 'light', 'dark'].includes(e.data.mode)) {
+          themePref = e.data.mode;
+          try { localStorage.setItem(THEME_STORAGE_KEY, themePref); } catch (err) { }
+          applyTheme();
+        } else if (typeof e.data.isDark === 'boolean') {
+          themePref = e.data.isDark ? 'dark' : 'light';
+          try { localStorage.setItem(THEME_STORAGE_KEY, themePref); } catch (err) { }
+          applyTheme();
+        }
+      }
+    });
+
+    function getLocalCachedDocs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) { return []; }
+    }
+
+    function saveLocalCachedDocs(docs) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(docs));
+      } catch (e) { }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      applyTheme();
+      initQuillEngine();
+      allDocuments = getLocalCachedDocs();
+      if (allDocuments.length === 0) {
+        const initialDoc = {
+          id: "doc_init_1",
+          title: "产品研发规划方案.docx",
+          type: "doc",
+          version: 1,
+          updated_at: Math.floor(Date.now() / 1000),
+          content: "<h1>产品研发规划方案</h1><p>在此编写关于本年度核心产品架构与演进路线图的正式公文...</p>",
+          summary: "本年度核心产品架构与演进路线规划。"
+        };
+        allDocuments = [initialDoc];
+        saveLocalCachedDocs(allDocuments);
+      }
+      renderHomeCards(allDocuments);
+
+      fetchDocumentsList();
+      bindDragAndDrop();
+      startRealtimePolling();
+    });
+
+    function initQuillEngine() {
+      if (!window.Quill || quillInstance) return;
+      quillInstance = new window.Quill('#quill-editor', {
+        modules: {
+          toolbar: '#quill-toolbar-container'
+        },
+        placeholder: '在此键入正文内容或方案大纲...',
+        theme: 'snow'
+      });
+
+      quillInstance.on('text-change', () => {
+        handleQuillChange();
+      });
+    }
+
+    function switchView(mode) {
+      currentView = mode;
+      const homeView = document.getElementById("homeView");
+      const editorView = document.getElementById("editorView");
+      const btnBackHome = document.getElementById("btnBackHome");
+      const btnExportTop = document.getElementById("btnExportTop");
+      const docTabs = document.getElementById("docTabsContainer");
+
+      if (mode === 'home') {
+        homeView.style.display = "flex";
+        editorView.style.display = "none";
+        btnBackHome.style.display = "none";
+        btnExportTop.style.display = "none";
+        docTabs.style.display = "none";
+        renderHomeCards(allDocuments);
+      } else {
+        homeView.style.display = "none";
+        editorView.style.display = "flex";
+        btnBackHome.style.display = "inline-flex";
+        btnExportTop.style.display = "inline-flex";
+        docTabs.style.display = "flex";
+        if (activeDoc && quillInstance) {
+          loadDocIntoQuill(activeDoc.content || "");
+        }
+      }
+    }
+
+    function loadDocIntoQuill(content) {
+      if (!quillInstance) return;
+      if (content.startsWith("<") && content.includes(">")) {
+        quillInstance.root.innerHTML = content;
+      } else if (window.marked && typeof window.marked.parse === 'function') {
+        quillInstance.root.innerHTML = marked.parse(content);
+      } else {
+        quillInstance.setText(content);
+      }
+    }
+
+    let inputDebounce = null;
+    function handleQuillChange() {
+      if (inputDebounce) clearTimeout(inputDebounce);
+      inputDebounce = setTimeout(() => {
+        if (!activeDoc || !quillInstance) return;
+        activeDoc.content = quillInstance.root.innerHTML;
+        syncDocumentToServer();
+      }, 500);
+    }
+
+    function renderHomeCards(docs) {
+      const grid = document.getElementById("docsCardGrid");
+      const badge = document.getElementById("docCountBadge");
+      if (badge) badge.innerText = docs.length;
+      if (!grid) return;
+      grid.innerHTML = "";
+
+      // 1. New Card
+      const newCard = document.createElement("div");
+      newCard.className = "new-blank-card";
+      newCard.innerHTML = `
+        <div class="plus-icon">
+          <svg class="svg-icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </div>
+        <div style="font-weight:600; font-size:13px; color:var(--text-title);">新建空白文档</div>
+        <div style="font-size:11px; color:var(--text-muted);">支持富文本精准排版、代码与公文格式</div>
+      `;
+      newCard.onclick = () => createNewWordDoc();
+      grid.appendChild(newCard);
+
+      // 2. Existing Docs
+      docs.forEach(doc => {
+        const card = document.createElement("div");
+        card.className = "doc-card";
+        const dateStr = doc.updated_at ? new Date(doc.updated_at * 1000).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '刚刚';
+        card.innerHTML = `
+          <div class="doc-card-header">
+            <svg class="svg-icon" style="width:18px;height:18px;color:var(--word-blue);" viewBox="0 0 24 24">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+            </svg>
+            <span class="doc-card-title">${escapeHtml(doc.title)}</span>
+          </div>
+          <div class="doc-card-preview">
+            ${escapeHtml(doc.summary || "包含规范多级标题、公文段落与排版内容，点击即可打开并沉浸式编辑。")}
+          </div>
+          <div class="doc-card-footer">
+            <span style="display:inline-flex;align-items:center;gap:4px;">
+              <svg class="svg-icon" style="width:12px;height:12px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>${dateStr}</span>
+            </span>
+            <span class="doc-card-del" onclick="event.stopPropagation(); deleteDocumentById('${doc.id}')" title="删除该文档">
+              <svg class="svg-icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </span>
+          </div>
+        `;
+        card.onclick = () => {
+          loadDocumentById(doc.id);
+          switchView('editor');
+        };
+        grid.appendChild(card);
+      });
+    }
+
+    function filterHomeCards(keyword) {
+      const filtered = allDocuments.filter(d => (d.title || "").toLowerCase().includes(keyword.toLowerCase()));
+      renderHomeCards(filtered);
+    }
+
+    function startRealtimePolling() {
+      if (pollInterval) clearInterval(pollInterval);
+      pollInterval = setInterval(async () => {
+        if (!activeDoc || currentView !== 'editor') return;
+        try {
+          const res = await fetch(`${API_BASE}/api/active`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.document && data.document.id === activeDoc.id && data.document.version > activeDoc.version) {
+              activeDoc = data.document;
+              loadDocIntoQuill(activeDoc.content || "");
+            }
+          }
+        } catch (e) { }
+      }, 2500);
+    }
+
+    async function fetchDocumentsList() {
+      try {
+        const res = await fetch(`${API_BASE}/api/documents`);
+        if (res.ok) {
+          const data = await res.json();
+          allDocuments = data.documents || [];
+          renderHomeCards(allDocuments);
+          renderTopTabs(allDocuments, data.active_doc_id || (allDocuments[0] && allDocuments[0].id));
+          if (allDocuments.length > 0) {
+            loadDocumentById(data.active_doc_id || allDocuments[0].id, false);
+          }
+        }
+      } catch (e) { }
+    }
+
+    function renderTopTabs(docs, activeId) {
+      const container = document.getElementById("docTabsContainer");
+      if (!container) return;
+      container.innerHTML = "";
+      docs.forEach(doc => {
+        const tab = document.createElement("div");
+        tab.className = `doc-tab ${doc.id === activeId ? 'active' : ''}`;
+        tab.innerHTML = `
+          <svg class="svg-icon" style="width:14px;height:14px;color:var(--word-blue);" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span>${escapeHtml(doc.title)}</span>
+          <span class="close-btn" onclick="event.stopPropagation(); deleteDocumentById('${doc.id}')">✕</span>
+        `;
+        tab.onclick = () => {
+          loadDocumentById(doc.id);
+          switchView('editor');
+        };
+        container.appendChild(tab);
+      });
+    }
+
+    async function loadDocumentById(docId, autoSwitch = true) {
+      try {
+        const res = await fetch(`${API_BASE}/api/documents/${docId}`);
+        if (res.ok) {
+          activeDoc = await res.json();
+          renderTopTabs(allDocuments, docId);
+          if (autoSwitch) switchView('editor');
+        }
+      } catch (e) { }
+    }
+
+    function triggerOpenLocalFile() { document.getElementById("hiddenFileInput").click(); }
+
+    function handleFilePicked(event) {
+      const file = event.target.files[0];
+      if (file) parseLocalFileToWord(file);
+    }
+
+    function bindDragAndDrop() {
+      const overlay = document.getElementById("dragOverlay");
+      window.addEventListener("dragover", (e) => { e.preventDefault(); overlay.classList.add("active"); });
+      window.addEventListener("dragleave", (e) => { if (e.clientX === 0 || e.clientY === 0) overlay.classList.remove("active"); });
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        overlay.classList.remove("active");
+        if (e.dataTransfer.files.length > 0) parseLocalFileToWord(e.dataTransfer.files[0]);
+      });
+    }
+
+    function parseLocalFileToWord(file) {
+      const fileName = file.name;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const text = e.target.result;
+        const res = await fetch(`${API_BASE}/api/documents`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: fileName, content: text })
+        });
+        if (res.ok) {
+          const created = await res.json();
+          await fetchDocumentsList();
+          loadDocumentById(created.id);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportOfficeFile() {
+      if (!activeDoc || !quillInstance) return;
+      const text = quillInstance.getText();
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = activeDoc.title.endsWith(".md") || activeDoc.title.endsWith(".txt") || activeDoc.title.endsWith(".docx") ? activeDoc.title : `${activeDoc.title}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function createNewWordDoc() {
+      const docId = `doc_${Date.now()}`;
+      const title = `新建公文-${Date.now().toString().slice(-4)}.docx`;
+      const newDoc = {
+        id: docId,
+        title: title,
+        type: "doc",
+        version: 1,
+        content: `<h1>${title.replace(/\.[^/.]+$/, "")}</h1><p>在此键入正文内容...</p>`,
+        created_at: Math.floor(Date.now() / 1000),
+        updated_at: Math.floor(Date.now() / 1000)
+      };
+
+      allDocuments.unshift(newDoc);
+      saveLocalCachedDocs(allDocuments);
+      activeDoc = newDoc;
+      renderTopTabs(allDocuments, docId);
+      switchView('editor');
+
+      try {
+        const res = await fetch(`${API_BASE}/api/documents`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newDoc)
+        });
+        if (res.ok) {
+          const created = await res.json();
+          activeDoc.id = created.id;
+          fetchDocumentsList();
+        }
+      } catch (e) { }
+    }
+
+    async function deleteDocumentById(docId) {
+      if (!confirm("确定要删除该文档吗？")) return;
+      allDocuments = allDocuments.filter(d => d.id !== docId);
+      saveLocalCachedDocs(allDocuments);
+      renderHomeCards(allDocuments);
+      await fetch(`${API_BASE}/api/documents/${docId}`, { method: "DELETE" });
+      if (activeDoc && activeDoc.id === docId) {
+        switchView('home');
+      }
+    }
+
+    async function syncDocumentToServer() {
+      if (!activeDoc) return;
+      const idx = allDocuments.findIndex(d => d.id === activeDoc.id);
+      if (idx !== -1) allDocuments[idx] = activeDoc;
+      else allDocuments.unshift(activeDoc);
+      saveLocalCachedDocs(allDocuments);
+
+      try {
+        await fetch(`${API_BASE}/api/documents/${activeDoc.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(activeDoc)
+        });
+      } catch (e) { }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>OOMOL</title>
+  <style>
+    /* 深曜石基础变量（默认深色/暗色模式） */
+    :root,
+    :root[data-theme="dark"] {
+      --bg-canvas: #090a0f;
+      --bg-surface-1: #11131a;
+      --bg-surface-2: #181b24;
+      --bg-surface-3: #202430;
+      --bg-surface-hover: #262b3a;
+      
+      --border-hairline: rgba(255, 255, 255, 0.06);
+      --border-subtle: rgba(255, 255, 255, 0.1);
+      --border-highlight: rgba(255, 255, 255, 0.16);
+      --border-focus: #6366f1;
+      
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-tertiary: #64748b;
+      --text-muted: #475569;
+      
+      --accent: #6366f1;
+      --accent-surface: rgba(99, 102, 241, 0.1);
+      --accent-hover: #4f46e5;
+      
+      --success: #10b981;
+      --success-surface: rgba(16, 185, 129, 0.1);
+      --success-border: rgba(16, 185, 129, 0.25);
+      
+      --shadow-micro: 0 1px 2px rgba(0, 0, 0, 0.4);
+      --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.5);
+      --shadow-inner-bevel: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+
+      --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+      --duration-snap: 140ms;
+      --duration-smooth: 220ms;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      
+      --mono-icon-fill: #f1f5f9;
+    }
+
+    /* 现代极简空气感浅色变量 */
+    :root[data-theme="light"] {
+      --bg-canvas: #f6f8fb;
+      --bg-surface-1: #ffffff;
+      --bg-surface-2: #f1f5f9;
+      --bg-surface-3: #e2e8f0;
+      --bg-surface-hover: #e2e8f0;
+      
+      --border-hairline: rgba(15, 23, 42, 0.06);
+      --border-subtle: rgba(15, 23, 42, 0.1);
+      --border-highlight: rgba(15, 23, 42, 0.18);
+      --border-focus: #4f46e5;
+      
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-tertiary: #64748b;
+      --text-muted: #94a3b8;
+      
+      --accent: #4f46e5;
+      --accent-surface: rgba(79, 70, 229, 0.08);
+      --accent-hover: #4338ca;
+      
+      --success: #059669;
+      --success-surface: rgba(5, 150, 105, 0.08);
+      --success-border: rgba(5, 150, 105, 0.25);
+      
+      --shadow-micro: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-card: 0 4px 16px -2px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+      --shadow-inner-bevel: inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+      
+      --mono-icon-fill: #0f172a;
+    }
+
+    /* 系统未显式指定主题且系统偏好浅色时的自动兜底 */
+    @media (prefers-color-scheme: light) {
+      :root:not([data-theme="dark"]):not([data-theme="light"]) {
+        --bg-canvas: #f6f8fb;
+        --bg-surface-1: #ffffff;
+        --bg-surface-2: #f1f5f9;
+        --bg-surface-3: #e2e8f0;
+        --bg-surface-hover: #e2e8f0;
+        
+        --border-hairline: rgba(15, 23, 42, 0.06);
+        --border-subtle: rgba(15, 23, 42, 0.1);
+        --border-highlight: rgba(15, 23, 42, 0.18);
+        --border-focus: #4f46e5;
+        
+        --text-primary: #0f172a;
+        --text-secondary: #475569;
+        --text-tertiary: #64748b;
+        --text-muted: #94a3b8;
+        
+        --accent: #4f46e5;
+        --accent-surface: rgba(79, 70, 229, 0.08);
+        --accent-hover: #4338ca;
+        
+        --success: #059669;
+        --success-surface: rgba(5, 150, 105, 0.08);
+        --success-border: rgba(5, 150, 105, 0.25);
+        
+        --shadow-micro: 0 1px 2px rgba(0, 0, 0, 0.04);
+        --shadow-card: 0 4px 16px -2px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+        --shadow-inner-bevel: inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+        
+        --mono-icon-fill: #0f172a;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      padding: 24px 20px;
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.5;
+      transition: background-color var(--duration-smooth) ease, color var(--duration-smooth) ease;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* 顶部导航与主状态区 Header */
+    .hub-header {
+      background: var(--bg-surface-1);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-inner-bevel), var(--shadow-micro);
+      border-radius: var(--radius-lg);
+      padding: 18px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      transition: all var(--duration-smooth) ease;
+    }
+
+    .hub-brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-inner-bevel);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-title-wrap h1 {
+      font-size: 16.5px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge-protocol {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--bg-surface-2);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .brand-title-wrap p {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hub-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+
+    /* 状态指示器与标准操作按钮 */
+    .status-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      background: var(--success-surface);
+      border: 1px solid var(--success-border);
+      color: var(--success);
+      font-size: 12px;
+      font-weight: 500;
+      user-select: none;
+    }
+
+    .status-ping {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 6px var(--success);
+      animation: pulse-ping 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    @keyframes pulse-ping {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    .btn-header {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-2);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-inner-bevel), var(--shadow-micro);
+      transition: all var(--duration-snap) var(--ease-spring);
+      user-select: none;
+    }
+
+    .btn-header:hover {
+      border-color: var(--border-highlight);
+      background: var(--bg-surface-3);
+      transform: translateY(-1px);
+    }
+
+    .btn-header:active {
+      transform: scale(0.98) translateY(0.5px);
+    }
+
+    .btn-header:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn-header.primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    .btn-header.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    /* 导航过滤与搜索工具栏 (Filter & Search Toolbar) */
+    .toolbar-section {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .segmented-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-surface-1);
+      border: 1px solid var(--border-hairline);
+      padding: 3px;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-inner-bevel);
+      overflow-x: auto;
+      max-width: 100%;
+      scrollbar-width: none;
+    }
+
+    .segmented-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tab-item {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--duration-snap) var(--ease-spring);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .tab-item:hover {
+      color: var(--text-primary);
+      background: var(--bg-surface-2);
+    }
+
+    .tab-item.active {
+      color: var(--text-primary);
+      background: var(--bg-surface-3);
+      border-color: var(--border-subtle);
+      box-shadow: var(--shadow-micro);
+    }
+
+    .tab-item:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .search-wrapper {
+      position: relative;
+      min-width: 260px;
+      flex-grow: 1;
+      max-width: 320px;
+    }
+
+    @media (max-width: 640px) {
+      .search-wrapper {
+        max-width: 100%;
+      }
+    }
+
+    .search-field {
+      width: 100%;
+      height: 36px;
+      background: var(--bg-surface-1);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 0 32px 0 34px;
+      font-size: 13px;
+      color: var(--text-primary);
+      outline: none;
+      box-shadow: var(--shadow-inner-bevel);
+      transition: all var(--duration-snap) var(--ease-spring);
+    }
+
+    .search-field::placeholder {
+      color: var(--text-tertiary);
+    }
+
+    .search-field:hover {
+      border-color: var(--border-subtle);
+    }
+
+    .search-field:focus {
+      border-color: var(--border-focus);
+      background: var(--bg-surface-2);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    }
+
+    .search-icon-left {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-tertiary);
+      pointer-events: none;
+      display: flex;
+    }
+
+    .search-shortcut-badge {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-tertiary);
+      pointer-events: none;
+    }
+
+    /* 应用网格 (Application Grid) */
+    .apps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 12px;
+      margin-top: 2px;
+    }
+
+    .app-card {
+      background: var(--bg-surface-1);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-inner-bevel), var(--shadow-micro);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      position: relative;
+      cursor: pointer;
+      transition: all var(--duration-smooth) var(--ease-spring);
+    }
+
+    .app-card:hover {
+      border-color: var(--border-subtle);
+      background: var(--bg-surface-2);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-inner-bevel), var(--shadow-card);
+    }
+
+    .app-card:active {
+      transform: scale(0.995);
+    }
+
+    .app-card:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .app-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .app-icon-wrapper {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-inner-bevel);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      padding: 8px;
+      transition: transform var(--duration-snap) var(--ease-spring);
+      color: var(--mono-icon-fill);
+    }
+
+    .app-card:hover .app-icon-wrapper {
+      transform: scale(1.05);
+      border-color: var(--border-subtle);
+    }
+
+    .app-icon-wrapper svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .app-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .app-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+
+    .app-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .category-tag {
+      font-size: 10.5px;
+      font-weight: 500;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--bg-surface-3);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-hairline);
+      flex-shrink: 0;
+    }
+
+    .app-description {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .app-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-hairline);
+      gap: 8px;
+    }
+
+    .actions-count-badge {
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .actions-count-badge::before {
+      content: '';
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    /* 授权按钮 8 态闭环规范 */
+    .btn-auth {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      user-select: none;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-2);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-inner-bevel), var(--shadow-micro);
+      transition: all var(--duration-snap) var(--ease-spring);
+    }
+
+    .btn-auth:hover {
+      background: var(--bg-surface-3);
+      border-color: var(--border-highlight);
+      transform: translateY(-0.5px);
+    }
+
+    .btn-auth:active {
+      transform: scale(0.97) translateY(0.5px);
+    }
+
+    .btn-auth:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .btn-auth.connected {
+      background: var(--success-surface);
+      border-color: var(--success-border);
+      color: var(--success);
+    }
+
+    .btn-auth.connected:hover {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+
+    .btn-auth:disabled, .btn-auth[data-loading="true"] {
+      opacity: 0.65;
+      cursor: wait;
+      pointer-events: none;
+    }
+
+    /* 空状态 (Empty State) */
+    .empty-state {
+      grid-column: 1 / -1;
+      background: var(--bg-surface-1);
+      border: 1px dashed var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 48px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .empty-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-tertiary);
+      margin-bottom: 4px;
+    }
+
+    .empty-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .empty-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      max-width: 360px;
+      line-height: 1.45;
+    }
+
+    /* 弹窗与抽屉 (Modal Dialog) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--duration-smooth) ease;
+    }
+
+    .modal-backdrop.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-dialog {
+      background: var(--bg-surface-1);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-inner-bevel), 0 20px 40px -10px rgba(0, 0, 0, 0.7);
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 480px;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      transform: scale(0.96) translateY(6px);
+      transition: transform var(--duration-smooth) var(--ease-spring);
+    }
+
+    .modal-backdrop.show .modal-dialog {
+      transform: scale(1) translateY(0);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-tertiary);
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all var(--duration-snap) ease;
+    }
+
+    .modal-close-btn:hover {
+      background: var(--bg-surface-2);
+      color: var(--text-primary);
+    }
+
+    .code-snippet-box {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .code-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: #38bdf8;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .btn-copy-small {
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all var(--duration-snap) ease;
+    }
+
+    .btn-copy-small:hover {
+      color: var(--text-primary);
+      border-color: var(--border-highlight);
+    }
+
+    /* 轻量 Toast 提示 */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--bg-surface-3);
+      border: 1px solid var(--border-highlight);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 16px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all var(--duration-smooth) var(--ease-spring);
+      z-index: 2000;
+    }
+
+    .toast-container.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 旋转加载动画 */
+    @keyframes spinner {
+      to { transform: rotate(360deg); }
+    }
+    .icon-spin {
+      animation: spinner 0.8s linear infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- 顶部主状态区 Header -->
+    <header class="hub-header">
+      <div class="hub-brand">
+        <div class="brand-icon">
+          <!-- 极简双向拓扑中枢矢量 -->
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="7" y="7" width="10" height="10" rx="3" fill="currentColor" fill-opacity="0.15"></rect>
+            <path d="M7 12H2M22 12h-5M12 7V2M12 22v-5"></path>
+            <circle cx="2" cy="12" r="1.5" fill="currentColor"></circle>
+            <circle cx="22" cy="12" r="1.5" fill="currentColor"></circle>
+            <circle cx="12" cy="2" r="1.5" fill="currentColor"></circle>
+            <circle cx="12" cy="22" r="1.5" fill="currentColor"></circle>
+          </svg>
+        </div>
+        <div class="brand-title-wrap">
+          <h1>
+            OOMOL
+            <span class="badge-protocol">OAuth 2.1 / PKCE</span>
+          </h1>
+          <p>由 OOMOL 云端中枢驱动 · 智能体直连数字资产与工具</p>
+        </div>
+      </div>
+
+      <div class="hub-actions">
+        <div class="status-indicator" title="OpenConnector 云端中枢网关实时握手正常">
+          <div class="status-ping"></div>
+          <span>网关在线</span>
+        </div>
+
+        <!-- 主题切换按钮 (系统/深色/浅色) -->
+        <button class="btn-header" id="themeToggleBtn" onclick="cycleTheme()" title="切换主题模式 (默认跟随系统)">
+          <span id="themeIcon" style="display:flex;"></span>
+          <span id="themeLabel">系统</span>
+        </button>
+
+        <!-- 组件环境状态按钮：检查或一键安装 oo CLI -->
+        <button class="btn-header" id="btnEnvStatus" onclick="handleEnvBtnClick()" title="检查或安装 OOMOL 跨应用命令行组件 (oo CLI)">
+          <span id="envStatusIcon" style="display:flex; align-items:center;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+          </span>
+          <span id="envStatusText">检查组件中...</span>
+        </button>
+
+        <button class="btn-header primary" onclick="openOomolPortal()" title="打开 OOMOL 应用连接控制台">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <line x1="10" y1="14" x2="21" y2="3"></line>
+          </svg>
+          <span>应用市场</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 未安装 oo 组件时的醒目引导横幅 -->
+    <div id="envWarningBanner" style="display:none; margin: 0 0 16px 0; padding: 12px 18px; border-radius: var(--radius-md); background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.25); align-items: center; justify-content: space-between; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-primary);">
+        <span style="font-size: 16px;">⚡</span>
+        <span>当前系统尚未安装 OOMOL 跨应用连接组件 (<code>oo CLI</code>)，安装后即可连通 1,500+ 款第三方应用。</span>
+      </div>
+      <button class="btn-header primary" id="btnBannerInstall" onclick="triggerInstallOo()" style="white-space: nowrap; font-size: 12px; padding: 6px 14px;">
+        一键安装组件
+      </button>
+    </div>
+
+    <!-- 导航过滤与搜索工具栏 (Toolbar) -->
+    <section class="toolbar-section">
+      <div class="segmented-tabs" id="categoryTabs">
+        <button class="tab-item active" data-cat="all">全部应用</button>
+        <button class="tab-item" data-cat="collaboration">协同与文档</button>
+        <button class="tab-item" data-cat="dev">开发与运维</button>
+        <button class="tab-item" data-cat="data">数据与分析</button>
+        <button class="tab-item" data-cat="business">商业与支付</button>
+        <button class="tab-item" data-cat="ai">AI 与多模态</button>
+      </div>
+
+      <div class="search-wrapper">
+        <span class="search-icon-left">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </span>
+        <input type="text" id="searchInput" class="search-field" placeholder="搜索 1,500+ 应用或 Action..." autocomplete="off">
+        <span class="search-shortcut-badge">/</span>
+      </div>
+    </section>
+
+    <!-- 应用网格 (Apps Grid) -->
+    <main class="apps-grid" id="appsGrid">
+      <!-- 动态渲染应用卡片 -->
+    </main>
+  </div>
+
+  <!-- 轻量全局 Toast -->
+  <div class="toast-container" id="toast">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <polyline points="20 6 9 17 4 12"></polyline>
+    </svg>
+    <span id="toastText">已复制到剪贴板</span>
+  </div>
+
+  <script>
+    let CURRENT_USER_ID = "local_user";
+    let IS_CONFIGURED = false;
+
+    // 常用应用的高精度官方矢量 SVG 矩阵
+    const SVG_ICONS = {
+      notion: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.459 4.208c.746.606 1.026.56 2.428.466l11.457-.84c1.12-.093 1.307-.466 1.027-1.026L18.064 1.27C17.69.803 17.037.477 16.197.57L3.06 1.55c-.933.093-1.306.653-.933 1.26zm1.213 4.106v13.626c0 .84.467 1.213 1.307 1.12l13.719-.933c.84-.093 1.026-.747 1.026-1.494V7.008c0-.747-.373-1.12-1.12-.934l-14.092.934c-.654.093-.84.653-.84 1.3zm12.319.467c.094.466 0 .933-.466.98l-.747.14v10.126c-.467.28-1.027.466-1.587.466-.933 0-1.213-.28-1.866-1.026l-4.76-7.467v7.56c.467.094.933.28 1.027.747 0 .373-.28.56-.747.56l-3.36.233c-.093-.373 0-.84.467-.887l.747-.14V8.948c-.374-.047-.747-.094-1.12-.094-.374 0-.56-.28-.56-.56 0-.28.186-.56.56-.56l3.453-.28c.933 0 1.587.467 2.053 1.213l4.667 7.28v-7.14c-.467-.093-.934-.187-.934-.653 0-.373.28-.56.747-.56z"/></svg>`,
+      gmail: `<svg viewBox="0 0 24 24"><path fill="#EA4335" d="M20 4H4C2.9 4 2 4.9 2 6v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2z"/><path fill="#FFF" d="M20 4l-8 7-8-7h16z"/><path fill="#4285F4" d="M2 6v12c0 1.1.9 2 2 2h2V8.5L2 6z"/><path fill="#34A853" d="M22 6l-4 2.5V20h2c1.1 0 2-.9 2-2V6z"/><path fill="#FBBC05" d="M18 8.5L12 13 6 8.5V20h12V8.5z"/></svg>`,
+      slack: `<svg viewBox="0 0 24 24"><path fill="#E01E5A" d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zM6.313 15.165a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313z"/><path fill="#36C5F0" d="M8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834zM8.834 6.313a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312z"/><path fill="#2EB67D" d="M18.956 8.834a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834zM17.688 8.834a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312z"/><path fill="#ECB22E" d="M15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zM15.165 17.688a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z"/></svg>`,
+      discord: `<svg viewBox="0 0 24 24" fill="#5865F2"><path d="M20.317 4.37a19.791 19.791 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.037A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128 10.2 10.2 0 00.372-.292.074.074 0 01.077-.01c3.929 1.793 8.18 1.793 12.061 0a.074.074 0 01.078.01c.12.098.246.198.373.292a.077.077 0 01-.006.127 12.299 12.299 0 01-1.873.893.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>`,
+      "google-drive": `<svg viewBox="0 0 24 24"><path fill="#FFC107" d="M8.2 2.8l7.6 13.2H4.4L8.2 2.8z"/><path fill="#4CAF50" d="M15.8 16H24L16.4 2.8H8.2L15.8 16z"/><path fill="#2196F3" d="M0 16l3.8 6.6h15.8L15.8 16H0z"/></svg>`,
+      telegram: `<svg viewBox="0 0 24 24" fill="#24A1DE"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.75-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg>`,
+      clickup: `<svg viewBox="0 0 24 24"><path fill="#7B68EE" d="M3.5 16.5l3.2-2.4c1.5 2 3.3 3 5.3 3s3.8-1 5.3-3l3.2 2.4c-2.3 3-5.2 4.5-8.5 4.5s-6.2-1.5-8.5-4.5z"/><path fill="#FF005C" d="M12 4.2L6 8.9l2.4 3.1 3.6-2.8 3.6 2.8 2.4-3.1L12 4.2z"/></svg>`,
+      asana: `<svg viewBox="0 0 24 24" fill="#F06A6A"><circle cx="12" cy="7" r="4"/><circle cx="6.5" cy="16.5" r="3.5"/><circle cx="17.5" cy="16.5" r="3.5"/></svg>`,
+      monday: `<svg viewBox="0 0 24 24"><path fill="#FF1E56" d="M4 17V7h3.5v10H4z"/><path fill="#FFDD00" d="M10.25 17V7h3.5v10h-3.5z"/><path fill="#00CA72" d="M16.5 17V7H20v10h-3.5z"/><circle cx="18.25" cy="4.5" r="1.5" fill="#00CA72"/></svg>`,
+      coda: `<svg viewBox="0 0 24 24" fill="#E84D3D"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm-2 14.5a4.5 4.5 0 110-9 4.5 4.5 0 010 9zm4 0a4.5 4.5 0 110-9 4.5 4.5 0 010 9z" fill-rule="evenodd" clip-rule="evenodd"/></svg>`,
+      intercom: `<svg viewBox="0 0 24 24" fill="#1F8CEB"><path d="M19.5 3h-15C3.12 3 2 4.12 2 5.5v11C2 17.88 3.12 19 4.5 19H7v3.5l4-3.5h8.5c1.38 0 2.5-1.12 2.5-2.5v-11C22 4.12 20.88 3 19.5 3zM7 14H5v-4h2v4zm4 1H9V9h2v6zm4-1h-2V10h2v4zm4-1h-2v-2h2v2z"/></svg>`,
+      zoom: `<svg viewBox="0 0 24 24" fill="#2D8CFF"><rect x="2" y="5" width="14" height="14" rx="3"/><polygon points="17 9.5 22 6 22 18 17 14.5 17 9.5"/></svg>`,
+      github: `<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>`,
+      gitlab: `<svg viewBox="0 0 24 24"><path fill="#E24329" d="M12 20.8L2 13.5l2.4-7.4L12 20.8z"/><path fill="#FC6D26" d="M12 20.8l7.6-7.3 2.4-7.4L12 20.8z"/><path fill="#FCA326" d="M12 20.8L4.4 6.1h15.2L12 20.8z"/></svg>`,
+      linear: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.208 6.452l8.34 8.34a2 2 0 002.828 0l6.416-6.416a1 1 0 00-1.414-1.414L13 13.378a.5.5 0 01-.707 0L4.622 5.038a1 1 0 00-1.414 1.414zM2.5 12.5a9.5 9.5 0 1119 0 9.5 9.5 0 01-19 0z" fill-rule="evenodd" clip-rule="evenodd"/></svg>`,
+      jira: `<svg viewBox="0 0 24 24"><path fill="#0052CC" d="M11.53 2c0 5.257-4.28 9.52-9.53 9.52v.96c5.25 0 9.53 4.263 9.53 9.52h.94c0-5.257 4.28-9.52 9.53-9.52v-.96c-5.25 0-9.53-4.263-9.53-9.52h-.94z"/><path fill="#2684FF" d="M12 2C6.477 2 2 6.477 2 12c0 5.523 4.477 10 10 10s10-4.477 10-10c0-5.523-4.477-10-10-10zm0 18.5A8.5 8.5 0 1120.5 12 8.51 8.51 0 0112 20.5z" opacity="0.15"/></svg>`,
+      sentry: `<svg viewBox="0 0 24 24" fill="#FF4567"><path d="M12.983 2.148a1.2 1.2 0 00-1.966 0L1.248 16.582a1.2 1.2 0 00.983 1.868h19.538a1.2 1.2 0 00.983-1.868L12.983 2.148zm-1.026 3.655l6.98 10.247H5.063l6.894-10.247z"/></svg>`,
+      vercel: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L24 22H0L12 2z"/></svg>`,
+      cloudflare: `<svg viewBox="0 0 24 24" fill="#F38020"><path d="M19.4 11.5a5.5 5.5 0 00-10.3-1.8A4 4 0 003 13.5 4 4 0 007 17.5h12.5a3.5 3.5 0 000-7c-.1 0-.2 0-.3.1l.2.9z"/></svg>`,
+      datadog: `<svg viewBox="0 0 24 24" fill="#632CA6"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`,
+      airtable: `<svg viewBox="0 0 24 24"><path fill="#FCB400" d="M11.5 2.5l-9 4.5 9 4.5 9-4.5-9-4.5z"/><path fill="#18BFFF" d="M12.5 13.5v8l8-4.5v-8l-8 4.5z"/><path fill="#F82B60" d="M10.5 13.5l-8-4.5v8l8 4.5v-8z"/></svg>`,
+      supabase: `<svg viewBox="0 0 24 24" fill="#3ECF8E"><path d="M21.362 9.354H12V.345a.345.345 0 0 0-.588-.244L.844 11.23a.345.345 0 0 0 .244.59h9.362v9.009a.345.345 0 0 0 .588.244L21.606 9.944a.345.345 0 0 0-.244-.59z"/></svg>`,
+      posthog: `<svg viewBox="0 0 24 24" fill="#F54E00"><path d="M20.25 10.5h-4.5v-3a3 3 0 00-3-3h-1.5a3 3 0 00-3 3v3H3.75a1.5 1.5 0 00-1.5 1.5v6a1.5 1.5 0 001.5 1.5h16.5a1.5 1.5 0 001.5-1.5v-6a1.5 1.5 0 00-1.5-1.5zm-10.5-3a1.5 1.5 0 011.5-1.5h1.5a1.5 1.5 0 011.5 1.5v3h-4.5v-3z"/></svg>`,
+      bigquery: `<svg viewBox="0 0 24 24" fill="#4285F4"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 14.5l-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4L13 16.5z"/></svg>`,
+      snowflake: `<svg viewBox="0 0 24 24" fill="#29B5E8"><path d="M12 2v20m-10-10h20m-17.07-7.07l14.14 14.14m0-14.14L4.93 19.07" stroke="#29B5E8" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+      mixpanel: `<svg viewBox="0 0 24 24" fill="#7856FF"><path d="M4 6h3v12H4zm6-3h3v15h-3zm6 6h3v9h-3z"/></svg>`,
+      stripe: `<svg viewBox="0 0 24 24" fill="#635BFF"><path d="M13.976 9.15c-2.172-.806-3.356-1.426-3.356-2.409 0-.831.683-1.305 1.901-1.305 2.227 0 4.515.858 6.09 1.631l.89-5.494C18.252.975 15.697.5 12.834.5 7.669.5 4.092 3.217 4.092 7.757c0 5.485 5.566 6.398 8.016 7.319 2.057.771 2.823 1.439 2.823 2.457 0 1.054-.925 1.644-2.477 1.644-2.49 0-5.385-1.127-7.25-2.228L4.3 22.564c1.996 1.036 5.097 1.936 8.535 1.936 5.459 0 9.314-2.616 9.314-7.447 0-5.46-5.448-6.611-8.173-7.903z"/></svg>`,
+      paypal: `<svg viewBox="0 0 24 24" fill="#003087"><path d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944 2.705A1.155 1.155 0 0 1 6.084 1.75h6.398c3.96 0 6.685 1.944 6.09 5.753-.518 3.321-2.825 5.097-6.09 5.097H9.288l-1.488 8.01a.641.641 0 0 1-.724.727z"/><path fill="#0079C1" d="M9.288 12.6h3.194c3.265 0 5.572-1.776 6.09-5.097.35-2.24-.3-3.88-1.95-4.83a7.35 7.35 0 0 0-3.328-.523H6.896a1.155 1.155 0 0 0-1.14.955L3.398 18.06a.64.64 0 0 0 .633.74h3.769l1.488-6.2z"/></svg>`,
+      shopify: `<svg viewBox="0 0 24 24" fill="#95BF47"><path d="M19.4 6.5l-1.8-.6c-.2 0-.4 0-.5.2L15.3 9l-.4-1.2c-.4-1.2-1.5-2.1-2.8-2.1H9.8c-.8 0-1.5.3-2 1-.6.7-.8 1.6-.7 2.5l-1.6.5c-.7.2-1.2.9-1.2 1.6l1.2 10.2c.1.9.9 1.5 1.8 1.5h10.8c.9 0 1.7-.7 1.8-1.6l1.5-12.7c.1-.9-.5-1.8-1.2-2.2zM12.1 7.2c.5 0 .9.4 1.1.9l-3.3 1c0-.6.2-1.1.6-1.5.4-.3 1-.4 1.6-.4z"/></svg>`,
+      hubspot: `<svg viewBox="0 0 24 24" fill="#FF7A59"><path d="M17.5 7.5a2.5 2.5 0 00-2.4 1.8l-4.3-1.6V6.2a1.8 1.8 0 10-1.6 0v1.5l-2.4.9a2.5 2.5 0 10.6 1.5l2.4-.9v5.6a2.5 2.5 0 101.6 0v-5.6l4.3 1.6a2.5 2.5 0 101.8-2.8z"/></svg>`,
+      salesforce: `<svg viewBox="0 0 24 24" fill="#00A1E0"><path d="M10 5.5a4.5 4.5 0 014.2 3A3.5 3.5 0 0118 12a3.5 3.5 0 01-1.5 2.9A4 4 0 0113 18.5H7a4 4 0 01-3.9-3.2A3.5 3.5 0 014 9.5a4.5 4.5 0 016-4z"/></svg>`,
+      zendesk: `<svg viewBox="0 0 24 24" fill="#03363D"><path d="M12 2a10 10 0 00-10 10h10V2zm0 20a10 10 0 0010-10H12v10zm-2 0H2v-8h8v8zm12-10h-8V4h8v8z"/></svg>`,
+      canva: `<svg viewBox="0 0 24 24" fill="#00C4CC"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 14.5c-2.49 0-4.5-2.01-4.5-4.5S10.51 7.5 13 7.5c1.42 0 2.69.66 3.51 1.69l-1.42 1.42c-.52-.66-1.28-1.11-2.09-1.11-1.38 0-2.5 1.12-2.5 2.5s1.12 2.5 2.5 2.5c.81 0 1.57-.45 2.09-1.11l1.42 1.42c-.82 1.03-2.09 1.69-3.51 1.69z"/></svg>`,
+      huggingface: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#FFD21E"/><circle cx="9" cy="10" r="1.5" fill="#000"/><circle cx="15" cy="10" r="1.5" fill="#000"/><path d="M8 14.5s1.5 2 4 2 4-2 4-2" stroke="#000" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>`,
+      replicate: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16v3H7v3h13v3H7v3h13v4H4V4z"/></svg>`,
+      elevenlabs: `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="4" width="3.5" height="16" rx="1.75"/><rect x="13.5" y="4" width="3.5" height="16" rx="1.75"/></svg>`
+    };
+
+    const APPS = [
+      // 协同与文档 (Collaboration)
+      { id: "notion", name: "Notion", category: "collaboration", desc: "读写页面、更新知识库与多维表格、同步调研笔记", actions: 48, connected: false },
+      { id: "gmail", name: "Gmail", category: "collaboration", desc: "智能检索邮件、收发通知、自动归纳高优先级未读工作邮件", actions: 36, connected: false },
+      { id: "slack", name: "Slack", category: "collaboration", desc: "向频道发送通知消息、拉取讨论历史与群组协同交互", actions: 52, connected: false },
+      { id: "discord", name: "Discord", category: "collaboration", desc: "社区 Bot 交互、频道通知广播与角色权限管理", actions: 40, connected: false },
+      { id: "google-drive", name: "Google Drive", category: "collaboration", desc: "云端文件检索、自动归档与共享团队协同权限", actions: 38, connected: false },
+      { id: "telegram", name: "Telegram", category: "collaboration", desc: "即时推送工作流警报、群组消息互动与频道内容发布", actions: 24, connected: false },
+      { id: "clickup", name: "ClickUp", category: "collaboration", desc: "全功能项目任务跟踪、工时统计与多视图任务流", actions: 35, connected: false },
+      { id: "asana", name: "Asana", category: "collaboration", desc: "团队敏捷工作流、项目里程碑与任务分配追踪", actions: 30, connected: false },
+      { id: "monday", name: "Monday.com", category: "collaboration", desc: "可视化业务流管理看板、自动化工作流与跨部门协同", actions: 26, connected: false },
+      { id: "coda", name: "Coda", category: "collaboration", desc: "全能文档与互动公式卡片、构建交互式知识系统", actions: 22, connected: false },
+      { id: "intercom", name: "Intercom", category: "collaboration", desc: "实时客户支持沟通、工单跟进与用户活跃度分析", actions: 32, connected: false },
+      { id: "zoom", name: "Zoom", category: "collaboration", desc: "日程会议预约、参会成员管理与云端录屏归档", actions: 20, connected: false },
+
+      // 开发与运维 (Dev & Cloud)
+      { id: "github", name: "GitHub", category: "dev", desc: "管理代码仓库、查询/创建 Issue、自动化审查 Pull Requests", actions: 120, connected: false },
+      { id: "gitlab", name: "GitLab", category: "dev", desc: "代码托管、CI/CD 自动化流水线触发与 Issue 缺陷追踪", actions: 68, connected: false },
+      { id: "linear", name: "Linear", category: "dev", desc: "敏捷迭代看板、自动化跟踪分派缺陷与特性任务", actions: 34, connected: false },
+      { id: "jira", name: "Jira (Atlassian)", category: "dev", desc: "企业级项目敏捷看板、项目进度跟踪与团队工单分派", actions: 64, connected: false },
+      { id: "sentry", name: "Sentry", category: "dev", desc: "实时捕获应用程序崩溃与性能异常堆栈报告", actions: 31, connected: false },
+      { id: "vercel", name: "Vercel", category: "dev", desc: "前端项目一键部署、Serverless 函数与预览域名管理", actions: 28, connected: false },
+      { id: "cloudflare", name: "Cloudflare", category: "dev", desc: "边缘 DNS 解析、Workers 部署与全站安全防护配置", actions: 45, connected: false },
+      { id: "datadog", name: "Datadog", category: "dev", desc: "全链路监控大盘、云原生 APM 指标与日志分析", actions: 38, connected: false },
+
+      // 数据与分析 (Data & Analytics)
+      { id: "airtable", name: "Airtable", category: "data", desc: "多维表格行数据增删改查、自动化多源数据入库", actions: 28, connected: false },
+      { id: "supabase", name: "Supabase", category: "data", desc: "执行 SQL 查询、云端 Postgres 数据库行级操作与存储", actions: 42, connected: false },
+      { id: "posthog", name: "PostHog", category: "data", desc: "全栈埋点数据分析、用户行为漏斗与热力图指标监控", actions: 25, connected: false },
+      { id: "bigquery", name: "Google BigQuery", category: "data", desc: "海量数据 PB 级 SQL 分析与实时数据管道查询", actions: 30, connected: false },
+      { id: "snowflake", name: "Snowflake", category: "data", desc: "云原生数据仓库读写、高并发分析与表管理", actions: 26, connected: false },
+      { id: "mixpanel", name: "Mixpanel", category: "data", desc: "深度用户行为分析、转化漏斗与留存趋势看板", actions: 22, connected: false },
+
+      // 商业与支付 (Business & Payments)
+      { id: "stripe", name: "Stripe", category: "business", desc: "查询客户账单、分析订阅明细、发起安全结算与退款", actions: 86, connected: false },
+      { id: "paypal", name: "PayPal", category: "business", desc: "跨境交易账单核验、商户结算与支付订单自动同步", actions: 30, connected: false },
+      { id: "shopify", name: "Shopify", category: "business", desc: "电商订单处理、商品库存管理与客户购买行为洞察", actions: 58, connected: false },
+      { id: "hubspot", name: "HubSpot", category: "business", desc: "全栈 CRM 营销自动化、商机跟进与销售漏斗分析", actions: 72, connected: false },
+      { id: "salesforce", name: "Salesforce", category: "business", desc: "企业级客户关系系统、线索分配与合约生命周期管理", actions: 95, connected: false },
+      { id: "zendesk", name: "Zendesk", category: "business", desc: "全渠道客服工单响应、自动化 SLA 监控与客户满意度", actions: 44, connected: false },
+
+      // AI 与多模态 (AI Tools)
+      { id: "canva", name: "Canva", category: "ai", desc: "设计模版套用、自动生成宣传海报与多格式图文配图", actions: 18, connected: false },
+      { id: "huggingface", name: "Hugging Face", category: "ai", desc: "检索开源模型权重、启动 Inference API 与数据集操作", actions: 22, connected: false },
+      { id: "replicate", name: "Replicate", category: "ai", desc: "云端一键运行开源 AI 模型、图像生成与语音微调", actions: 20, connected: false },
+      { id: "elevenlabs", name: "ElevenLabs", category: "ai", desc: "超逼真 AI 语音克隆、多语种文本转语音 TTS 与配音", actions: 16, connected: false }
+    ];
+
+    let currentCategory = 'all';
+    let searchQuery = '';
+
+    /* 主题管理 (跟随系统 / 深色 / 浅色) */
+    const THEMES = ['system', 'dark', 'light'];
+    let currentTheme = localStorage.getItem('openconnector_theme') || 'system';
+
+    function applyTheme(theme) {
+      currentTheme = theme;
+      localStorage.setItem('openconnector_theme', theme);
+      
+      const themeIcon = document.getElementById('themeIcon');
+      const themeLabel = document.getElementById('themeLabel');
+
+      if (theme === 'system') {
+        document.documentElement.removeAttribute('data-theme');
+        themeIcon.innerHTML = `
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+            <line x1="8" y1="21" x2="16" y2="21"></line>
+            <line x1="12" y1="17" x2="12" y2="21"></line>
+          </svg>
+        `;
+        themeLabel.innerText = '自动';
+      } else if (theme === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        themeIcon.innerHTML = `
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        `;
+        themeLabel.innerText = '深色';
+      } else {
+        document.documentElement.setAttribute('data-theme', 'light');
+        themeIcon.innerHTML = `
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+        `;
+        themeLabel.innerText = '浅色';
+      }
+    }
+
+    function cycleTheme() {
+      const nextIndex = (THEMES.indexOf(currentTheme) + 1) % THEMES.length;
+      const nextTheme = THEMES[nextIndex];
+      applyTheme(nextTheme);
+      const nameMap = { 'system': '跟随系统', 'dark': '深色模式', 'light': '浅色模式' };
+      showToast(`已切换主题：${nameMap[nextTheme]}`);
+    }
+
+    // 监听系统深浅色偏好变动
+    if (window.matchMedia) {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        if (currentTheme === 'system') {
+          applyTheme('system');
+        }
+      });
+    }
+
+    // 安全唤起外部系统默认浏览器
+    function openExternalUrl(url) {
+      if (window.ahubDesktop && typeof window.ahubDesktop.openExternal === 'function') {
+        window.ahubDesktop.openExternal(url);
+        return;
+      }
+      if (window.parent && window.parent.ahubDesktop && typeof window.parent.ahubDesktop.openExternal === 'function') {
+        window.parent.ahubDesktop.openExternal(url);
+        return;
+      }
+      try {
+        window.parent.postMessage({ jsonrpc: '2.0', method: 'desktop.openExternal', params: { url } }, '*');
+      } catch (e) {}
+      window.open(url, '_blank');
+    }
+
+    const PROVIDER_MAP = {
+      "notion": "notion",
+      "github": "github",
+      "gmail": "google",
+      "slack": "slack",
+      "linear": "linear",
+      "airtable": "airtable",
+      "stripe": "stripe",
+      "jira": "atlassian",
+      "supabase": "supabase",
+      "posthog": "posthog",
+      "sentry": "sentry",
+      "discord": "discord",
+      "google-drive": "google",
+      "telegram": "telegram",
+      "clickup": "clickup",
+      "asana": "asana",
+      "monday": "monday",
+      "coda": "coda",
+      "intercom": "intercom",
+      "zoom": "zoom",
+      "gitlab": "gitlab",
+      "vercel": "vercel",
+      "cloudflare": "cloudflare",
+      "datadog": "datadog",
+      "bigquery": "google",
+      "snowflake": "snowflake",
+      "mixpanel": "mixpanel",
+      "paypal": "paypal",
+      "shopify": "shopify",
+      "hubspot": "hubspot",
+      "salesforce": "salesforce",
+      "zendesk": "zendesk",
+      "canva": "canva",
+      "huggingface": "huggingface",
+      "replicate": "replicate",
+      "elevenlabs": "elevenlabs"
+    };
+
+    async function openOomolPortal(appId) {
+      const provider = (appId && PROVIDER_MAP[appId]) ? PROVIDER_MAP[appId] : '';
+      showToast('正在打开应用连接控制台...');
+      try {
+        const resp = await fetch(`${BASE_API}/api/connect`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ service: provider || 'hub' })
+        });
+        const json = await resp.json();
+        if (json && json.authorizationUrl) {
+          openExternalUrl(json.authorizationUrl);
+          return;
+        }
+      } catch (e) {
+        console.warn('Failed to fetch magic login url:', e);
+      }
+
+      if (provider) {
+        openExternalUrl(`https://console.oomol.com/app-connections?provider=${encodeURIComponent(provider)}`);
+      } else {
+        openExternalUrl('https://console.oomol.com/app-connections');
+      }
+    }
+
+    // 轻量 Toast 提示
+    function showToast(text) {
+      const toast = document.getElementById('toast');
+      const toastText = document.getElementById('toastText');
+      toastText.innerText = text;
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2400);
+    }
+
+    // 计算当前 API 基准路径（支持独立端口运行与嵌入 AHub /mp-api/ 反向代理运行）
+    const BASE_API = (window.location.pathname.startsWith('/mp/') || window.location.pathname.startsWith('/mp-api/'))
+      ? '/mp-api/open-connector'
+      : '';
+
+    let IS_OO_INSTALLED = false;
+
+    // 检查本机 oo CLI 环境状态
+    async function checkEnvStatus() {
+      try {
+        const resp = await fetch(`${BASE_API}/api/environment/status`);
+        if (resp.ok) {
+          const status = await resp.json();
+          IS_OO_INSTALLED = !!status.installed;
+          updateEnvUI(status);
+        } else {
+          console.warn('Check env returned non-ok:', resp.status);
+        }
+      } catch (e) {
+        console.warn("Check env:", e);
+      }
+    }
+
+    function updateEnvUI(status) {
+      const btn = document.getElementById('btnEnvStatus');
+      const text = document.getElementById('envStatusText');
+      const icon = document.getElementById('envStatusIcon');
+      const banner = document.getElementById('envWarningBanner');
+
+      if (status.installed) {
+        if (banner) banner.style.display = 'none';
+        if (btn) {
+          btn.classList.remove('primary');
+          btn.style.borderColor = 'rgba(16, 185, 129, 0.3)';
+          btn.style.color = 'var(--text-primary)';
+        }
+        if (icon) {
+          icon.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+        }
+        if (text) text.innerText = '组件已就绪';
+      } else {
+        if (banner) banner.style.display = 'flex';
+        if (btn) {
+          btn.classList.add('primary');
+          btn.style.borderColor = '';
+          btn.style.color = '';
+        }
+        if (icon) {
+          icon.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>`;
+        }
+        if (text) text.innerText = '安装组件';
+      }
+    }
+
+    // 点击右上角组件状态按钮
+    function handleEnvBtnClick() {
+      if (IS_OO_INSTALLED) {
+        showToast('✓ OOMOL 跨应用组件已就绪，可正常使用！');
+      } else {
+        triggerInstallOo();
+      }
+    }
+
+    // 执行一键安装
+    async function triggerInstallOo() {
+      const btn = document.getElementById('btnEnvStatus');
+      const text = document.getElementById('envStatusText');
+      const bannerBtn = document.getElementById('btnBannerInstall');
+
+      if (btn) {
+        btn.setAttribute('data-loading', 'true');
+        btn.disabled = true;
+      }
+      if (bannerBtn) {
+        bannerBtn.disabled = true;
+        bannerBtn.innerText = '正在安装 (约需10~20秒)...';
+      }
+      if (text) text.innerText = '正在安装...';
+      showToast('正在后台安装 OOMOL 跨应用组件，请稍候...');
+
+      try {
+        const resp = await fetch(`${BASE_API}/api/environment/install`, { method: 'POST' });
+        const res = await resp.json();
+        if (res.success || res.installed) {
+          showToast('✓ OOMOL 组件安装成功！已就绪');
+          await checkEnvStatus();
+          await syncConnections();
+        } else {
+          showToast('安装失败：' + (res.error || '请检查网络连接'));
+          await checkEnvStatus();
+        }
+      } catch (err) {
+        console.error('Install error:', err);
+        showToast('安装请求发生异常，请稍后重试');
+        await checkEnvStatus();
+      } finally {
+        if (btn) {
+          btn.removeAttribute('data-loading');
+          btn.disabled = false;
+        }
+        if (bannerBtn) {
+          bannerBtn.disabled = false;
+          bannerBtn.innerText = '一键安装组件';
+        }
+      }
+    }
+
+    // 单击一键直连 (OAuth 2.1 鉴权)
+    async function startDirectConnect(appId, btnElement) {
+      const app = APPS.find(a => a.id === appId);
+      if (!app) return;
+
+      // 如果未安装 oo，先引导安装
+      if (!IS_OO_INSTALLED) {
+        showToast(`使用 ${app.name} 需先安装组件，正在为你拉起安装...`);
+        triggerInstallOo();
+        return;
+      }
+
+      if (btnElement) {
+        btnElement.setAttribute('data-loading', 'true');
+        btnElement.innerHTML = `
+          <svg class="icon-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="2" x2="12" y2="6"></line>
+            <line x1="12" y1="18" x2="12" y2="22"></line>
+            <line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line>
+            <line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line>
+            <line x1="2" y1="12" x2="6" y2="12"></line>
+            <line x1="18" y1="12" x2="22" y2="12"></line>
+            <line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line>
+            <line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line>
+          </svg>
+          <span>拉起中...</span>
+        `;
+      }
+
+      showToast(`正在打开 ${app.name} 官方授权...`);
+
+      try {
+        const resp = await fetch(`${BASE_API}/api/connect`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ service: appId })
+        });
+
+        const json = await resp.json();
+        if (json && json.authorizationUrl) {
+          openExternalUrl(json.authorizationUrl);
+        } else {
+          openExternalUrl(`https://console.oomol.com/app-connections?provider=${encodeURIComponent(appId)}`);
+        }
+      } catch (err) {
+        console.error('Direct connect error:', err);
+        openExternalUrl(`https://console.oomol.com/app-connections?provider=${encodeURIComponent(appId)}`);
+      } finally {
+        if (btnElement && !btnElement.classList.contains('connected')) {
+          btnElement.removeAttribute('data-loading');
+          btnElement.innerHTML = app.connected ? '✓ 已连接' : '去授权';
+        }
+      }
+    }
+
+    // 后台轻量同步当前用户本机的已连接状态
+    async function syncConnections() {
+      try {
+        const resp = await fetch(`${BASE_API}/api/connections`);
+        if (resp.ok) {
+          const json = await resp.json();
+          const servicesList = json.services || (Array.isArray(json.connections) ? json.connections.map(c => c.service) : []);
+          const activeServices = new Set(servicesList.map(item => (item || '').toLowerCase()));
+          APPS.forEach(app => {
+            app.connected = activeServices.has(app.id.toLowerCase());
+          });
+          renderApps();
+        }
+      } catch (err) {
+        console.warn('Sync notice:', err);
+      }
+    }
+
+    // 渲染应用卡片
+    function renderApps() {
+      const grid = document.getElementById('appsGrid');
+      const filtered = APPS.filter(app => {
+        const matchesCat = (currentCategory === 'all' || app.category === currentCategory);
+        const matchesSearch = app.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                              app.desc.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesCat && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+            </div>
+            <div class="empty-title">未找到匹配的应用或 Action</div>
+            <div class="empty-desc">OpenConnector 支持 1,500+ 款主流服务，你可以在云端控制台探索并添加更多自定义连接器。</div>
+            <button class="btn-header primary" style="margin-top: 8px;" onclick="openOomolPortal()">前往控制台探索</button>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(app => {
+        const iconSvg = SVG_ICONS[app.id] || `<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>`;
+        return `
+          <div class="app-card" tabindex="0" onclick="startDirectConnect('${app.id}', this.querySelector('.btn-auth'))">
+            <div class="app-main">
+              <div class="app-icon-wrapper">
+                ${iconSvg}
+              </div>
+              <div class="app-meta">
+                <div class="app-header-row">
+                  <span class="app-name" title="${app.name}">${app.name}</span>
+                  <span class="category-tag">${getCategoryName(app.category)}</span>
+                </div>
+                <div class="app-description" title="${app.desc}">${app.desc}</div>
+              </div>
+            </div>
+            <div class="app-foot">
+              <span class="actions-count-badge">${app.actions} Actions</span>
+              <button class="btn-auth ${app.connected ? 'connected' : ''}" onclick="handleConnectBtn(event, '${app.id}')">
+                ${app.connected ? '✓ 已连接' : '去授权'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getCategoryName(cat) {
+      const map = {
+        'collaboration': '协同办公',
+        'dev': '开发运维',
+        'data': '数据分析',
+        'business': '商业支付',
+        'ai': 'AI多模态'
+      };
+      return map[cat] || cat;
+    }
+
+    function handleConnectBtn(event, appId) {
+      event.stopPropagation();
+      const btn = event.currentTarget;
+      startDirectConnect(appId, btn);
+    }
+
+    // 分类筛选 Tabs
+    document.querySelectorAll('.tab-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-item').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentCategory = btn.dataset.cat;
+        renderApps();
+      });
+    });
+
+    // 搜索输入过滤
+    const searchInput = document.getElementById('searchInput');
+    searchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim();
+      renderApps();
+    });
+
+    // 快捷键 '/' 聚焦搜索框
+    window.addEventListener('keydown', (e) => {
+      if (e.key === '/' && document.activeElement !== searchInput) {
+        e.preventDefault();
+        searchInput.focus();
+      }
+    });
+
+    // 页面初始化：应用主题、渲染卡片、检测环境组件与同步连接
+    applyTheme(currentTheme);
+    renderApps();
+    checkEnvStatus().then(() => {
+      syncConnections();
+    });
+  </script>
+</body>
+</html>

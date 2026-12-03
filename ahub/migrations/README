@@ -1,0 +1,6 @@
+This directory contains the only supported database schema mutation path.
+
+Application startup checks the Alembic revision and never runs migrations.
+Desktop supervision and operator CLI commands run upgrades before starting the
+application. Existing databases without alembic_version require the explicit
+legacy bridge command; unknown fingerprints are rejected.

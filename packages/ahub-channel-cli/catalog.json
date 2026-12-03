@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "name": "@ahub/channel-cli",
+      "description": "Universal AHub agent-channel installer.",
+      "source": "official",
+      "kind": "agent-channel",
+      "ahub": {
+        "plugin": {
+          "id": "ahub-channel-cli",
+          "label": "AHub Channel"
+        },
+        "install": {
+          "npmSpec": "@ahub/channel-cli@0.1.0",
+          "defaultChoice": "npm",
+          "minAHubVersion": ">=0.1.0"
+        },
+        "profiles": ["nanobot-native", "hermes-acp", "stdio-bridge"]
+      }
+    }
+  ]
+}

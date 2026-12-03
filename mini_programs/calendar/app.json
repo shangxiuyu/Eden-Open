@@ -1,0 +1,429 @@
+{
+  "name": "日历",
+  "version": "1.2.0",
+  "icon": "assets/calendar-icon.svg",
+  "description": "Eden 智能人机协同日历与时间调度中枢。支持公历/农历/节假日视图、周时间块排程、待办时间块（Time-blocking）、AI 自主定时待办（AI 像真人一样给自己制定跟进与异步任务）、每日定时任务（如 08:30 微信群摘要）、多 Agent 与人双角色分工（创建人 Creator & 执行人 Assignee）、后台静默自动执行与交付产物归档。所有 Agent 均可通过 API 接收排期、主动建议日程或自动执行任务。",
+  "author": {
+    "userId": "system",
+    "name": "Eden Productivity Team"
+  },
+  "backend": {
+    "command": "python3 server.py",
+    "healthPath": "/health"
+  },
+  "stateSchema": {
+    "type": "object",
+    "properties": {
+      "currentDate": {
+        "type": "string",
+        "description": "当前选中的日期，格式 YYYY-MM-DD"
+      },
+      "currentView": {
+        "type": "string",
+        "description": "当前视图：month | week | day | agenda（待办）"
+      },
+      "todayEventCount": {
+        "type": "integer",
+        "description": "今日日程事件总数"
+      },
+      "assignedToAiCount": {
+        "type": "integer",
+        "description": "指派给 AI 执行的待办与日程总数"
+      }
+    }
+  },
+  "actions": [],
+  "scenarios": [
+    {
+      "id": "query_schedule",
+      "title": "查看日程安排与待办",
+      "description": "查询用户在指定日期的日程事项、会议安排、每日定时任务或指派给 AI 的任务",
+      "maps_to": [
+        "list_events",
+        "list_tasks",
+        "list_automations"
+      ]
+    },
+    {
+      "id": "add_event",
+      "title": "添加日程或派发任务",
+      "description": "为用户安排新日程，或由 AI 主动推荐排期、指派某个 AI 执行具体任务",
+      "maps_to": [
+        "create_event",
+        "create_task"
+      ]
+    },
+    {
+      "id": "schedule_self_task",
+      "title": "AI 自主定时排期与待办",
+      "description": "AI 像真人一样在遇到不完美回答、需要事后关怀跟进、长周期大任务时，给自己制定未来的定时待办并由系统自动执行交付",
+      "maps_to": [
+        "schedule_self_task",
+        "get_pending_ai_tasks"
+      ]
+    },
+    {
+      "id": "manage_automations",
+      "title": "管理每日/每周定时自动化流水线",
+      "description": "查看、创建或切换每日定时自动化任务（如每日 08:30 自动提炼微信群要点并同步至日历与白板）",
+      "maps_to": [
+        "list_automations",
+        "create_recurring_automation",
+        "toggle_automation"
+      ]
+    },
+    {
+      "id": "execute_ai_task",
+      "title": "执行 AI 任务并提交交付物",
+      "description": "触发指定日程的 AI 执行流程，并将生成的总结或报告回写至日程交付物中",
+      "maps_to": [
+        "execute_ai_event"
+      ]
+    }
+  ],
+  "apiActions": [
+    {
+      "name": "list_events",
+      "description": "查询指定日期范围内的日历事件（包含用户日程、AI自主待办、以及自动展开的每日定时流水线）。支持按起始日期、结束日期、标签 (category)、责任人类型 (user/agent) 或关键词过滤。",
+      "method": "GET",
+      "path": "/api/events",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "description": "起始日期，格式 YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "结束日期，格式 YYYY-MM-DD"
+          },
+          "category": {
+            "type": "string",
+            "description": "标签 ID: work | meeting | personal | study | important 或自定义标签 ID"
+          },
+          "assignee_type": {
+            "type": "string",
+            "description": "责任人类型过滤: user (由用户执行) | agent (指派给AI执行) | both (人机共创)"
+          },
+          "task_type": {
+            "type": "string",
+            "description": "类型过滤: all (全部) | user (用户事件) | ai_self_task (AI待办任务) | automation (定时任务)"
+          },
+          "query": {
+            "type": "string",
+            "description": "关键词搜索"
+          }
+        }
+      }
+    },
+    {
+      "name": "create_event",
+      "description": "创建一条新的日程事件。可显式指定创建人 (creator) 与执行人 (assignee)，若指派给 AI 执行还可附加 ai_prompt 指令。",
+      "method": "POST",
+      "path": "/api/events",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "日程标题，如 '抓取竞品动态并生成简报'"
+          },
+          "start_time": {
+            "type": "string",
+            "description": "开始时间，如 '2026-11-10 14:00'"
+          },
+          "end_time": {
+            "type": "string",
+            "description": "结束时间，如 '2026-11-10 15:30'"
+          },
+          "is_all_day": {
+            "type": "boolean",
+            "description": "是否全天事件"
+          },
+          "category": {
+            "type": "string",
+            "description": "日程标签 ID: work | meeting | personal | study | important 或自定义标签 ID"
+          },
+          "location": {
+            "type": "string",
+            "description": "地点或线上环境"
+          },
+          "description": {
+            "type": "string",
+            "description": "详细描述或备注"
+          },
+          "creator": {
+            "type": "object",
+            "description": "创建者信息，如 {type: 'agent', id: 'agent_deepseek', name: 'DeepSeek', avatar: '🤖'}"
+          },
+          "assignee": {
+            "type": "object",
+            "description": "执行责任人，如 {type: 'agent', id: 'agent_claude', name: 'Claude', avatar: '🤖'}"
+          },
+          "ai_prompt": {
+            "type": "string",
+            "description": "当指派给 AI 执行时的具体执行提示词/要求"
+          }
+        },
+        "required": [
+          "title",
+          "start_time",
+          "end_time"
+        ]
+      }
+    },
+    {
+      "name": "schedule_self_task",
+      "description": "AI 专用的自我排期工具：AI 像真人一样给自己制定未来的定时待办任务（例如在回答不满意时安排夜间深度复盘重写、给用户安排 2 小时后跟进关怀、或对大任务进行拆解异步交付）。到达设定时间后台会自动静默执行并交付成果。",
+      "method": "POST",
+      "path": "/api/agent/schedule-self-task",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "任务标题，例如 '2小时后跟进用户面试进展' 或 '夜间深度推导日历架构代码'"
+          },
+          "intent": {
+            "type": "string",
+            "description": "排程意图: self_followup (主动跟进关怀) | deep_refinement (不满意深度研磨与重写) | async_research (异步长任务调研) | task_reminder (主动提醒事项)"
+          },
+          "delay_minutes": {
+            "type": "integer",
+            "description": "从当前时间起延后多少分钟执行，例如 120 (表示2小时后)。与 execute_at 二选一"
+          },
+          "execute_at": {
+            "type": "string",
+            "description": "具体指定执行时间，格式 YYYY-MM-DD HH:MM。与 delay_minutes 二选一"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "description": "预计占用时间块时长（分钟），默认 30"
+          },
+          "agent_id": {
+            "type": "string",
+            "description": "当前 Agent 的 ID，如 agent_claude / life_steward / agent_deepseek"
+          },
+          "agent_name": {
+            "type": "string",
+            "description": "当前 Agent 昵称，如 Claude / 生活管家"
+          },
+          "ai_prompt": {
+            "type": "string",
+            "description": "到达时间时具体执行的指令或思考线索"
+          },
+          "notes": {
+            "type": "string",
+            "description": "给用户看到的事项说明，例如 '用户刚才对回答表示不满意，今晚静默深度推导代码并在明早交付'"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "list_automations",
+      "description": "获取所有每日/每周定时自动化任务流水线列表（如每日 08:30 微信群摘要、晚间收支运动归档）。",
+      "method": "GET",
+      "path": "/api/automations",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "create_recurring_automation",
+      "description": "创建或更新一个周期性定时自动化流水线。该任务每天/每周会在日历上以时间块呈现，到点后台自动触发 AI 执行。",
+      "method": "POST",
+      "path": "/api/automations",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "流水线名称，如 '每日 08:30 微信核心群与公众号精华提炼'"
+          },
+          "cron_time": {
+            "type": "string",
+            "description": "每天执行时间，格式 HH:MM，例如 '08:30' 或 '21:00'"
+          },
+          "recurrence": {
+            "type": "string",
+            "description": "重复周期: daily (每天) | workdays (工作日周一至周五) | weekends (周末)"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "description": "在日历上占据的时间块时长（分钟），默认 30"
+          },
+          "category": {
+            "type": "string",
+            "description": "分类: work | personal | study | important"
+          },
+          "ai_prompt": {
+            "type": "string",
+            "description": "AI 每天自动执行的具体任务提示词"
+          },
+          "assignee": {
+            "type": "object",
+            "description": "指派给哪个 Agent 执行，例如 {type: 'agent', id: 'agent_wechat', name: '微信情报管家'}"
+          }
+        },
+        "required": [
+          "title",
+          "cron_time"
+        ]
+      }
+    },
+    {
+      "name": "toggle_automation",
+      "description": "启用或停用指定的定时自动化流水线。",
+      "method": "POST",
+      "path": "/api/automations/toggle",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "自动化任务 ID"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "get_pending_ai_tasks",
+      "description": "查询当前所有待执行的 AI 待办任务与今日定时任务状态。",
+      "method": "GET",
+      "path": "/api/agent/pending-tasks",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "update_event",
+      "description": "更新已有的日程信息（包括修改时间、执行人、AI 指令或执行状态）。",
+      "method": "POST",
+      "path": "/api/events/update",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "事件 ID"
+          },
+          "title": {
+            "type": "string",
+            "description": "标题"
+          },
+          "execution_status": {
+            "type": "string",
+            "description": "执行状态: pending | running | completed"
+          },
+          "execution_result": {
+            "type": "string",
+            "description": "AI 产出结果或执行总结"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "execute_ai_event",
+      "description": "手动即时触发指定日程的 AI 执行，并将生成的总结或报告回写至日程交付物中。",
+      "method": "POST",
+      "path": "/api/events/execute-ai",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "要执行的事件 ID"
+          },
+          "prompt": {
+            "type": "string",
+            "description": "可选的附加执行要求"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "delete_event",
+      "description": "删除指定的日程事件。",
+      "method": "POST",
+      "path": "/api/events/delete",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "事件 ID"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "get_free_slots",
+      "description": "查询指定日期的可用空闲时段。",
+      "method": "GET",
+      "path": "/api/free-slots",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "查询日期 YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "date"
+        ]
+      }
+    },
+    {
+      "name": "list_tasks",
+      "description": "获取待办箱任务列表（包含创建人与责任人信息）。",
+      "method": "GET",
+      "path": "/api/tasks",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "create_task",
+      "description": "添加待办事项，支持指定指派给用户还是 AI。",
+      "method": "POST",
+      "path": "/api/tasks",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "待办标题"
+          },
+          "assignee": {
+            "type": "object",
+            "description": "责任人对象，例如指派给 AI: {type: 'agent', id: 'agent_deepseek', name: 'DeepSeek'}"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    }
+  ],
+  "exposure": "agent-allowed"
+}

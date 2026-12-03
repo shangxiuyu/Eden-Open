@@ -1,0 +1,31 @@
+{
+  "name": "@ahub/channel-cli",
+  "version": "0.1.0",
+  "description": "Universal AHub channel installer for connecting native agents to AHub.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "ahub-channel": "./bin/ahub-channel.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "templates",
+    "profiles",
+    "catalog.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "check": "node bin/check.js"
+  },
+  "keywords": [
+    "ahub",
+    "agent",
+    "channel",
+    "installer",
+    "pairing"
+  ]
+}

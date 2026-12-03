@@ -1,0 +1,17 @@
+{
+  "name": "stdio-bridge",
+  "description": "Fallback profile for headless CLI agents.",
+  "priority": 1,
+  "detect": ["stdio"],
+  "runtime": {
+    "kind": "custom",
+    "adapter": "stdio_bridge"
+  },
+  "capabilities": {
+    "native_agent": false,
+    "tools": false,
+    "memory": false,
+    "streaming": false,
+    "proactive_push": false
+  }
+}

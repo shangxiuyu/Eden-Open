@@ -1,0 +1,169 @@
+{
+  "name": "FeedFlow 智阅流",
+  "version": "1.0.0",
+  "icon": "assets/icon.svg",
+  "description": "AHub 智能信息聚合与 RSS 情报中心。以 Follow 现代美学为范本，内置 AI 前沿、GitHub Trending、开源技术、效率工具与商业快讯精选源；支持文章 30 秒 AI 核心要点速读 (TL;DR)、每日情报早报 (Daily Digest) 与自定义 RSS/Atom 订阅。所有 Agent 均可通过 API 查询行业最新动态或为用户生成专属简报。",
+  "author": {
+    "userId": "system",
+    "name": "AHub"
+  },
+  "backend": {
+    "command": "python3 server.py",
+    "healthPath": "/health"
+  },
+  "stateSchema": {
+    "type": "object",
+    "properties": {
+      "unreadCount": {
+        "type": "integer",
+        "description": "未读文章总数"
+      },
+      "starredCount": {
+        "type": "integer",
+        "description": "星标收藏文章总数"
+      },
+      "totalFeeds": {
+        "type": "integer",
+        "description": "订阅频道总数"
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "id": "read_daily_digest",
+      "title": "查看每日情报早报",
+      "description": "获取过去 24 小时各频道精选要闻与 AI 提炼汇总",
+      "maps_to": [
+        "get_daily_digest"
+      ]
+    },
+    {
+      "id": "query_news_and_articles",
+      "title": "查询资讯与文章",
+      "description": "按分类、关键词或订阅源搜索最新文章与 AI 要点速读",
+      "maps_to": [
+        "fetch_articles",
+        "get_article_detail"
+      ]
+    },
+    {
+      "id": "manage_subscriptions",
+      "title": "管理订阅源",
+      "description": "查看订阅列表、添加新 RSS 源或触发刷新",
+      "maps_to": [
+        "list_feeds",
+        "add_feed",
+        "refresh_feeds"
+      ]
+    }
+  ],
+  "actions": [],
+  "apiActions": [
+    {
+      "name": "get_daily_digest",
+      "description": "获取 FeedFlow 今日情报简报（汇总过去 24 小时 AI 前沿、开源技术与各频道的头条要闻及核心速读）。",
+      "method": "GET",
+      "path": "/api/digest",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "fetch_articles",
+      "description": "查询文章列表。支持按分类（AI 前沿、开源技术、效率工具、商业资讯）、关键词搜索或未读/星标过滤。",
+      "method": "GET",
+      "path": "/api/articles",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "分类过滤，如 'AI 前沿'、'开源技术'、'商业资讯'"
+          },
+          "q": {
+            "type": "string",
+            "description": "搜索关键词（匹配标题、摘要或作者）"
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "是否仅查看未读文章"
+          },
+          "starred": {
+            "type": "boolean",
+            "description": "是否仅查看星标收藏"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "返回条数，默认 20"
+          }
+        }
+      }
+    },
+    {
+      "name": "get_article_detail",
+      "description": "获取单篇文章的详细正文、来源与 AI 30秒核心要点速读 (TL;DR)。",
+      "method": "GET",
+      "path": "/api/articles/{article_id}",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "article_id": {
+            "type": "string",
+            "description": "文章唯一 ID"
+          }
+        },
+        "required": ["article_id"]
+      }
+    },
+    {
+      "name": "list_feeds",
+      "description": "获取当前已订阅的所有频道列表及其未读计数。",
+      "method": "GET",
+      "path": "/api/feeds",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "add_feed",
+      "description": "添加一个新的 RSS / Atom / JSON Feed 订阅源到 FeedFlow 中。",
+      "method": "POST",
+      "path": "/api/feeds",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "RSS 订阅地址 (URL)"
+          },
+          "category": {
+            "type": "string",
+            "description": "分类名称，如 'AI 前沿'、'开源技术'、'自定义订阅'"
+          },
+          "title": {
+            "type": "string",
+            "description": "自定义频道标题（可选，默认自动识别）"
+          }
+        },
+        "required": ["url"]
+      }
+    },
+    {
+      "name": "refresh_feeds",
+      "description": "触发订阅源增量抓取与文章更新。",
+      "method": "POST",
+      "path": "/api/feeds/refresh",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "feed_id": {
+            "type": "string",
+            "description": "可选：指定刷新的订阅源 ID，留空表示刷新全部"
+          }
+        }
+      }
+    }
+  ]
+}

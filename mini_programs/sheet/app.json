@@ -1,0 +1,94 @@
+{
+  "name": "Excel",
+  "app_id": "sheet",
+  "version": "3.2.0",
+  "icon": "assets/icon.svg",
+  "description": "Excel 电子表格工作台，支持多工作表、常用公式计算、单元格合并与 .xlsx 导入导出",
+  "author": {
+    "userId": "ahub-team",
+    "name": "AHub Office Team"
+  },
+  "backend": {
+    "command": "python3 server.py",
+    "healthPath": "/health"
+  },
+  "stateSchema": {
+    "type": "object",
+    "properties": {
+      "active_doc_id": { "type": "string", "description": "当前激活的表格ID" },
+      "documents": { "type": "array", "description": "所有表格列表" }
+    }
+  },
+  "actions": [],
+  "scenarios": [
+    {
+      "id": "create",
+      "title": "新建并填充电子表格",
+      "description": "为用户自动创建二维数据分析或财务报表",
+      "maps_to": ["create_spreadsheet"]
+    },
+    {
+      "id": "read",
+      "title": "查看所有工作簿与当前数据",
+      "description": "读取用户的 Excel 表格列表或当前表格内容",
+      "maps_to": ["list_spreadsheets", "get_active_sheet"]
+    },
+    {
+      "id": "update",
+      "title": "更新或写入表格单元格",
+      "description": "批量写入数据或公式",
+      "maps_to": ["update_sheet_cells"]
+    }
+  ],
+  "apiActions": [
+    {
+      "name": "list_spreadsheets",
+      "description": "获取当前工作区所有 Excel 工作簿列表",
+      "method": "GET",
+      "path": "/api/documents",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "get_active_sheet",
+      "description": "获取当前正在编辑的 Excel 表格全部数据与工作表",
+      "method": "GET",
+      "path": "/api/active",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "create_spreadsheet",
+      "description": "新建一个 Excel 电子表格工作簿，包含二维矩阵和公式计算",
+      "method": "POST",
+      "path": "/api/documents",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "description": "表格文件标题（如 财务预算表.xlsx）" },
+          "sheets": { "type": "array", "description": "工作表列表，包含 name 和 二维数组 data" },
+          "summary": { "type": "string", "description": "报表摘要说明" }
+        },
+        "required": ["title"]
+      }
+    },
+    {
+      "name": "update_sheet_cells",
+      "description": "批量更新或写入指定工作簿的单元格数据",
+      "method": "PUT",
+      "path": "/api/documents/{doc_id}",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "doc_id": { "type": "string", "description": "目标工作簿ID" },
+          "sheets": { "type": "array", "description": "更新后的工作表数组" }
+        },
+        "required": ["doc_id", "sheets"]
+      }
+    }
+  ]
+}

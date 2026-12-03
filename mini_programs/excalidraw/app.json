@@ -1,0 +1,304 @@
+{
+  "name": "Excalidraw 白板",
+  "author": {
+    "userId": "system",
+    "name": "AHub Design Team"
+  },
+  "builtin": true,
+  "version": "2.1.0",
+  "icon": "assets/icon.png",
+  "description": "多画布手绘风白板：AI 可以创建多张互相独立、可命名的画布（架构图/流程图/示意图各画各的），实时展示在用户界面上，用户能在画布上手动编辑，AI 随后可读回改动；用户可在小程序里的列表切换/新建/删除画布。基于标准 Excalidraw 元素 JSON。",
+  "backend": {
+    "command": "python3 server.py",
+    "healthPath": "/health"
+  },
+  "stateSchema": {
+    "type": "object",
+    "properties": {
+      "boardCount": {
+        "type": "integer",
+        "description": "当前共有多少张画布"
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "id": "list",
+      "title": "查看有哪些画布",
+      "description": "列出所有已存在的画布（id/标题/元素数/更新时间），新画一张前先看看是否已有相关画布可以继续画，避免重复创建",
+      "maps_to": [
+        "list_boards"
+      ]
+    },
+    {
+      "id": "create",
+      "title": "新建一张画布",
+      "description": "创建一张新的、独立的空画布并命名，返回 board_id，后续对这张画布的操作都要带上这个 id",
+      "maps_to": [
+        "create_board"
+      ]
+    },
+    {
+      "id": "draw",
+      "title": "在某张画布上生成一张新图（架构图/流程图/示意图）",
+      "description": "从头画一整张图，替换该画布已有内容",
+      "maps_to": [
+        "set_scene"
+      ]
+    },
+    {
+      "id": "extend",
+      "title": "在某张画布上继续添加内容",
+      "description": "追加或更新元素，不影响该画布上已有的其它图形",
+      "maps_to": [
+        "add_elements"
+      ]
+    },
+    {
+      "id": "view",
+      "title": "查看某张画布当前内容",
+      "description": "读取某张画布完整的元素 JSON，常用于在已有图基础上修改前先看一眼",
+      "maps_to": [
+        "get_scene"
+      ]
+    },
+    {
+      "id": "clear",
+      "title": "清空某张画布",
+      "description": "移除某张画布上的所有图形（画布本身还在，只是变空）",
+      "maps_to": [
+        "clear_scene"
+      ]
+    },
+    {
+      "id": "delete",
+      "title": "删除一张画布",
+      "description": "彻底删除某张画布（连同其内容）",
+      "maps_to": [
+        "delete_board"
+      ]
+    },
+    {
+      "id": "export",
+      "title": "将画布或局部元素导出为图片发给用户",
+      "description": "把整张画布或选中的局部元素渲染并导出为高保真图片（SVG/PNG），获取图片 URL 并直接在聊天中以 Markdown 格式发给用户展示",
+      "maps_to": [
+        "export_image"
+      ]
+    }
+  ],
+  "actions": [],
+  "apiActions": [
+    {
+      "name": "create_scene",
+      "description": "原子地创建一张命名画布、写入完整 Excalidraw 场景并将其设为当前画布。新画架构图、流程图或示意图时优先调用它：成功返回后用户界面会切到这张图，避免 create_board 与 set_scene 两步之间出现空白或看不到新图。",
+      "method": "POST",
+      "path": "/api/boards/scene",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "画布标题，比如「AI 记忆原理」「订单系统架构图」"
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "标准 Excalidraw 元素数组（支持 image 元素直接写 icon 或 svg 字段内嵌矢量插画）；若传 diagram 则可省略"
+          },
+          "diagram": {
+            "type": "object",
+            "description": "可选，高层声明式构图（如 timeline 曲线时间轴），传入后自动编译为带插画、曲线主轴与防碰撞排版的 Excalidraw 元素"
+          },
+          "appState": {
+            "type": "object",
+            "description": "可选，支持 viewBackgroundColor 与 gridSize（如 20 开启方格纸背景）",
+            "properties": {
+              "viewBackgroundColor": {
+                "type": "string"
+              },
+              "gridSize": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "list_boards",
+      "description": "列出所有已存在的画布：每张画布的 id、标题、元素数量、最近更新时间。在新建画布前，先看看是否已经有相关主题的画布可以继续画，避免重复创建很多张类似的图。",
+      "method": "GET",
+      "path": "/api/boards",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "create_board",
+      "description": "创建一张新的、独立的空画布并命名，并默认将用户界面切换到它。只有需要分步构造内容时才使用；从头画一张完整图时优先调用 create_scene。",
+      "method": "POST",
+      "path": "/api/boards",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "画布标题，比如「AI 记忆原理」「订单系统架构图」"
+          },
+          "activate": {
+            "type": "boolean",
+            "description": "是否切换用户当前画布，默认 true"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "delete_board",
+      "description": "彻底删除一张画布（连同其内容），不可恢复。",
+      "method": "POST",
+      "path": "/api/boards/delete",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "要删除的画布 id"
+          }
+        },
+        "required": [
+          "board_id"
+        ]
+      }
+    },
+    {
+      "name": "get_scene",
+      "description": "获取某张画布的完整 Excalidraw 场景（elements 数组 + appState + 标题）。用于查看已有内容，或在其基础上做增量修改前先读取现状（包括用户手动编辑过的内容）。不传 board_id 时默认取最近更新的那张画布（没有画布则新建一张）。",
+      "method": "GET",
+      "path": "/api/scene",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "画布 id，来自 create_board 或 list_boards"
+          }
+        }
+      }
+    },
+    {
+      "name": "set_scene",
+      "description": "用一整套 Excalidraw 元素 JSON 替换某张画布的全部内容（会清空该画布旧内容，只影响这一张，不影响其它画布），适合在这张画布上从头画一整张新图。elements 是标准 Excalidraw 元素数组（rectangle/ellipse/diamond/arrow/text 等，遵循本小程序 SKILL 里的字段规范）。",
+      "method": "POST",
+      "path": "/api/scene",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "画布 id，来自 create_board 或 list_boards；不传则用最近更新的那张（没有则新建）"
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "标准 Excalidraw 元素对象数组，按 z-order（数组顺序=绘制顺序）排列"
+          },
+          "appState": {
+            "type": "object",
+            "description": "可选，目前仅支持 viewBackgroundColor（画布背景色，如 #ffffff）",
+            "properties": {
+              "viewBackgroundColor": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "elements"
+        ]
+      }
+    },
+    {
+      "name": "add_elements",
+      "description": "向某张画布追加/更新元素（按 id 去重覆盖同 id 元素），不影响该画布上已有的其它内容，也不影响其它画布。适合在现有图上继续补充。",
+      "method": "POST",
+      "path": "/api/scene/elements",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "画布 id；不传则用最近更新的那张（没有则新建）"
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "要追加/更新的标准 Excalidraw 元素对象数组"
+          }
+        },
+        "required": [
+          "elements"
+        ]
+      }
+    },
+    {
+      "name": "clear_scene",
+      "description": "清空某张画布上的所有图形（画布本身还在，只是变空，不影响其它画布）。",
+      "method": "POST",
+      "path": "/api/scene/clear",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "画布 id；不传则用最近更新的那张"
+          }
+        }
+      }
+    },
+    {
+      "name": "export_image",
+      "description": "将整张画布或指定的某些元素渲染并导出为高保真矢量图片（SVG）。返回图片的访问 URL、尺寸以及 Markdown 嵌入代码。当用户要求把画的图发给他、截取白板中的部分元素、或者你刚画完一张图想在聊天气泡中给用户直出预览图时调用此接口，并通过聊天直接展示给用户。",
+      "method": "POST",
+      "path": "/api/export",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "画布 id，来自 create_board、create_scene 或 list_boards；不传则用最近更新的那张"
+          },
+          "element_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选。指定只导出某些特定元素的 id 数组（会自动包含绑定的文本与容器）。不传则导出整张画布的所有图形。"
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark"
+            ],
+            "description": "导出主题风格：'light'（浅色背景）或 'dark'（深色背景），默认 'light'"
+          }
+        }
+      }
+    }
+  ],
+  "exposure": "agent-allowed"
+}

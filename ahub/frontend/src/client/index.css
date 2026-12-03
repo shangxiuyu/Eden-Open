@@ -1,0 +1,1490 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Background & Foreground */
+  --color-background: #1e1e1e;
+  --color-foreground: #fafafa;
+
+  /* Primary Colors */
+  --color-primary: #e7e0d8;
+  --color-primary-foreground: #1e1e1e;
+
+  /* Secondary & Accent */
+  --color-secondary: #2a2a2a;
+  --color-secondary-foreground: #fafafa;
+  --color-accent: #333333;
+  --color-accent-foreground: #fafafa;
+
+  /* Card & Popover */
+  --color-card: #252526;
+  --color-card-foreground: #fafafa;
+  --color-popover: #252526;
+  --color-popover-foreground: #fafafa;
+
+  /* Muted */
+  --color-muted: #2a2a2a;
+  --color-muted-foreground: #a1a1aa;
+
+  /* Border & Input */
+  --color-border: #3a3a3a;
+  --color-input: #3a3a3a;
+  --color-ring: #e7e0d8;
+
+  /* Status */
+  --color-destructive: #e57373;
+  --color-destructive-foreground: #1e1e1e;
+
+  /* Chart Colors */
+  --color-chart-1: #e7e0d8;
+  --color-chart-2: #333333;
+  --color-chart-3: #8a8a8a;
+  --color-chart-4: #555555;
+  --color-chart-5: #a1a1aa;
+
+  /* Sidebar */
+  --color-sidebar-background: #181818;
+  --color-sidebar-foreground: #fafafa;
+  --color-sidebar-primary: #e7e0d8;
+  --color-sidebar-primary-foreground: #1e1e1e;
+  --color-sidebar-accent: #333333;
+  --color-sidebar-accent-foreground: #fafafa;
+  --color-sidebar-border: #3a3a3a;
+  --color-sidebar-ring: #e7e0d8;
+
+  /* Border Radius */
+  --radius: 0.5rem;
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+}
+
+/*
+ * Chat surfaces use these semantic aliases throughout the app. Keep them
+ * tied to the active theme variables so mobile and desktop resolve the same
+ * palette instead of falling back to transparent, inherited colors.
+ */
+@theme inline {
+  --color-premium-bg-main: var(--color-background);
+  --color-premium-bg-secondary: var(--color-card);
+  --color-premium-bg-hover: var(--color-muted);
+  --color-premium-border: var(--color-border);
+  --color-premium-primary: var(--color-primary);
+  --color-premium-text-primary: var(--color-foreground);
+  --color-premium-text-secondary: var(--color-muted-foreground);
+  --color-premium-text-tertiary: var(--color-muted-foreground);
+}
+
+@layer base {
+
+  /* 确保在 Electron 沉浸式标题栏/窗口拖拽区域下，所有交互输入控件始终可点击、可聚焦、正常输入 */
+  input,
+  textarea,
+  select,
+  button,
+  [contenteditable="true"] {
+    -webkit-app-region: no-drag;
+  }
+
+  :root,
+  html {
+    font-size: 14.5px;
+    --app-font-scale: 0.90625;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  html[data-font-size="small"] {
+    font-size: 14.5px;
+    --app-font-scale: 0.90625;
+  }
+
+  html[data-font-size="compact"] {
+    font-size: 15.2px;
+    --app-font-scale: 0.95;
+  }
+
+  html[data-font-size="standard"] {
+    font-size: 16px;
+    --app-font-scale: 1;
+  }
+
+  html[data-font-size="expanded"] {
+    font-size: 16.8px;
+    --app-font-scale: 1.05;
+  }
+
+  html[data-font-size="large"] {
+    font-size: 17.6px;
+    --app-font-scale: 1.1;
+  }
+
+  :root {
+    /* Base Modern Variables */
+    --color-background: #1e1e1e;
+    --color-foreground: #fafafa;
+    --color-primary: #e7e0d8;
+    --color-primary-foreground: #1e1e1e;
+    --color-secondary: #2a2a2a;
+    --color-secondary-foreground: #fafafa;
+    --color-accent: #333333;
+    --color-accent-foreground: #fafafa;
+    --color-card: #252526;
+    --color-card-foreground: #fafafa;
+    --color-muted: #2a2a2a;
+    --color-muted-foreground: #a1a1aa;
+    --color-border: #3a3a3a;
+    --color-sidebar-background: #181818;
+    --color-sidebar-foreground: #fafafa;
+
+    /* Legacy Compatibility Variables (for oklch/alpha support) */
+    --primary: 0.91 0.013 71;
+    --background: 0.2 0.01 240;
+    --foreground: 0.95 0.01 240;
+    --muted: 0.2 0.02 240;
+    --border: 0.3 0.02 240;
+  }
+
+  .theme-dark-burgundy {
+    --color-background: #1e1e1e;
+    --color-foreground: #fafafa;
+    --color-primary: #e05d64;
+    --color-primary-foreground: #111111;
+    --color-secondary: #2a2a2a;
+    --color-secondary-foreground: #fafafa;
+    --color-accent: #332729;
+    --color-accent-foreground: #fafafa;
+    --color-card: #252526;
+    --color-card-foreground: #fafafa;
+    --color-popover: #252526;
+    --color-popover-foreground: #fafafa;
+    --color-muted: #2a2a2a;
+    --color-muted-foreground: #a1a1aa;
+    --color-border: #3a3a3a;
+    --color-input: #3a3a3a;
+    --color-ring: #e05d64;
+    --color-sidebar-background: #181818;
+    --color-sidebar-foreground: #fafafa;
+    --color-sidebar-primary: #e05d64;
+    --color-sidebar-primary-foreground: #111111;
+    --color-sidebar-accent: #332729;
+    --color-sidebar-accent-foreground: #fafafa;
+    --color-sidebar-border: #3a3a3a;
+    --color-sidebar-ring: #e05d64;
+
+    --primary: 0.55 0.18 25;
+    --muted: 0.2 0.02 240;
+    --border: 0.3 0.02 240;
+  }
+
+  .theme-dark-sage {
+    --color-background: #1e1e1e;
+    --color-foreground: #fafafa;
+    --color-primary: #6ab092;
+    --color-primary-foreground: #111111;
+    --color-secondary: #2a2a2a;
+    --color-secondary-foreground: #fafafa;
+    --color-accent: #25332c;
+    --color-accent-foreground: #fafafa;
+    --color-card: #252526;
+    --color-card-foreground: #fafafa;
+    --color-popover: #252526;
+    --color-popover-foreground: #fafafa;
+    --color-muted: #2a2a2a;
+    --color-muted-foreground: #a1a1aa;
+    --color-border: #3a3a3a;
+    --color-input: #3a3a3a;
+    --color-ring: #6ab092;
+    --color-sidebar-background: #181818;
+    --color-sidebar-foreground: #fafafa;
+    --color-sidebar-primary: #6ab092;
+    --color-sidebar-primary-foreground: #111111;
+    --color-sidebar-accent: #25332c;
+    --color-sidebar-accent-foreground: #fafafa;
+    --color-sidebar-border: #3a3a3a;
+    --color-sidebar-ring: #6ab092;
+
+    --primary: 0.6 0.1 160;
+    --muted: 0.2 0.02 240;
+    --border: 0.3 0.02 240;
+  }
+
+  .theme-dark-indigo {
+    --color-background: #1e1e1e;
+    --color-foreground: #fafafa;
+    --color-primary: #5c8ee0;
+    --color-primary-foreground: #111111;
+    --color-secondary: #2a2a2a;
+    --color-secondary-foreground: #fafafa;
+    --color-accent: #232d3d;
+    --color-accent-foreground: #ffffff;
+    --color-card: #252526;
+    --color-card-foreground: #fafafa;
+    --color-popover: #252526;
+    --color-popover-foreground: #fafafa;
+    --color-muted: #2a2a2a;
+    --color-muted-foreground: #a1a1aa;
+    --color-border: #3a3a3a;
+    --color-input: #3a3a3a;
+    --color-ring: #5c8ee0;
+    --color-sidebar-background: #181818;
+    --color-sidebar-foreground: #fafafa;
+    --color-sidebar-primary: #5c8ee0;
+    --color-sidebar-primary-foreground: #111111;
+    --color-sidebar-accent: #232d3d;
+    --color-sidebar-accent-foreground: #ffffff;
+    --color-sidebar-border: #3a3a3a;
+    --color-sidebar-ring: #5c8ee0;
+
+    --primary: 0.5 0.14 250;
+    --muted: 0.2 0.02 240;
+    --border: 0.3 0.02 240;
+  }
+
+  .theme-dark-caramel {
+    --color-background: #1e1e1e;
+    --color-foreground: #fafafa;
+    --color-primary: #d99258;
+    --color-primary-foreground: #111111;
+    --color-secondary: #2a2a2a;
+    --color-secondary-foreground: #fafafa;
+    --color-accent: #382c20;
+    --color-accent-foreground: #fafafa;
+    --color-card: #252526;
+    --color-card-foreground: #fafafa;
+    --color-popover: #252526;
+    --color-popover-foreground: #fafafa;
+    --color-muted: #2a2a2a;
+    --color-muted-foreground: #a1a1aa;
+    --color-border: #3a3a3a;
+    --color-input: #3a3a3a;
+    --color-ring: #d99258;
+    --color-sidebar-background: #181818;
+    --color-sidebar-foreground: #fafafa;
+    --color-sidebar-primary: #d99258;
+    --color-sidebar-primary-foreground: #111111;
+    --color-sidebar-accent: #382c20;
+    --color-sidebar-accent-foreground: #fafafa;
+    --color-sidebar-border: #3a3a3a;
+    --color-sidebar-ring: #d99258;
+
+    --primary: 0.58 0.15 65;
+    --muted: 0.2 0.02 240;
+    --border: 0.3 0.02 240;
+  }
+
+  .theme-dark-lavender {
+    --color-background: #1e1e1e;
+    --color-foreground: #fafafa;
+    --color-primary: #a183c7;
+    --color-primary-foreground: #111111;
+    --color-secondary: #2a2a2a;
+    --color-secondary-foreground: #fafafa;
+    --color-accent: #302638;
+    --color-accent-foreground: #ffffff;
+    --color-card: #252526;
+    --color-card-foreground: #fafafa;
+    --color-popover: #252526;
+    --color-popover-foreground: #fafafa;
+    --color-muted: #2a2a2a;
+    --color-muted-foreground: #a1a1aa;
+    --color-border: #3a3a3a;
+    --color-input: #3a3a3a;
+    --color-ring: #a183c7;
+    --color-sidebar-background: #181818;
+    --color-sidebar-foreground: #fafafa;
+    --color-sidebar-primary: #a183c7;
+    --color-sidebar-primary-foreground: #111111;
+    --color-sidebar-accent: #302638;
+    --color-sidebar-accent-foreground: #ffffff;
+    --color-sidebar-border: #3a3a3a;
+    --color-sidebar-ring: #a183c7;
+
+    --primary: 0.52 0.13 300;
+    --muted: 0.2 0.02 240;
+    --border: 0.3 0.02 240;
+  }
+
+  .theme-dark-rose,
+  .theme-dark-azure,
+  .theme-dark-terracotta {
+    --color-background: #1e1e1e;
+    --color-foreground: #fafafa;
+    --color-primary: #d97d9f;
+    --color-primary-foreground: #111111;
+    --color-secondary: #2a2a2a;
+    --color-secondary-foreground: #fafafa;
+    --color-accent: #381e29;
+    --color-accent-foreground: #ffffff;
+    --color-card: #252526;
+    --color-card-foreground: #fafafa;
+    --color-popover: #252526;
+    --color-popover-foreground: #fafafa;
+    --color-muted: #2a2a2a;
+    --color-muted-foreground: #a1a1aa;
+    --color-border: #3a3a3a;
+    --color-input: #3a3a3a;
+    --color-ring: #d97d9f;
+    --color-sidebar-background: #181818;
+    --color-sidebar-foreground: #fafafa;
+    --color-sidebar-primary: #d97d9f;
+    --color-sidebar-primary-foreground: #111111;
+    --color-sidebar-accent: #381e29;
+    --color-sidebar-accent-foreground: #ffffff;
+    --color-sidebar-border: #3a3a3a;
+    --color-sidebar-ring: #d97d9f;
+
+    --primary: 0.55 0.14 345;
+    --muted: 0.2 0.02 240;
+    --border: 0.3 0.02 240;
+  }
+
+  .theme-dark-teal {
+    --color-background: #1e1e1e;
+    --color-foreground: #fafafa;
+    --color-primary: #42bab3;
+    --color-primary-foreground: #111111;
+    --color-secondary: #2a2a2a;
+    --color-secondary-foreground: #fafafa;
+    --color-accent: #1e3332;
+    --color-accent-foreground: #ffffff;
+    --color-card: #252526;
+    --color-card-foreground: #fafafa;
+    --color-popover: #252526;
+    --color-popover-foreground: #fafafa;
+    --color-muted: #2a2a2a;
+    --color-muted-foreground: #a1a1aa;
+    --color-border: #3a3a3a;
+    --color-input: #3a3a3a;
+    --color-ring: #42bab3;
+    --color-sidebar-background: #181818;
+    --color-sidebar-foreground: #fafafa;
+    --color-sidebar-primary: #42bab3;
+    --color-sidebar-primary-foreground: #111111;
+    --color-sidebar-accent: #1e3332;
+    --color-sidebar-accent-foreground: #ffffff;
+    --color-sidebar-border: #3a3a3a;
+    --color-sidebar-ring: #42bab3;
+
+    --primary: 0.56 0.13 180;
+    --muted: 0.2 0.02 240;
+    --border: 0.3 0.02 240;
+  }
+
+  .theme-burgundy {
+    --color-background: #ffffff;
+    --color-foreground: #1f1a1a;
+    --color-primary: #c24b52;
+    --color-primary-foreground: #ffffff;
+    --color-secondary: #fcf5f5;
+    --color-secondary-foreground: #1f1a1a;
+    --color-accent: #f5dada;
+    --color-accent-foreground: #1f1a1a;
+    --color-card: #ffffff;
+    --color-card-foreground: #1f1a1a;
+    --color-popover: #ffffff;
+    --color-popover-foreground: #1f1a1a;
+    --color-muted: #fcf5f5;
+    --color-muted-foreground: #a37c7e;
+    --color-border: #ebd3d4;
+    --color-input: #ebd3d4;
+    --color-ring: #c24b52;
+    --color-sidebar-background: #fcf5f5;
+    --color-sidebar-foreground: #1f1a1a;
+    --color-sidebar-primary: #c24b52;
+    --color-sidebar-primary-foreground: #ffffff;
+    --color-sidebar-accent: #f5dada;
+    --color-sidebar-accent-foreground: #1f1a1a;
+    --color-sidebar-border: #ebd3d4;
+    --color-sidebar-ring: #c24b52;
+
+    /* Legacy sync */
+    --primary: 0.55 0.18 25;
+    --muted: 0.96 0.01 25;
+    --border: 0.94 0.01 25;
+  }
+
+  .theme-sage {
+    --color-background: #ffffff;
+    --color-foreground: #1f1a1a;
+    --color-primary: #5c8273;
+    --color-primary-foreground: #ffffff;
+    --color-secondary: #f4f7f5;
+    --color-secondary-foreground: #1f1a1a;
+    --color-accent: #e2ece7;
+    --color-accent-foreground: #1f1a1a;
+    --color-card: #ffffff;
+    --color-card-foreground: #1f1a1a;
+    --color-popover: #ffffff;
+    --color-popover-foreground: #1f1a1a;
+    --color-muted: #f4f7f5;
+    --color-muted-foreground: #6b8277;
+    --color-border: #dae5e0;
+    --color-input: #dae5e0;
+    --color-ring: #5c8273;
+    --color-sidebar-background: #f4f7f5;
+    --color-sidebar-foreground: #1f1a1a;
+    --color-sidebar-primary: #5c8273;
+    --color-sidebar-primary-foreground: #ffffff;
+    --color-sidebar-accent: #e2ece7;
+    --color-sidebar-accent-foreground: #1f1a1a;
+    --color-sidebar-border: #dae5e0;
+    --color-sidebar-ring: #5c8273;
+
+    /* Legacy sync */
+    --primary: 0.6 0.1 160;
+    --muted: 0.97 0.01 160;
+    --border: 0.94 0.01 160;
+  }
+
+  .theme-indigo {
+    --color-background: #ffffff;
+    --color-foreground: #1f1a1a;
+    --color-primary: #2b4c7e;
+    --color-primary-foreground: #ffffff;
+    --color-secondary: #f2f5f9;
+    --color-secondary-foreground: #1f1a1a;
+    --color-accent: #dce5f0;
+    --color-accent-foreground: #1f1a1a;
+    --color-card: #ffffff;
+    --color-card-foreground: #1f1a1a;
+    --color-popover: #ffffff;
+    --color-popover-foreground: #1f1a1a;
+    --color-muted: #f2f5f9;
+    --color-muted-foreground: #536d8f;
+    --color-border: #d3dfed;
+    --color-input: #d3dfed;
+    --color-ring: #2b4c7e;
+    --color-sidebar-background: #f2f5f9;
+    --color-sidebar-foreground: #1f1a1a;
+    --color-sidebar-primary: #2b4c7e;
+    --color-sidebar-primary-foreground: #ffffff;
+    --color-sidebar-accent: #dce5f0;
+    --color-sidebar-accent-foreground: #1f1a1a;
+    --color-sidebar-border: #d3dfed;
+    --color-sidebar-ring: #2b4c7e;
+
+    /* Legacy sync */
+    --primary: 0.45 0.12 250;
+    --muted: 0.96 0.01 250;
+    --border: 0.93 0.01 250;
+  }
+
+  .theme-caramel {
+    --color-background: #FAFAFA;
+    --color-foreground: #1f1a1a;
+    --color-primary: #b87c4c;
+    --color-primary-foreground: #ffffff;
+    --color-secondary: #faf6f2;
+    --color-secondary-foreground: #1f1a1a;
+    --color-accent: #f5eada;
+    --color-accent-foreground: #1f1a1a;
+    --color-card: #ffffff;
+    --color-card-foreground: #1f1a1a;
+    --color-popover: #ffffff;
+    --color-popover-foreground: #1f1a1a;
+    --color-muted: #faf6f2;
+    --color-muted-foreground: #a3866f;
+    --color-border: #ebdcc9;
+    --color-input: #ebdcc9;
+    --color-ring: #b87c4c;
+    --color-sidebar-background: #faf6f2;
+    --color-sidebar-foreground: #1f1a1a;
+    --color-sidebar-primary: #b87c4c;
+    --color-sidebar-primary-foreground: #ffffff;
+    --color-sidebar-accent: #f5eada;
+    --color-sidebar-accent-foreground: #1f1a1a;
+    --color-sidebar-border: #ebdcc9;
+    --color-sidebar-ring: #b87c4c;
+
+    /* Legacy sync */
+    --primary: 0.58 0.15 65;
+    --muted: 0.96 0.01 65;
+    --border: 0.93 0.01 65;
+  }
+
+  .theme-lavender {
+    --color-background: #ffffff;
+    --color-foreground: #1f1a1a;
+    --color-primary: #70588c;
+    --color-primary-foreground: #ffffff;
+    --color-secondary: #f7f5f9;
+    --color-secondary-foreground: #1f1a1a;
+    --color-accent: #eeeaf2;
+    --color-accent-foreground: #1f1a1a;
+    --color-card: #ffffff;
+    --color-card-foreground: #1f1a1a;
+    --color-popover: #ffffff;
+    --color-popover-foreground: #1f1a1a;
+    --color-muted: #f7f5f9;
+    --color-muted-foreground: #877699;
+    --color-border: #e2dce8;
+    --color-input: #e2dce8;
+    --color-ring: #70588c;
+    --color-sidebar-background: #f7f5f9;
+    --color-sidebar-foreground: #1f1a1a;
+    --color-sidebar-primary: #70588c;
+    --color-sidebar-primary-foreground: #ffffff;
+    --color-sidebar-accent: #eeeaf2;
+    --color-sidebar-accent-foreground: #1f1a1a;
+    --color-sidebar-border: #e2dce8;
+    --color-sidebar-ring: #70588c;
+
+    /* Legacy sync */
+    --primary: 0.5 0.12 300;
+    --muted: 0.96 0.01 300;
+    --border: 0.93 0.01 300;
+  }
+
+  .theme-rose,
+  .theme-azure,
+  .theme-terracotta {
+    --color-background: #ffffff;
+    --color-foreground: #20141a;
+    --color-primary: #9c5172;
+    --color-primary-foreground: #ffffff;
+    --color-secondary: #fdf6f8;
+    --color-secondary-foreground: #20141a;
+    --color-accent: #fae5ed;
+    --color-accent-foreground: #20141a;
+    --color-card: #ffffff;
+    --color-card-foreground: #20141a;
+    --color-popover: #ffffff;
+    --color-popover-foreground: #20141a;
+    --color-muted: #fdf6f8;
+    --color-muted-foreground: #8a6174;
+    --color-border: #f2d2de;
+    --color-input: #f2d2de;
+    --color-ring: #9c5172;
+    --color-sidebar-background: #fdf6f8;
+    --color-sidebar-foreground: #20141a;
+    --color-sidebar-primary: #9c5172;
+    --color-sidebar-primary-foreground: #ffffff;
+    --color-sidebar-accent: #fae5ed;
+    --color-sidebar-accent-foreground: #20141a;
+    --color-sidebar-border: #f2d2de;
+    --color-sidebar-ring: #9c5172;
+
+    /* Legacy sync */
+    --primary: 0.48 0.13 345;
+    --muted: 0.96 0.01 345;
+    --border: 0.92 0.02 345;
+  }
+
+  .theme-teal {
+    --color-background: #ffffff;
+    --color-foreground: #142020;
+    --color-primary: #236f6b;
+    --color-primary-foreground: #ffffff;
+    --color-secondary: #f2f8f7;
+    --color-secondary-foreground: #142020;
+    --color-accent: #d8ecea;
+    --color-accent-foreground: #142020;
+    --color-card: #ffffff;
+    --color-card-foreground: #142020;
+    --color-popover: #ffffff;
+    --color-popover-foreground: #142020;
+    --color-muted: #f2f8f7;
+    --color-muted-foreground: #5d8583;
+    --color-border: #cde2e0;
+    --color-input: #cde2e0;
+    --color-ring: #236f6b;
+    --color-sidebar-background: #f2f8f7;
+    --color-sidebar-foreground: #142020;
+    --color-sidebar-primary: #236f6b;
+    --color-sidebar-primary-foreground: #ffffff;
+    --color-sidebar-accent: #d8ecea;
+    --color-sidebar-accent-foreground: #142020;
+    --color-sidebar-border: #cde2e0;
+    --color-sidebar-ring: #236f6b;
+
+    /* Legacy sync */
+    --primary: 0.48 0.12 180;
+    --muted: 0.96 0.01 180;
+    --border: 0.92 0.02 180;
+  }
+
+  .theme-light {
+    --color-background: #ffffff;
+    --color-foreground: #0f172a;
+    --color-primary: #1f2937;
+    --color-primary-foreground: #ffffff;
+    --color-secondary: #f1f5f9;
+    --color-secondary-foreground: #0f172a;
+    --color-accent: #e2e8f0;
+    --color-accent-foreground: #0f172a;
+    --color-card: #ffffff;
+    --color-card-foreground: #0f172a;
+    --color-popover: #ffffff;
+    --color-popover-foreground: #0f172a;
+    --color-muted: #f1f5f9;
+    --color-muted-foreground: #475569;
+    --color-border: #e2e8f0;
+    --color-input: #cbd5e1;
+    --color-ring: #1f2937;
+    --color-sidebar-background: #f8fafc;
+    --color-sidebar-foreground: #0f172a;
+    --color-sidebar-primary: #1f2937;
+    --color-sidebar-primary-foreground: #ffffff;
+    --color-sidebar-ring: #1f2937;
+
+    /* Legacy sync */
+    --primary: 0.279 0.041 260;
+    --muted: 0.95 0.02 240;
+  }
+
+  .theme-dark {
+    --color-background: #1e1e1e;
+    --color-foreground: #fafafa;
+    --color-primary: #e7e0d8;
+    --color-primary-foreground: #2f2a25;
+    --color-secondary: #2a2a2a;
+    --color-secondary-foreground: #fafafa;
+    --color-accent: #333333;
+    --color-accent-foreground: #fafafa;
+    --color-card: #252526;
+    --color-card-foreground: #fafafa;
+    --color-popover: #252526;
+    --color-popover-foreground: #fafafa;
+    --color-muted: #2a2a2a;
+    --color-muted-foreground: #a1a1aa;
+    --color-border: #3a3a3a;
+    --color-sidebar-background: #181818;
+    --color-sidebar-foreground: #fafafa;
+
+    /* Legacy sync */
+    --primary: 0.91 0.013 71;
+    --muted: 0.2 0.02 240;
+  }
+
+  /* 收藏卡片标签：项目使用 theme-dark，而不是 Tailwind 的 .dark 选择器。 */
+  .favorite-tag-image {
+    background-color: color-mix(in srgb, #f59e0b 16%, transparent);
+    color: color-mix(in srgb, #78350f 75%, currentColor);
+  }
+
+  .favorite-tag-chat {
+    background-color: color-mix(in srgb, #0ea5e9 14%, transparent);
+    color: color-mix(in srgb, #082f49 75%, currentColor);
+  }
+
+  .favorite-tag-link {
+    background-color: color-mix(in srgb, #10b981 14%, transparent);
+    color: color-mix(in srgb, #064e3b 75%, currentColor);
+  }
+
+  .favorite-tag-file {
+    background-color: color-mix(in srgb, #8b5cf6 13%, transparent);
+    color: color-mix(in srgb, #4c1d95 75%, currentColor);
+  }
+
+  .favorite-tag-rose {
+    background-color: color-mix(in srgb, #f43f5e 13%, transparent);
+    color: color-mix(in srgb, #881337 75%, currentColor);
+  }
+
+  .favorite-tag-teal {
+    background-color: color-mix(in srgb, #14b8a6 13%, transparent);
+    color: color-mix(in srgb, #134e4a 75%, currentColor);
+  }
+
+  .favorite-tag-orange {
+    background-color: color-mix(in srgb, #f97316 13%, transparent);
+    color: color-mix(in srgb, #7c2d12 75%, currentColor);
+  }
+
+  :is(.theme-dark, [class*="theme-dark-"]) .favorite-tag-image {
+    background-color: color-mix(in srgb, #f59e0b 24%, var(--color-card, #252526));
+    color: #fcd34d;
+  }
+
+  :is(.theme-dark, [class*="theme-dark-"]) .favorite-tag-chat {
+    background-color: color-mix(in srgb, #0ea5e9 24%, var(--color-card, #252526));
+    color: #67e8f9;
+  }
+
+  :is(.theme-dark, [class*="theme-dark-"]) .favorite-tag-link {
+    background-color: color-mix(in srgb, #10b981 24%, var(--color-card, #252526));
+    color: #86efac;
+  }
+
+  :is(.theme-dark, [class*="theme-dark-"]) .favorite-tag-file {
+    background-color: color-mix(in srgb, #8b5cf6 24%, var(--color-card, #252526));
+    color: #c4b5fd;
+  }
+
+  :is(.theme-dark, [class*="theme-dark-"]) .favorite-tag-rose {
+    background-color: color-mix(in srgb, #f43f5e 24%, var(--color-card, #252526));
+    color: #fda4af;
+  }
+
+  :is(.theme-dark, [class*="theme-dark-"]) .favorite-tag-teal {
+    background-color: color-mix(in srgb, #14b8a6 24%, var(--color-card, #252526));
+    color: #5eead4;
+  }
+
+  :is(.theme-dark, [class*="theme-dark-"]) .favorite-tag-orange {
+    background-color: color-mix(in srgb, #f97316 24%, var(--color-card, #252526));
+    color: #fdba74;
+  }
+
+  /* 发现页能力卡片统一复用收藏卡片的轻量外壳。 */
+  .discovery-card-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: stretch;
+  }
+
+  .discovery-card-grid--models {
+    grid-auto-rows: 168px;
+  }
+
+  .discovery-card-grid--skills {
+    grid-auto-rows: 148px;
+  }
+
+  .discovery-card-grid--mcps {
+    grid-auto-rows: 180px;
+  }
+
+  .discovery-card {
+    min-width: 0;
+    height: 100%;
+    border: 1px solid color-mix(in srgb, var(--color-border) 50%, transparent);
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--color-card) 80%, transparent);
+    color: var(--color-card-foreground);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    transition:
+      background-color 180ms ease,
+      border-color 180ms ease,
+      box-shadow 180ms ease;
+  }
+
+  .discovery-card:hover {
+    background: var(--color-card);
+    border-color: color-mix(in srgb, var(--color-border) 70%, transparent);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  }
+
+  @media (min-width: 768px) {
+    .discovery-card-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  /* 统一浅色主题下侧边栏和 AI 气泡的主题底色（如普鲁士蓝下呈现清透浅蓝，朱砂暗红下呈现淡雅浅粉，保持全局一致） */
+  :is(.theme-light,
+    .theme-burgundy,
+    .theme-sage,
+    .theme-indigo,
+    .theme-caramel,
+    .theme-lavender,
+    .theme-rose,
+    .theme-azure,
+    .theme-terracotta,
+    .theme-teal) {
+    --color-sidebar-background: color-mix(in srgb, var(--color-primary) 7%, #ffffff);
+  }
+
+  /* 统一深色主题下侧边栏和 AI 气泡的主题底色 */
+  :is(.theme-dark, [class*="theme-dark-"]) {
+    --color-sidebar-background: color-mix(in srgb, var(--color-primary) 10%, #202022);
+  }
+
+  /* AI 回复气泡背景：与左侧导航栏背景（--color-sidebar-background）严格一致，形成全局呼应 */
+  .ai-msg-bubble {
+    --chat-bubble-bg: var(--color-sidebar-background);
+    position: relative;
+    border-radius: 5px !important;
+    background-color: var(--chat-bubble-bg);
+  }
+
+  .user-msg-bubble {
+    --chat-bubble-bg: var(--color-primary);
+    position: relative;
+    border-radius: 5px !important;
+  }
+
+  /* 深色模式下，用户发送的消息字体统一为纯正黑灰色（#111111），与明亮的主题色气泡形成极佳的对比度与清晰可读性 */
+  :is(.theme-dark, [class*="theme-dark-"]) .user-msg-bubble,
+  :is(.theme-dark, [class*="theme-dark-"]) .user-msg-bubble :is(p, span, div, strong, em, h1, h2, h3, h4, h5, h6, li, blockquote, a) {
+    color: #111111 !important;
+  }
+
+  :is(.theme-dark, [class*="theme-dark-"]) .user-msg-bubble code {
+    color: #111111 !important;
+    background-color: rgba(0, 0, 0, 0.08) !important;
+  }
+
+  .theme-dark .user-msg-bubble {
+    --chat-bubble-bg: #e7e0d8;
+    background-color: #e7e0d8 !important;
+    color: #111111 !important;
+    box-shadow: none !important;
+  }
+
+  .ai-msg-bubble::after,
+  .user-msg-bubble::after {
+    content: "";
+    position: absolute;
+    top: 17px;
+    width: 6px;
+    height: 9px;
+    background-color: var(--chat-bubble-bg);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .ai-msg-bubble::after {
+    left: -5px;
+    clip-path: polygon(100% 0, 12% 38%, 0 50%, 12% 62%, 100% 100%);
+  }
+
+  .user-msg-bubble::after {
+    right: -5px;
+    clip-path: polygon(0 0, 88% 38%, 100% 50%, 88% 62%, 0 100%);
+  }
+
+  @media (max-width: 639px) {
+    .chat-mobile-surface {
+      background-color: var(--color-background);
+    }
+
+    .ai-msg-bubble {
+      --chat-bubble-bg: var(--color-card);
+      background-color: var(--color-card);
+    }
+
+    .chat-mobile-composer,
+    .chat-mobile-composer:focus-within {
+      background-color: var(--color-card);
+      border-color: var(--color-border);
+      box-shadow: none;
+    }
+
+    /*
+     * Light themes intentionally keep the familiar chat canvas treatment.
+     * Dark and desert themes use the rules above, so their bubbles, header,
+     * and composer no longer sit on a forced light-gray background.
+     */
+    :is(.theme-light,
+      .theme-burgundy,
+      .theme-sage,
+      .theme-indigo,
+      .theme-caramel,
+      .theme-lavender,
+      .theme-rose,
+      .theme-azure,
+      .theme-terracotta,
+      .theme-teal) .chat-mobile-surface,
+    :is(.theme-light,
+      .theme-burgundy,
+      .theme-sage,
+      .theme-indigo,
+      .theme-caramel,
+      .theme-lavender,
+      .theme-rose,
+      .theme-azure,
+      .theme-terracotta,
+      .theme-teal) .chat-mobile-surface.bg-premium-bg-main,
+    :is(.theme-light,
+      .theme-burgundy,
+      .theme-sage,
+      .theme-indigo,
+      .theme-caramel,
+      .theme-lavender,
+      .theme-rose,
+      .theme-azure,
+      .theme-terracotta,
+      .theme-teal) .chat-mobile-surface .bg-premium-bg-main {
+      background-color: #ededed !important;
+    }
+
+    :is(.theme-light,
+      .theme-burgundy,
+      .theme-sage,
+      .theme-indigo,
+      .theme-caramel,
+      .theme-lavender,
+      .theme-rose,
+      .theme-azure,
+      .theme-terracotta,
+      .theme-teal) .ai-msg-bubble {
+      --chat-bubble-bg: var(--color-sidebar-background);
+      background-color: var(--chat-bubble-bg);
+    }
+
+    :is(.theme-light,
+      .theme-burgundy,
+      .theme-sage,
+      .theme-indigo,
+      .theme-caramel,
+      .theme-lavender,
+      .theme-rose,
+      .theme-azure,
+      .theme-terracotta,
+      .theme-teal) .chat-mobile-surface .chat-mobile-composer,
+    :is(.theme-light,
+      .theme-burgundy,
+      .theme-sage,
+      .theme-indigo,
+      .theme-caramel,
+      .theme-lavender,
+      .theme-rose,
+      .theme-azure,
+      .theme-terracotta,
+      .theme-teal) .chat-mobile-surface .chat-mobile-composer:focus-within {
+      background-color: #ffffff !important;
+      border-color: transparent !important;
+    }
+
+    .moment-detail-sheet {
+      top: auto !important;
+      bottom: 0 !important;
+      left: 50% !important;
+      width: 100% !important;
+      max-width: none !important;
+      max-height: 88dvh !important;
+      border-right: 0 !important;
+      border-bottom: 0 !important;
+      border-left: 0 !important;
+      border-radius: 20px 20px 0 0 !important;
+      --dialog-content-transform: translate(-50%, 0);
+    }
+
+    .moment-detail-sheet[data-state="open"] {
+      animation: moment-sheet-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .moment-detail-sheet[data-state="closed"] {
+      animation: moment-sheet-out 180ms ease-in;
+    }
+  }
+
+  @keyframes moment-sheet-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 24px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+  }
+
+  @keyframes moment-sheet-out {
+    from {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    to {
+      opacity: 0;
+      transform: translate(-50%, 24px);
+    }
+  }
+
+  .theme-dark .shadow-primary\/20,
+  .theme-dark .shadow-premium-primary\/20 {
+    box-shadow: none !important;
+  }
+
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  html.auth-window,
+  body.auth-window,
+  body.auth-window #root {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent !important;
+  }
+
+  /* Ensure user message text inside bubble is always white across all browsers and devices */
+  .bg-blue-600,
+  .bg-blue-600 p,
+  .bg-blue-600 li,
+  .bg-blue-600 strong,
+  .bg-blue-600 span,
+  .bg-blue-600 h1,
+  .bg-blue-600 h2,
+  .bg-blue-600 h3,
+  .bg-blue-600 h4,
+  .bg-blue-600 h5,
+  .bg-blue-600 h6,
+  .bg-blue-600 a {
+    color: #ffffff !important;
+  }
+
+  /* Message URLs keep their link affordance even in legacy blue chat bubbles. */
+  .bg-blue-600 a.chat-message-link {
+    color: #7dd3fc !important;
+  }
+
+  .bg-blue-600 a.chat-message-link:hover {
+    color: #bae6fd !important;
+  }
+
+  /* Remove the automatic backtick quotes that @tailwindcss/typography adds
+     around inline <code> elements via ::before / ::after. */
+  .prose code::before,
+  .prose code::after {
+    content: "" !important;
+  }
+
+  /* Premium Mention Badges */
+  .mention-badge-agent {
+    background-color: var(--color-primary) !important;
+    border: 1px solid var(--color-primary) !important;
+    color: var(--color-primary-foreground) !important;
+    box-shadow: 0 2px 5px color-mix(in srgb, var(--color-primary) 36%, transparent) !important;
+  }
+
+  .mention-badge-agent:hover {
+    background-color: color-mix(in srgb, var(--color-primary) 86%, black) !important;
+    border-color: color-mix(in srgb, var(--color-primary) 86%, black) !important;
+    box-shadow: 0 3px 8px color-mix(in srgb, var(--color-primary) 46%, transparent) !important;
+  }
+
+  .mention-badge-user {
+    background-color: rgba(255, 255, 255, 0.2) !important;
+    color: #ffffff !important;
+  }
+
+  .mention-badge-user:hover {
+    background-color: rgba(255, 255, 255, 0.3) !important;
+  }
+
+  :is(.theme-dark, [class*="theme-dark-"]) .user-msg-bubble .mention-badge-user {
+    background-color: rgba(17, 17, 17, 0.14) !important;
+    border: 1px solid rgba(17, 17, 17, 0.1) !important;
+    color: #111111 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+  }
+
+  :is(.theme-dark, [class*="theme-dark-"]) .user-msg-bubble .mention-badge-user:hover {
+    background-color: rgba(17, 17, 17, 0.22) !important;
+  }
+}
+
+/* ============================================================
+   Scrollbars
+   Slim, theme-aware scrollbar applied app-wide. Without this the
+   app falls back to the wide native macOS/Electron scrollbar.
+   ============================================================ */
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-muted-foreground) 35%, transparent) transparent;
+}
+
+/* WebKit / Chromium (Electron) */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-muted-foreground) 30%, transparent);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--color-muted-foreground) 55%, transparent);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Conversation list stays visually quiet even when it contains many rooms. */
+.chat-list-scrollbar,
+.chat-message-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-muted-foreground) 22%, transparent) transparent;
+}
+
+.chat-list-scrollbar::-webkit-scrollbar,
+.chat-message-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.chat-list-scrollbar::-webkit-scrollbar-thumb,
+.chat-message-scrollbar::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-muted-foreground) 24%, transparent);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+
+.chat-list-scrollbar::-webkit-scrollbar-thumb:hover,
+.chat-message-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--color-muted-foreground) 42%, transparent);
+  background-clip: padding-box;
+}
+
+/* Ultra-thin scrollbar for sidebar pinned mini-programs */
+.sidebar-pinned-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-muted-foreground) 25%, transparent) transparent;
+}
+
+.sidebar-pinned-scrollbar::-webkit-scrollbar {
+  width: 2.5px;
+}
+
+.sidebar-pinned-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-pinned-scrollbar::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-muted-foreground) 25%, transparent);
+  border-radius: 9999px;
+}
+
+.sidebar-pinned-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--color-muted-foreground) 50%, transparent);
+}
+
+/* .no-scrollbar — hide the scrollbar entirely (used by horizontal strips) */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.safe-bottom {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+}
+
+.pb-safe-bottom {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+
+.ahub-pty-terminal .xterm {
+  height: 100%;
+  width: 100%;
+  touch-action: pan-y;
+}
+
+@media (max-width: 767px) {
+  .ahub-pty-terminal .xterm-viewport {
+    overflow-x: hidden;
+  }
+
+  .ahub-pty-terminal .xterm-screen {
+    max-width: 100%;
+  }
+
+  .ahub-pty-terminal .xterm-helpers {
+    position: fixed;
+    top: 0;
+  }
+}
+
+/* ============================================================
+   Utility classes (migrated from the never-loaded styles/global.css)
+   Theme-aware so they work across both the dark default and the
+   light themes instead of the original hard-coded white rgba.
+   ============================================================ */
+
+/* .glass — frosted/glassmorphism surface (backdrop blur + translucent card) */
+.glass {
+  background: color-mix(in srgb, var(--color-card) 70%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid color-mix(in srgb, var(--color-border) 50%, transparent);
+}
+
+/* .shadow-soft — soft elevation for cards/containers */
+.shadow-soft {
+  box-shadow:
+    0 4px 20px -2px rgba(0, 0, 0, 0.05),
+    0 2px 10px -2px rgba(0, 0, 0, 0.03);
+}
+
+/* Mini-program cards use a quiet filled surface in light themes. */
+/* Mini-program cards use a quiet filled surface in light themes. */
+:is(.theme-light,
+  .theme-burgundy,
+  .theme-sage,
+  .theme-indigo,
+  .theme-caramel,
+  .theme-lavender,
+  .theme-rose,
+  .theme-azure,
+  .theme-terracotta,
+  .theme-teal) .mini-programs-page {
+  --color-background: #ffffff;
+  --color-foreground: #181d26;
+  --color-card: #ffffff;
+  --color-card-foreground: #181d26;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #181d26;
+  --color-muted: #f8fafc;
+  --color-muted-foreground: #666b75;
+  --color-border: #dddddd;
+}
+
+:is(.theme-dark, [class*="theme-dark-"]) .mini-programs-page {
+  --color-background: #1e1e1e;
+  --color-foreground: #fafafa;
+  --color-card: #252526;
+  --color-card-foreground: #fafafa;
+  --color-popover: #252526;
+  --color-popover-foreground: #fafafa;
+  --color-muted: #2a2a2a;
+  --color-muted-foreground: #a1a1aa;
+  --color-border: #3a3a3a;
+}
+
+.mini-program-card {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 1px 3px color-mix(in srgb, black 12%, transparent);
+}
+
+:is(.theme-light,
+  .theme-burgundy,
+  .theme-sage,
+  .theme-indigo,
+  .theme-caramel,
+  .theme-lavender,
+  .theme-rose,
+  .theme-azure,
+  .theme-terracotta,
+  .theme-teal) .mini-program-card {
+  background: color-mix(in srgb, var(--color-muted) 82%, var(--color-card));
+  border-color: color-mix(in srgb, var(--color-border) 42%, transparent);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--color-foreground) 5%, transparent);
+}
+
+:is(.theme-light,
+  .theme-burgundy,
+  .theme-sage,
+  .theme-indigo,
+  .theme-caramel,
+  .theme-lavender,
+  .theme-rose,
+  .theme-azure,
+  .theme-terracotta,
+  .theme-teal) .mini-program-card:hover {
+  background: color-mix(in srgb, var(--color-muted) 94%, var(--color-card));
+  border-color: color-mix(in srgb, var(--color-border) 68%, transparent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--color-foreground) 8%, transparent);
+}
+
+:is(.theme-dark, [class*="theme-dark-"]) .mini-program-card {
+  background: var(--color-card);
+  border-color: var(--color-border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+:is(.theme-light,
+  .theme-burgundy,
+  .theme-sage,
+  .theme-indigo,
+  .theme-caramel,
+  .theme-lavender,
+  .theme-rose,
+  .theme-azure,
+  .theme-terracotta,
+  .theme-teal) .mini-programs-page .mini-program-card {
+  background: #ffffff;
+  border-color: #dddddd;
+  box-shadow: none;
+}
+
+:is(.theme-light,
+  .theme-burgundy,
+  .theme-sage,
+  .theme-indigo,
+  .theme-caramel,
+  .theme-lavender,
+  .theme-rose,
+  .theme-azure,
+  .theme-terracotta,
+  .theme-teal) .mini-programs-page .mini-program-card:hover {
+  background: #ffffff;
+  border-color: #9297a0;
+  box-shadow: none;
+}
+
+:is(.theme-light,
+  .theme-burgundy,
+  .theme-sage,
+  .theme-indigo,
+  .theme-caramel,
+  .theme-lavender,
+  .theme-rose,
+  .theme-azure,
+  .theme-terracotta,
+  .theme-teal) .mini-programs-page .mini-program-card--featured,
+:is(.theme-light,
+  .theme-burgundy,
+  .theme-sage,
+  .theme-indigo,
+  .theme-caramel,
+  .theme-lavender,
+  .theme-rose,
+  .theme-azure,
+  .theme-terracotta,
+  .theme-teal) .mini-programs-page .mini-program-card--featured:hover {
+  background: #f8fafc;
+}
+
+:is(.theme-dark, [class*="theme-dark-"]) .mini-programs-page .mini-program-card {
+  background: var(--color-card);
+  border-color: var(--color-border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+:is(.theme-dark, [class*="theme-dark-"]) .mini-programs-page .mini-program-card:hover {
+  background: color-mix(in srgb, var(--color-card) 85%, var(--color-primary));
+  border-color: color-mix(in srgb, var(--color-border) 60%, var(--color-primary));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+:is(.theme-dark, [class*="theme-dark-"]) .mini-programs-page .mini-program-card--featured {
+  background: var(--color-card);
+  border-color: color-mix(in srgb, var(--color-border) 60%, var(--color-primary));
+}
+
+:is(.theme-dark, [class*="theme-dark-"]) .mini-programs-page .mini-program-card--featured:hover {
+  background: color-mix(in srgb, var(--color-card) 78%, var(--color-primary));
+  border-color: var(--color-primary);
+}
+
+/* Markdown tables need a stronger separator than the general border token */
+.markdown-table-shell {
+  border: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--color-border));
+  background: color-mix(in srgb, var(--color-background) 24%, transparent);
+  color: var(--color-foreground);
+}
+
+.markdown-table {
+  border-color: color-mix(in srgb, var(--color-primary) 28%, var(--color-border));
+  color: inherit;
+}
+
+.markdown-table-cell {
+  border: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--color-border));
+  color: inherit;
+}
+
+.markdown-table-header {
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: inherit;
+}
+
+/* Chat thinking status */
+.ahub-thinking-spinner {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 9999px;
+  border: 1.5px solid color-mix(in srgb, var(--color-muted-foreground) 28%, transparent);
+  border-top-color: color-mix(in srgb, var(--color-muted-foreground) 72%, transparent);
+  animation: ahub-thinking-spin 0.85s linear infinite;
+}
+
+@keyframes ahub-thinking-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ahub-thinking-spinner {
+    animation: none;
+    border-top-color: color-mix(in srgb, var(--color-muted-foreground) 28%, transparent);
+  }
+}
+
+@keyframes progress-slide {
+  0% {
+    left: -50%;
+    width: 45%;
+  }
+
+  50% {
+    width: 60%;
+  }
+
+  100% {
+    left: 100%;
+    width: 45%;
+  }
+}
+
+/* AI Fluid Streaming / 水流般涌现动效 */
+@keyframes fluidStreamFadeIn {
+  0% {
+    opacity: 0.15;
+    filter: blur(2px);
+    transform: translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+.fluid-stream-tail {
+  animation: fluidStreamFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, filter, transform;
+}
+
+@keyframes fluidSpringPulse {
+  0%, 100% {
+    opacity: 0.95;
+    transform: scaleY(1) scaleX(1);
+    box-shadow: 0 0 8px var(--color-primary, #f59e0b), 0 0 16px rgba(245, 158, 11, 0.2);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scaleY(0.82) scaleX(0.9);
+    box-shadow: 0 0 2px var(--color-primary, #f59e0b);
+  }
+}
+
+.fluid-streaming-cursor {
+  display: inline-block;
+  width: 2.5px;
+  height: 1.18em;
+  background: linear-gradient(180deg, var(--color-primary, #f59e0b) 0%, rgba(245, 158, 11, 0.5) 100%);
+  border-radius: 9999px;
+  margin-left: 3px;
+  vertical-align: -0.16em;
+  animation: fluidSpringPulse 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}

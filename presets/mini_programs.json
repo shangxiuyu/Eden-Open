@@ -1,0 +1,136 @@
+{
+  "version": "1.0.0",
+  "total": 11,
+  "items": [
+    {
+      "id": "doc",
+      "name": "Word 智能文档",
+      "version": "3.1.0",
+      "author": "AHub Office Team",
+      "icon": "word",
+      "rating": 4.9,
+      "category": "creation",
+      "tags": [
+        "创作设计",
+        "公文",
+        "富文本"
+      ],
+      "description": "公文与方案撰写工作台。基于工业级 Quill 2.0 富文本排版引擎，支持多级标题大纲、公文段落格式与随时导出。",
+      "package_url": "/downloads/mini_programs/doc-3.1.0.zip"
+    },
+    {
+      "id": "sheet",
+      "name": "Excel 智能表格",
+      "version": "3.2.0",
+      "author": "AHub Office Team",
+      "icon": "excel",
+      "rating": 4.9,
+      "category": "data",
+      "tags": [
+        "数据分析",
+        "表格",
+        "离线计算"
+      ],
+      "description": "现代电子表格与数据计算工作台。内置 400+ 工业级公式引擎、拖拽填充柄与离线秒开，深度支持 Agent 协同填充。",
+      "package_url": "/downloads/mini_programs/sheet-3.2.0.zip"
+    },
+    {
+      "id": "slide",
+      "name": "PPT 智能演示",
+      "version": "3.0.5",
+      "author": "AHub Office Team",
+      "icon": "ppt",
+      "rating": 4.8,
+      "category": "creation",
+      "tags": [
+        "Agent 协作",
+        "幻灯片",
+        "16:9"
+      ],
+      "description": "现代演示文稿与幻灯片工坊。16:9 高清宽屏画布，包含缩略图导航、演讲者私密备忘录与全屏放映模式。",
+      "package_url": "/downloads/mini_programs/slide-3.0.5.zip"
+    },
+    {
+      "id": "excalidraw",
+      "name": "Excalidraw 自由白板",
+      "version": "2.0.0",
+      "author": "AHub Design Team",
+      "icon": "excalidraw",
+      "rating": 4.9,
+      "category": "creation",
+      "tags": [
+        "创作设计",
+        "白板",
+        "流程图"
+      ],
+      "description": "多画布手绘风白板：AI 可以创建多张独立画布（架构图/流程图/示意图各一张），实时同步展示给用户。",
+      "package_url": "/downloads/mini_programs/excalidraw-2.0.0.zip"
+    },
+    {
+      "id": "ipage",
+      "name": "iPage 卡片笔记",
+      "version": "1.0.0",
+      "author": "AHub Knowledge Team",
+      "icon": "ipage",
+      "rating": 4.8,
+      "category": "creation",
+      "tags": [
+        "创作设计",
+        "卡片笔记",
+        "知识库"
+      ],
+      "description": "人与 AI 共用的可视化白板：AI 通过接口加卡片、连线、打标签、建分组框，用户在完整白板界面上整理。",
+      "package_url": "/downloads/mini_programs/ipage-1.0.0.zip"
+    },
+    {
+      "id": "calendar",
+      "name": "智能日历与待办",
+      "version": "1.0.0",
+      "author": "AHub Productivity Team",
+      "icon": "calendar",
+      "rating": 4.9,
+      "category": "tools",
+      "tags": [
+        "开发工具",
+        "日历",
+        "日程管理"
+      ],
+      "description": "AHub 智能人机协同日历与时间管理中枢。支持公历/农历/节假日视图、周时间块排程、待办时间块。",
+      "package_url": "/downloads/mini_programs/calendar-1.0.0.zip"
+    },
+    {
+      "id": "feedflow",
+      "name": "FeedFlow 智阅流",
+      "version": "1.0.0",
+      "author": "AHub Intelligence Team",
+      "icon": "feedflow",
+      "rating": 4.9,
+      "category": "tools",
+      "tags": [
+        "Agent 协作",
+        "RSS",
+        "信息流"
+      ],
+      "description": "AHub 智能信息聚合与 RSS 情报中心。以 Follow 现代美学为范本，内置 AI 前沿、GitHub Trending 与开源工具流。",
+      "package_url": "/downloads/mini_programs/feedflow-1.0.0.zip"
+    },
+    {
+      "id": "open-connector",
+      "name": "OOMOL",
+      "version": "1.2.0",
+      "author": "Eden Studio",
+      "icon": "oomol",
+      "rating": 4.9,
+      "category": "agent",
+      "tags": [
+        "Agent 协作",
+        "SaaS 连接",
+        "Notion",
+        "GitHub",
+        "系统内置"
+      ],
+      "description": "连接 1,500+ 款主流应用（Notion、GitHub、Slack、Gmail、Stripe 等），一键管理 OAuth 授权与 AI 动作权限，让 Eden 智能体具备真实跨应用操作能力。",
+      "package_url": "/downloads/mini_programs/open-connector-1.2.0.zip"
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Background Gradient: Vibrant Apple Coral Red & Rose Crimson (#f43f5e / #e11d48 / #be123c) -->
+    <linearGradient id="roseCoralGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff3358" />
+      <stop offset="35%" stop-color="#f43f5e" />
+      <stop offset="75%" stop-color="#e11d48" />
+      <stop offset="100%" stop-color="#be123c" />
+    </linearGradient>
+
+    <!-- Card Paper Base Gradient (Crisp Pearl White) -->
+    <linearGradient id="sheetGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#f8fafc" />
+    </linearGradient>
+
+    <!-- Top Card Header Banner: Radiant Rose to Deep Crimson -->
+    <linearGradient id="headerRoseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fb7185" />
+      <stop offset="50%" stop-color="#f43f5e" />
+      <stop offset="100%" stop-color="#e11d48" />
+    </linearGradient>
+
+    <!-- Metallic Silver Binder Rings -->
+    <linearGradient id="metalRing" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="35%" stop-color="#e2e8f0" />
+      <stop offset="70%" stop-color="#94a3b8" />
+      <stop offset="100%" stop-color="#64748b" />
+    </linearGradient>
+
+    <!-- Multi-tier Drop Shadow for Rich Spatial Depth -->
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="20" stdDeviation="24" flood-color="#881337" flood-opacity="0.38" />
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#f43f5e" flood-opacity="0.28" />
+    </filter>
+  </defs>
+
+  <!-- Outer Squircle Base in Vibrant Rose Crimson -->
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#roseCoralGrad)" filter="url(#softShadow)" />
+  
+  <!-- Subtle Glowing Inner Rim Highlight -->
+  <rect x="25" y="25" width="462" height="462" rx="111" fill="none" stroke="rgba(255, 255, 255, 0.45)" stroke-width="2" />
+
+  <!-- Inner Floating Calendar Paper -->
+  <g filter="url(#softShadow)">
+    <rect x="76" y="96" width="360" height="340" rx="36" fill="url(#sheetGrad)" />
+    
+    <!-- Top Accent Banner -->
+    <path d="M 76 132 C 76 112, 92 96, 112 96 L 400 96 C 420 96, 436 112, 436 132 L 436 190 L 76 190 Z" fill="url(#headerRoseGrad)" />
+  </g>
+
+  <!-- Metallic Binder Rings -->
+  <g>
+    <!-- Left Ring -->
+    <rect x="144" y="68" width="28" height="58" rx="14" fill="url(#metalRing)" />
+    <rect x="146" y="70" width="24" height="54" rx="12" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.5" />
+    <circle cx="158" cy="116" r="6" fill="#9f1239" opacity="0.4" />
+    
+    <!-- Right Ring -->
+    <rect x="340" y="68" width="28" height="58" rx="14" fill="url(#metalRing)" />
+    <rect x="342" y="70" width="24" height="54" rx="12" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.5" />
+    <circle cx="354" cy="116" r="6" fill="#9f1239" opacity="0.4" />
+  </g>
+
+  <!-- Header Month Text -->
+  <text x="256" y="154" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', sans-serif" font-size="24" font-weight="800" fill="#ffffff" text-anchor="middle" letter-spacing="5">CALENDAR</text>
+
+  <!-- Center Bold Day Number "24" -->
+  <text x="256" y="328" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', sans-serif" font-size="126" font-weight="800" fill="#0f172a" text-anchor="middle" letter-spacing="-3">24</text>
+
+  <!-- Modern Event Indicator Pills -->
+  <g transform="translate(256, 380)">
+    <circle cx="-36" cy="0" r="8" fill="#f43f5e" />
+    <circle cx="0" cy="0" r="8" fill="#38bdf8" />
+    <circle cx="36" cy="0" r="8" fill="#10b981" />
+  </g>
+</svg>

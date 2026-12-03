@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+  <title>Excalidraw 白板</title>
+  <!-- Fully Offline Local Excalidraw Engine & Styles -->
+  <link rel="stylesheet" href="./static/index.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box
+    }
+
+    html,
+    body {
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', Roboto, sans-serif
+    }
+
+    #root {
+      height: 100vh;
+      height: 100dvh;
+      width: 100vw;
+      position: relative
+    }
+
+    #boot-status {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      background: #12121a;
+      color: #8a8a9a;
+      font-size: 13px;
+      z-index: 9999;
+    }
+
+    #boot-status.hidden {
+      display: none
+    }
+
+    #boot-status .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #8b5cf6;
+      animation: pulse 1.2s infinite ease-in-out
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: .3
+      }
+
+      50% {
+        opacity: 1
+      }
+    }
+
+    #boot-status .err {
+      color: #f87171;
+      max-width: 420px;
+      text-align: center;
+      line-height: 1.6;
+      padding: 0 20px
+    }
+
+    #sync-badge {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 10;
+      font-size: 11px;
+      color: #8a8a9a;
+      background: rgba(20, 20, 30, .7);
+      padding: 4px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+      transition: opacity .3s;
+    }
+
+    .menu-board-new {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      height: 2.25rem;
+      padding: 0 .5rem
+    }
+
+    .menu-board-new input {
+      flex: 1;
+      min-width: 0;
+      height: 1.75rem;
+      border: 1px solid var(--color-surface-low, #ddd);
+      border-radius: 6px;
+      padding: 0 8px;
+      font-size: .875rem;
+      outline: none;
+      background: transparent;
+      color: inherit;
+    }
+
+    .menu-board-new input:focus {
+      border-color: #8b5cf6
+    }
+
+    .menu-board-new button {
+      border: none;
+      border-radius: 6px;
+      background: #8b5cf6;
+      color: #fff;
+      height: 1.75rem;
+      padding: 0 10px;
+      font-size: .8125rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .menu-board-new button:disabled {
+      opacity: .5;
+      cursor: default
+    }
+
+    .menu-board-empty {
+      padding: .375rem .5rem;
+      color: var(--color-gray-60, #999);
+      font-size: .8125rem
+    }
+
+    .menu-board-list {
+      max-height: 180px;
+      overflow-y: auto
+    }
+
+    .menu-board-divider {
+      height: 1px;
+      background: rgba(0, 0, 0, .08);
+      margin: .375rem 0
+    }
+
+    .dropdown-menu-item__shortcut.menu-board-del {
+      opacity: .35;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+    }
+
+    .dropdown-menu-item__shortcut.menu-board-del:hover {
+      opacity: 1;
+      color: #e03131
+    }
+
+    .dropdown-menu-item__shortcut.menu-board-del.confirming {
+      opacity: 1;
+      color: #e03131;
+      font-size: .75rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .menu-theme-section {
+      padding: .25rem .5rem .375rem;
+      width: 100%
+    }
+
+    .menu-theme-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: .25rem .25rem .375rem;
+      font-size: .75rem;
+      font-weight: 600;
+      color: var(--color-primary-darker, var(--text-color-primary, #8a8a9a));
+      letter-spacing: 0.02em;
+    }
+
+    .menu-theme-options {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--color-surface-low, rgba(125, 125, 125, 0.1));
+      padding: 3px;
+      border-radius: 8px;
+    }
+
+    .menu-theme-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 2rem;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--color-primary-darker, inherit);
+      font-size: .75rem;
+      cursor: pointer;
+      transition: all .15s ease;
+      font-family: inherit;
+      padding: 0 4px;
+    }
+
+    .menu-theme-btn svg {
+      flex-shrink: 0;
+      width: 15px;
+      height: 15px
+    }
+
+    .menu-theme-btn:hover {
+      background: var(--color-surface-hover, rgba(125, 125, 125, 0.15));
+      color: var(--color-primary, #8b5cf6);
+    }
+
+    .menu-theme-btn.active {
+      background: var(--color-surface-high, #fff);
+      color: #8b5cf6;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
+      font-weight: 600;
+    }
+
+    .theme--dark .menu-theme-options,
+    .excalidraw.theme--dark .menu-theme-options {
+      background: rgba(0, 0, 0, 0.25);
+    }
+
+    .theme--dark .menu-theme-btn.active,
+    .excalidraw.theme--dark .menu-theme-btn.active {
+      background: #31303b;
+      color: #a78bfa;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+  <div id="sync-badge"></div>
+  <div id="boot-status">
+    <div class="dot"></div>
+    <div>正在加载 Excalidraw…</div>
+  </div>
+
+  <script>
+    // Point asset path directly to local server static assets
+    const basePath = location.pathname.endsWith('/')
+      ? location.pathname
+      : location.pathname.replace(/\/[^/]*\.html?$/i, '/') || '/';
+    const appPath = basePath.endsWith('/') ? basePath : basePath + '/';
+    window.EXCALIDRAW_ASSET_PATH = new URL('./static/vendor/', location.origin + appPath).toString();
+  </script>
+  <script type="module" src="./static/excalidraw-app.bundle.js"></script>
+</body>
+
+</html>

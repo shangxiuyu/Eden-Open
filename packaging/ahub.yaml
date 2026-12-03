@@ -1,0 +1,83 @@
+# Eden's default configuration for a fresh install.
+#
+# The roster is deliberately empty. Eden detects what is actually present on the
+# machine at startup and onboards those agents by itself, while everything else
+# is offered as a card in the connect-AI catalog. Seeding a fixed list here
+# would hand every user agents they do not have -- and, because this file is
+# both the shipped template and a developer's live config, it used to ship one
+# developer's whole personal roster with it, absolute paths and all.
+agents: []
+
+# Platform pricing and top-up tiers. These are product configuration rather
+# than per-machine state, so they ship with the template.
+billing:
+  enabled: true
+  model_prices:
+    deepseek-chat:
+      input: 1500
+      output: 3000
+    deepseek-reasoner:
+      input: 2500
+      output: 6000
+    deepseek-v4-flash:
+      input: 1000
+      output: 2000
+    deepseek-v4-pro:
+      input: 1800
+      output: 3600
+    default:
+      input: 1000
+      output: 2000
+    eden-code:
+      input: 1200
+      output: 2500
+    eden-flash:
+      input: 800
+      output: 1500
+    eden-main:
+      input: 1500
+      output: 3000
+    eden-think:
+      input: 2500
+      output: 6000
+    kimi-k2.7-code:
+      input: 1500
+      output: 3500
+    mimo:
+      input: 1200
+      output: 2500
+    minimax-text:
+      input: 1000
+      output: 2000
+    qwen-turbo:
+      input: 800
+      output: 1500
+    qwen3-max:
+      input: 3000
+      output: 8000
+    qwen3-plus:
+      input: 1200
+      output: 2500
+    qwen3-turbo:
+      input: 800
+      output: 1500
+    qwen3.7-turbo:
+      input: 800
+      output: 1500
+    qwen3.8-coder:
+      input: 1200
+      output: 2500
+    qwen3.8-max:
+      input: 3000
+      output: 8000
+    qwen3.8-plus:
+      input: 1200
+      output: 2500
+  recharge:
+    max: 100000000
+    min: 10000
+    presets:
+    - 1000000
+    - 3300000
+    - 6800000
+    - 12000000

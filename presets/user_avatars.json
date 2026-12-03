@@ -1,0 +1,18 @@
+{
+  "version": "2026.10.06",
+  "default": "/icons/default-avatar-red.png",
+  "avatars": [
+    "/icons/default-avatar-red.png",
+    "/icons/default-avatar-orange.png",
+    "/icons/default-avatar-strawberry.png",
+    "/icons/default-avatar-peach.png",
+    "/icons/default-avatar-watermelon.png",
+    "/icons/default-avatar-lemon.png",
+    "/icons/default-avatar-cherry.png",
+    "/icons/default-avatar-grape.png",
+    "/icons/default-avatar-avocado.png",
+    "/icons/default-avatar-banana.png",
+    "/icons/default-avatar-pineapple.png",
+    "/icons/default-avatar-blueberry.png"
+  ]
+}

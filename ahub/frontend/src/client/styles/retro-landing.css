@@ -1,0 +1,307 @@
+/* MotherDuck-inspired Neo-Brutalist Design Tokens & Utilities */
+
+:root {
+  --retro-bg: #F4EFEA;
+  --retro-panel: #FFFFFF;
+  --retro-panel-subtle: #FAF7F2;
+  --retro-ink: #22201E;
+  --retro-ink-muted: #68625D;
+  --retro-border: #22201E;
+  --retro-amber: #FF9538;
+  --retro-yellow: #F9EE3E;
+  --retro-yellow-hover: #FFF885;
+  --retro-cyan: #6FC2FF;
+  --retro-cyan-dark: #2BA5FF;
+  --retro-mint: #14B8A6;
+  --retro-watermelon: #FF5A52;
+  --retro-lavender: #C9C4EE;
+  --retro-hard-shadow: 4px 4px 0px 0px #22201E;
+  --retro-hard-shadow-sm: 2px 2px 0px 0px #22201E;
+  --retro-hard-shadow-lg: 7px 7px 0px 0px #22201E;
+  --retro-hard-shadow-hover: 6px 6px 0px 0px #22201E;
+}
+
+/* Accessible focus ring */
+:focus-visible {
+  outline: 3px solid var(--retro-amber);
+  outline-offset: 2px;
+}
+
+/* Background patterns */
+.retro-dot-grid {
+  background-image: radial-gradient(#22201E 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+
+.retro-stripes-bg {
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 12px,
+    rgba(34, 32, 30, 0.05) 12px,
+    rgba(34, 32, 30, 0.05) 24px
+  );
+}
+
+/* Neo-Brutalist Cards */
+.retro-card {
+  background-color: var(--retro-panel);
+  border: 2px solid var(--retro-border);
+  box-shadow: var(--retro-hard-shadow);
+  border-radius: 4px;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.retro-card-interactive:hover {
+  transform: translate(-3px, -3px);
+  box-shadow: 7px 7px 0px 0px var(--retro-border);
+}
+
+.retro-card-interactive:active {
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0px 0px var(--retro-border);
+}
+
+/* Neo-Brutalist Buttons */
+.retro-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: inherit;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  border: 2px solid var(--retro-border);
+  border-radius: 4px;
+  padding: 12px 22px;
+  box-shadow: var(--retro-hard-shadow);
+  cursor: pointer;
+  transition: transform 100ms ease, box-shadow 100ms ease, background-color 150ms ease;
+  user-select: none;
+}
+
+.retro-btn:focus-visible {
+  outline: 3px solid var(--retro-ink);
+  outline-offset: 2px;
+}
+
+.retro-btn:hover {
+  transform: translate(-3px, -3px);
+  box-shadow: var(--retro-hard-shadow-lg);
+}
+
+.retro-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0px 0px 0px 0px var(--retro-border);
+}
+
+.retro-btn-primary {
+  background-color: var(--retro-amber);
+  color: var(--retro-ink);
+}
+.retro-btn-primary:hover {
+  background-color: #FFA34D;
+}
+
+.retro-btn-yellow {
+  background-color: var(--retro-yellow);
+  color: var(--retro-ink);
+}
+.retro-btn-yellow:hover {
+  background-color: var(--retro-yellow-hover);
+}
+
+.retro-btn-cyan {
+  background-color: var(--retro-cyan);
+  color: var(--retro-ink);
+}
+.retro-btn-cyan:hover {
+  background-color: #8AD0FF;
+}
+
+.retro-btn-secondary {
+  background-color: var(--retro-panel);
+  color: var(--retro-ink);
+}
+.retro-btn-secondary:hover {
+  background-color: var(--retro-panel-subtle);
+}
+
+.retro-btn-dark {
+  background-color: var(--retro-ink);
+  color: #FFFFFF;
+}
+.retro-btn-dark:hover {
+  background-color: #383532;
+}
+
+/* Stickers & Stamps */
+.retro-sticker {
+  display: inline-block;
+  padding: 6px 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: 13px;
+  border: 2px solid var(--retro-border);
+  border-radius: 3px;
+  box-shadow: 3px 3px 0px var(--retro-border);
+  user-select: none;
+  transition: transform 200ms ease;
+}
+
+.stamp-approved {
+  border: 3px dashed var(--retro-mint);
+  color: var(--retro-mint);
+  font-family: ui-monospace, monospace;
+  font-weight: 900;
+  font-size: 14px;
+  padding: 4px 12px;
+  text-transform: uppercase;
+  transform: rotate(-5deg);
+  display: inline-block;
+  letter-spacing: 0.1em;
+  border-radius: 4px;
+}
+
+.stamp-dead {
+  border: 3px solid var(--retro-watermelon);
+  color: var(--retro-watermelon);
+  font-weight: 900;
+  font-size: 15px;
+  padding: 4px 14px;
+  text-transform: uppercase;
+  transform: rotate(6deg);
+  display: inline-block;
+  letter-spacing: 0.08em;
+  background: rgba(255, 90, 82, 0.08);
+  border-radius: 4px;
+}
+
+/* ═══════════════════════════════════════════════
+   MOTHERDUCK SIGNATURE ANIMATIONS
+   ═══════════════════════════════════════════════ */
+
+/* 1. Endless Marquee Animation */
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 26s linear infinite;
+}
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+.marquee-reverse {
+  animation: marquee-rev 28s linear infinite;
+}
+
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes marquee-rev {
+  0% { transform: translateX(-50%); }
+  100% { transform: translateX(0); }
+}
+
+/* 2. Mascot Float */
+@keyframes mascotBobbing {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(4deg);
+  }
+}
+.mascot-animated {
+  display: inline-block;
+  animation: mascotBobbing 3s ease-in-out infinite;
+}
+
+/* 3. Speech Bubble Structure & Wiggle */
+.speech-bubble {
+  position: relative;
+  background: #FFFFFF;
+  border: 2px solid var(--retro-border);
+  box-shadow: 3px 3px 0px var(--retro-border);
+  border-radius: 6px;
+  padding: 8px 14px;
+}
+.speech-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -9px;
+  right: 28px;
+  border-width: 9px 8px 0;
+  border-style: solid;
+  border-color: #FFFFFF transparent;
+  display: block;
+  width: 0;
+}
+.speech-bubble::before {
+  content: '';
+  position: absolute;
+  bottom: -12px;
+  right: 27px;
+  border-width: 11px 9px 0;
+  border-style: solid;
+  border-color: var(--retro-border) transparent;
+  display: block;
+  width: 0;
+}
+@keyframes speechWiggle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+.speech-bubble-animated {
+  animation: speechWiggle 3s ease-in-out infinite;
+}
+
+/* 4. Radar Pulse */
+@keyframes radarPulse {
+  0% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.6); opacity: 0; }
+  100% { transform: scale(0.95); opacity: 0; }
+}
+.radar-pulse {
+  position: relative;
+}
+.radar-pulse::after {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  background-color: var(--retro-mint);
+  animation: radarPulse 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+/* 5. Terminal blink cursor */
+@keyframes retro-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+.retro-cursor {
+  display: inline-block;
+  width: 9px;
+  height: 18px;
+  background-color: var(--retro-amber);
+  animation: retro-blink 1s step-end infinite;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
+/* Accessibility reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .marquee-track {
+    transform: none !important;
+    animation: none !important;
+  }
+}

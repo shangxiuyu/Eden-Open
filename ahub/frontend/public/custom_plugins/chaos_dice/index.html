@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>灵感黑天鹅 / 逆向思维骰子</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --card-bg: #18181b;
+      --border: #27272a;
+      --text: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --primary: #8b5cf6;
+      --primary-hover: #7c3aed;
+      --accent-red: #ef4444;
+      --accent-yellow: #eab308;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .icon {
+      font-size: 20px;
+    }
+    h1 {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(139, 92, 246, 0.2);
+      color: #c4b5fd;
+      border: 1px solid rgba(139, 92, 246, 0.3);
+    }
+    .dice-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      background: linear-gradient(180deg, #18181b 0%, #111113 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    .big-dice {
+      font-size: 52px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.2s ease;
+      display: inline-block;
+    }
+    .big-dice:hover {
+      transform: scale(1.1) rotate(12deg);
+    }
+    .big-dice.rolling {
+      animation: roll 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    @keyframes roll {
+      0% { transform: rotate(0deg) scale(1); }
+      50% { transform: rotate(360deg) scale(1.3); }
+      100% { transform: rotate(720deg) scale(1); }
+    }
+    .btn-roll {
+      margin-top: 12px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+      transition: all 0.2s;
+    }
+    .btn-roll:hover {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+    .prompt-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .card-tag {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--accent-yellow);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+    .card-text {
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--text);
+      font-weight: 500;
+    }
+    .card-subtext {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+    .card-actions {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .btn-action {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-action:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+    .btn-send-chat {
+      background: #dc2626;
+      color: #fff;
+      border: none;
+      font-weight: 500;
+    }
+    .btn-send-chat:hover {
+      background: #b91c1c;
+    }
+    .toast {
+      font-size: 11px;
+      color: #10b981;
+      text-align: center;
+      margin-top: 8px;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title-row">
+      <span class="icon">🎲</span>
+      <h1>灵感黑天鹅 · 逆向思维</h1>
+    </div>
+    <span class="badge">独立插件</span>
+  </div>
+
+  <div class="dice-stage">
+    <div class="big-dice" id="diceElement" onclick="rollChaosDice()">🎲</div>
+    <p style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">
+      群聊思维定势/冷场？摇动骰子强制反常识假设！
+    </p>
+    <button class="btn-roll" onclick="rollChaosDice()">摇动逆向思维骰子</button>
+  </div>
+
+  <div id="resultsContainer">
+    <!-- 默认演示卡片 -->
+    <div class="prompt-card">
+      <div class="card-tag">⚡ 极限预算挑战</div>
+      <div class="card-text">“如果预算被砍掉 90%，这个方案如何用最轻巧、甚至纯本地的方式运转？”</div>
+      <div class="card-subtext">逆向推演：倒逼团队放弃臃肿链路，只保留 10% 的最核心价值闭环。</div>
+      <div class="card-actions">
+        <button class="btn-action btn-send-chat" onclick="sendToGroup(this)">📢 扔进群聊挑刺</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // 插件 ID (对应 manifest.id)
+    const PLUGIN_ID = "custom.plugin.chaos-dice";
+    let chatContext = {
+      sessionId: "",
+      messages: []
+    };
+
+    // 预设高破坏性逆向思考题库 (结合上下文动态触发)
+    const CHAOS_PROMPTS = [
+      {
+        tag: "⚡ 极端降维假设",
+        text: "“如果我们的目标用户不是程序员，而是一个完全不会用电脑的 3 岁小朋友，这个界面和玩法该怎么解释？”",
+        desc: "逆向视角：剥除所有专业术语，检验交互是否具备真正的直觉性。"
+      },
+      {
+        tag: "🔥 毁灭性竞争",
+        text: "“如果隔壁竞品明天不仅完全免费开源，还顺带把我们的痛点做成了内置一键功能，我们凭什么活过下周？”",
+        desc: "逆向视角：找出不可被简单复制的护城河（生态契约、本地数据资产与核心心智）。"
+      },
+      {
+        tag: "⏱️ 极速时间倒逼",
+        text: "“如果这个功能必须在明天早晨 9 点前向 10 万线上用户发布，今晚我们唯一不能删的代码是什么？”",
+        desc: "逆向视角：砍掉 90% 的过度设计，暴露最纯粹的核心刚需。"
+      },
+      {
+        tag: "🤖 杠精 AI 提问",
+        text: "“大家聊了这么久‘功能有多强’，但如果用户从始至终根本不想要这个东西，我们怎么证明自己不是在自嗨？”",
+        desc: "逆向视角：检验是否有真实的用户场景证据支撑。"
+      },
+      {
+        tag: "💣 逆向极限定律",
+        text: "“如果我们不新增任何功能代码，只把现有代码删掉 50%，能不能反而让这个产品的体验翻倍？”",
+        desc: "逆向视角：奥卡姆剃刀，少即是多。"
+      }
+    ];
+
+    // 1. 监听来自 Eden 宿主的 Bridge 消息
+    window.addEventListener("message", (event) => {
+      const data = event.data;
+      if (!data || data.source !== "eden-host") return;
+
+      if (data.type === "EDEN_EXT_INIT" || data.type === "EDEN_EXT_CONTEXT_UPDATE") {
+        if (data.payload) {
+          chatContext.sessionId = data.payload.sessionId;
+          if (data.payload.messages) {
+            chatContext.messages = data.payload.messages;
+          }
+        }
+      }
+    });
+
+    // 2. 摇动骰子
+    function rollChaosDice() {
+      const dice = document.getElementById("diceElement");
+      dice.classList.add("rolling");
+
+      setTimeout(() => {
+        dice.classList.remove("rolling");
+        // 随机换一个骰子表情
+        const diceFaces = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+        dice.textContent = diceFaces[Math.floor(Math.random() * diceFaces.length)];
+
+        // 随机选一条逆向思维题目 (支持结合上下文最新话题)
+        const randomItem = CHAOS_PROMPTS[Math.floor(Math.random() * CHAOS_PROMPTS.length)];
+        
+        let lastUserMsg = "";
+        if (chatContext.messages && chatContext.messages.length > 0) {
+          const last = chatContext.messages[chatContext.messages.length - 1];
+          if (last && last.content) {
+            lastUserMsg = last.content.slice(0, 20);
+          }
+        }
+
+        const container = document.getElementById("resultsContainer");
+        const cardHtml = `
+          <div class="prompt-card">
+            <div class="card-tag">${randomItem.tag}</div>
+            <div class="card-text">${randomItem.text}</div>
+            <div class="card-subtext">${randomItem.desc}</div>
+            <div class="card-actions">
+              <button class="btn-action btn-send-chat" onclick="sendToGroup(this)">📢 扔进群聊挑刺</button>
+            </div>
+          </div>
+        `;
+        container.innerHTML = cardHtml + container.innerHTML;
+      }, 500);
+    }
+
+    // 3. 通过 Bridge 发送消息到群聊中炸场
+    function sendToGroup(btn) {
+      const card = btn.closest(".prompt-card");
+      const tag = card.querySelector(".card-tag").textContent;
+      const text = card.querySelector(".card-text").textContent;
+
+      const messageContent = `🎲【灵感黑天鹅 · 逆向思维挑刺】\n${tag}\n${text}\n\n👉 大家怎么看？这个假设能接住吗？`;
+
+      // 向宿主发送标准 PostMessage
+      window.parent.postMessage({
+        source: "eden-extension",
+        pluginId: PLUGIN_ID,
+        type: "EDEN_EXT_SEND_MESSAGE",
+        payload: {
+          content: messageContent
+        }
+      }, "*");
+
+      // 提示
+      const toast = document.getElementById("toast");
+      toast.textContent = "已成功将逆向问题抛入群聊！";
+      setTimeout(() => { toast.textContent = ""; }, 2500);
+    }
+  </script>
+</body>
+</html>

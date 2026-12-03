@@ -1,0 +1,97 @@
+{
+  "name": "PPT",
+  "app_id": "slide",
+  "version": "3.0.5",
+  "icon": "assets/icon.svg",
+  "description": "PPT 现代演示工作台（无模板 Code as Design 架构），支持 AI 自由编写 HTML/CSS 视觉设计、整页海报/图片幻灯片与演讲者备忘录",
+  "author": {
+    "userId": "ahub-team",
+    "name": "AHub Office Team"
+  },
+  "backend": {
+    "command": "python3 server.py",
+    "healthPath": "/health"
+  },
+  "stateSchema": {
+    "type": "object",
+    "properties": {
+      "active_doc_id": { "type": "string", "description": "当前激活的演示文稿ID" },
+      "documents": { "type": "array", "description": "所有演示文稿列表" }
+    }
+  },
+  "actions": [],
+  "scenarios": [
+    {
+      "id": "create",
+      "title": "新建商业演示文稿/幻灯片",
+      "description": "为用户自动生成无模板的 16:9 现代设计幻灯片（HTML/图片）并配备演讲备忘",
+      "maps_to": ["create_presentation"]
+    },
+    {
+      "id": "read",
+      "title": "查看所有演示文稿与当前幻灯片",
+      "description": "读取用户的 PPT 列表或当前幻灯片内容",
+      "maps_to": ["list_presentations", "get_active_presentation"]
+    },
+    {
+      "id": "add",
+      "title": "向演示文稿追加单页幻灯片",
+      "description": "追加 HTML 设计页或图片海报页与演讲备注",
+      "maps_to": ["add_slide_page"]
+    }
+  ],
+  "apiActions": [
+    {
+      "name": "list_presentations",
+      "description": "获取当前所有 PPT 演示文稿列表",
+      "method": "GET",
+      "path": "/api/documents",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "get_active_presentation",
+      "description": "获取当前正在编辑的 PPT 演示文稿全量幻灯片",
+      "method": "GET",
+      "path": "/api/active",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "create_presentation",
+      "description": "新建一份 PPT 演示文稿，支持 HTML 代码设计页、全屏图片海报页与演讲备忘录",
+      "method": "POST",
+      "path": "/api/documents",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "description": "演示文稿标题（如 商业路演发布会.pptx）" },
+          "slides": {
+            "type": "array",
+            "description": "幻灯片页面列表。每页包含 type ('html' 或 'image')、title、html/css (用于代码设计)、imageUrl/imageFit (用于整页海报图)、notes (演讲者备忘录)"
+          },
+          "summary": { "type": "string", "description": "文稿摘要说明" }
+        },
+        "required": ["title"]
+      }
+    },
+    {
+      "name": "add_slide_page",
+      "description": "向指定 PPT 演示文稿更新或追加幻灯片",
+      "method": "PUT",
+      "path": "/api/documents/{doc_id}",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "doc_id": { "type": "string", "description": "目标文稿ID" },
+          "slides": { "type": "array", "description": "更新后的幻灯片页面列表" }
+        },
+        "required": ["doc_id", "slides"]
+      }
+    }
+  ]
+}

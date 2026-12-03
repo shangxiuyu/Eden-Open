@@ -1,0 +1,212 @@
+{
+  "version": "2026.10.07",
+  "agents": [
+    {
+      "key": "deepseek-harness",
+      "category": "cli",
+      "detect": [
+        "deepseek_harness_runtime"
+      ],
+      "name": "DeepSeek Harness",
+      "avatar": "/avatars/deepseek-harness.png",
+      "description": "DeepSeek Harness 原生 Agent | 自动复用官方 DeepSeek Harness 桌面安装包（dsh --profile acp）运行，按 Eden 房间隔离持久会话，支持工具、文件、Shell、子 Agent 与上下文压缩。",
+      "installer": {
+        "downloadUrl": "https://www.deepseek.com/harness/",
+        "label": "DeepSeek Harness 官方安装包",
+        "hint": "请前往 DeepSeek Harness 官网下载并安装桌面应用；安装完成后点击「重新检测」即可接入 Eden（含 ACP 对话与原生 Web UI）。"
+      }
+    },
+    {
+      "key": "antigravity",
+      "category": "cli",
+      "detect": [
+        "runtime",
+        "antigravity"
+      ],
+      "name": "Antigravity",
+      "avatar": "",
+      "description": "🚀 Antigravity AI 编程助手 | 优先复用 Antigravity IDE 自动维护的内核（~/.gemini/bin/agy）或官方 CLI，通过标准 ACP 协议接入 Eden，共享同账号模型配额与 MCP。",
+      "installer": {
+        "downloadUrl": "https://antigravity.google/",
+        "label": "Antigravity 官方安装包",
+        "hint": "请前往 Antigravity 官网下载安装桌面端（首次打开并登录会自动初始化 ~/.gemini/bin/agy），完成后点击「重新检测」即可接入 Eden。"
+      }
+    },
+    {
+      "key": "claude-code",
+      "category": "cli",
+      "detect": [
+        "runtime",
+        "claude-code"
+      ],
+      "name": "claude-code",
+      "type": "claude_wrapper",
+      "llm_config": "claude",
+      "description": "🤖 Claude Code 终端助手 | 交互式终端编程智能体，支持读取/修改代码、执行系统命令等核心开发技能。",
+      "installer": {
+        "requires": "npm",
+        "cmd": "npm install -g @anthropic-ai/claude-code --registry=https://registry.npmmirror.com",
+        "label": "Claude Code CLI"
+      }
+    },
+    {
+      "key": "codex",
+      "category": "cli",
+      "detect": [
+        "runtime",
+        "codex"
+      ],
+      "name": "codex",
+      "type": "codex",
+      "llm_config": "openai",
+      "description": "🧠 Codex 智能编程助手 | 支持本地和云端模型，具备强大的工具调用与自主系统操控能力。",
+      "installer": {
+        "requires": "npm",
+        "cmd": "npm install -g @openai/codex --registry=https://registry.npmmirror.com",
+        "label": "OpenAI Codex CLI"
+      }
+    },
+    {
+      "key": "gemini",
+      "category": "cli",
+      "detect": [
+        "runtime",
+        "gemini-cli"
+      ],
+      "name": "gemini",
+      "type": "gemini_cli",
+      "llm_config": "google",
+      "description": "🌐 Google Gemini CLI 官方终端开发助手 | 具备完整的系统命令执行、本地文件读写与自主多步开发能力。",
+      "installer": {
+        "requires": "npm",
+        "cmd": "npm install -g @google/gemini-cli --registry=https://registry.npmmirror.com",
+        "label": "Google Gemini CLI"
+      }
+    },
+    {
+      "key": "opencode",
+      "category": "cli",
+      "detect": [
+        "runtime",
+        "opencode"
+      ],
+      "name": "opencode",
+      "type": "opencode",
+      "api_base_url": "http://127.0.0.1:4096",
+      "llm_config": "deepseek",
+      "description": "🌐 OpenCode 桌面级控制专家 | 本地 API 桥接，支持自动授权交互与桌面级操作系统操控能力。",
+      "installer": {
+        "requires": "curl",
+        "cmd": "curl -fsSL https://opencode.ai/install | bash",
+        "label": "OpenCode CLI"
+      }
+    },
+    {
+      "key": "kimi",
+      "category": "cli",
+      "detect": [
+        "runtime",
+        "kimi"
+      ],
+      "name": "kimi",
+      "type": "kimi",
+      "llm_config": "moonshot",
+      "description": "🌙 Kimi Code 终端编程助手 | 月之暗面官方 CLI，具备文件读写、命令执行与多步自主开发能力，支持会话续话与原生终端模式。",
+      "installer": {
+        "requires": "curl",
+        "cmd": "curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash",
+        "label": "Kimi Code CLI"
+      }
+    },
+    {
+      "key": "grok",
+      "category": "cli",
+      "detect": [
+        "runtime",
+        "grok"
+      ],
+      "name": "grok",
+      "type": "grok",
+      "description": "⚡ Grok 终端编程助手 | xAI 官方 CLI（Grok Build），具备文件读写、命令执行与多步自主开发能力，支持会话续话与原生终端模式。"
+    },
+    {
+      "key": "qwen-code",
+      "category": "cli",
+      "detect": [
+        "runtime",
+        "qwen-code"
+      ],
+      "name": "qwen-code",
+      "type": "socket",
+      "connector": {
+        "provider": "qwen",
+        "codec": "acp"
+      },
+      "terminal": {
+        "command": "qwen"
+      },
+      "metadata": {
+        "channelRuntime": {
+          "kind": "qwen",
+          "adapter": "acp_bridge"
+        },
+        "supportsTerminal": true
+      },
+      "llm_config": "qwen",
+      "description": "通义千问 Qwen Code 终端助手 | 阿里官方代码大模型 CLI，具备代码生成、终端命令执行与自主编程能力。",
+      "installer": {
+        "requires": "npm",
+        "cmd": "npm install -g @qwen-code/qwen-code --registry=https://registry.npmmirror.com && BIN_DIR=\"$(npm prefix -g)/bin\" && ln -sf \"$BIN_DIR/qwen\" \"$BIN_DIR/qwen-code\"",
+        "label": "Qwen Code CLI"
+      }
+    },
+    {
+      "key": "hermes",
+      "category": "cli",
+      "detect": [
+        "runtime",
+        "hermes"
+      ],
+      "name": "hermes",
+      "type": "socket",
+      "connector": {
+        "provider": "hermes",
+        "codec": "acp"
+      },
+      "terminal": {
+        "command": "hermes --tui"
+      },
+      "metadata": {
+        "channelRuntime": {
+          "kind": "hermes",
+          "adapter": "acp_bridge"
+        }
+      },
+      "description": "🪽 Hermes 终端助手 | 高性能终端 AI 智能体，具备文件读取、搜索、内存沉淀与系统操控能力。",
+      "installer": {
+        "requires": "curl",
+        "cmd": "curl -fsSL https://ghfast.top/https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh 2>/dev/null | bash || curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash",
+        "label": "Hermes Agent CLI"
+      }
+    },
+    {
+      "key": "flyai",
+      "category": "cli",
+      "detect": [
+        "which",
+        [
+          "flyai",
+          "flyai-cli"
+        ]
+      ],
+      "name": "飞猪AI",
+      "avatar": "/avatars/fliggy.png",
+      "description": "✈️ 飞猪 AI 旅行管家 | 专属接入 FlyAI 技能与 Eden 知识树，支持实时查询机票、酒店、火车票、景点门票与定制旅行攻略。",
+      "installer": {
+        "requires": "npm",
+        "cmd": "npm install -g @fly-ai/flyai-cli --registry=https://registry.npmmirror.com",
+        "label": "FlyAI (飞猪) CLI"
+      }
+    }
+  ]
+}

@@ -1,0 +1,3345 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>FeedFlow 智阅流 · AHub 智能情报中心</title>
+  <link rel="icon" href="./assets/icon.svg">
+  <script src="/eden/sdk.js"></script>
+  <script>
+    if (!window.eden) {
+      window.eden = {
+        version: '1.0.0-inline',
+        login: function() {
+          return new Promise((resolve, reject) => {
+            const id = 'req_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
+            const handler = (e) => {
+              if (e.data?.method === 'eden.login_result' && e.data?.params?.requestId === id) {
+                window.removeEventListener('message', handler);
+                if (e.data.params.success) resolve(e.data.params);
+                else reject(new Error(e.data.params.error || '登录失败'));
+              }
+            };
+            window.addEventListener('message', handler);
+            window.parent.postMessage({ jsonrpc: '2.0', method: 'eden.login', params: { requestId: id } }, '*');
+          });
+        },
+        requestPayment: function(opts) {
+          return new Promise((resolve, reject) => {
+            const id = 'req_pay_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
+            const handler = (e) => {
+              if (e.data?.method === 'eden.payment_result' && e.data?.params?.requestId === id) {
+                window.removeEventListener('message', handler);
+                if (e.data.params.success) resolve(e.data.params);
+                else {
+                  const err = new Error(e.data.params.error || '支付未完成');
+                  err.code = e.data.params.code || (e.data.params.cancelled ? 'USER_CANCEL' : 'PAYMENT_FAILED');
+                  reject(err);
+                }
+              }
+            };
+            window.addEventListener('message', handler);
+            window.parent.postMessage({ jsonrpc: '2.0', method: 'eden.requestPayment', params: { ...opts, requestId: id } }, '*');
+          });
+        },
+        syncState: function(state) {
+          window.parent.postMessage({ jsonrpc: '2.0', method: 'syncState', params: { state } }, '*');
+        }
+      };
+    }
+  </script>
+
+  <style>
+    /* ==========================================================================
+       Eden Design System (伊甸园设计规范 · 智阅流全新视觉系统)
+       Pure Clean Light · Deep Pure Dark · Human-AI Synergy · Pure SVG Icons
+       ========================================================================== */
+    :root, body.theme-dark {
+      --bg-base: #09090b;
+      --bg-card: #121215;
+      --bg-surface: #18181c;
+      --bg-hover: #222228;
+      --bg-input: #141418;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-subtle: rgba(255, 255, 255, 0.04);
+      --border-grid: rgba(255, 255, 255, 0.12);
+      --border-focus: #f43f5e;
+
+      --primary: #f43f5e;                        /* 珊瑚绯红 / Eden Rose */
+      --primary-hover: #fb7185;
+      --primary-dim: rgba(244, 63, 94, 0.14);
+      --primary-border: rgba(244, 63, 94, 0.32);
+
+      --accent: #38bdf8;
+      --accent-gold: #f59e0b;
+      --accent-indigo: #6366f1;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.55);
+      --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.7);
+
+      --radius-xs: 4px;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-xl: 20px;
+      --radius-full: 9999px;
+
+      --sidebar-width: 250px;
+      --stream-width: 340px;
+
+      /* Semantic Category Colors */
+      --cat-ai: #8b5cf6;
+      --cat-ai-bg: rgba(139, 92, 246, 0.14);
+      --cat-tech: #3b82f6;
+      --cat-tech-bg: rgba(59, 130, 246, 0.14);
+      --cat-tools: #10b981;
+      --cat-tools-bg: rgba(16, 185, 129, 0.14);
+      --cat-biz: #f97316;
+      --cat-biz-bg: rgba(249, 115, 22, 0.14);
+      --cat-news: #06b6d4;
+      --cat-news-bg: rgba(6, 182, 212, 0.14);
+    }
+
+    body.theme-light {
+      --bg-base: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-surface: #f1f5f9;
+      --bg-hover: #e2e8f0;
+      --bg-input: #ffffff;
+      --border: #e2e8f0;
+      --border-subtle: #f1f5f9;
+      --border-grid: #e2e8f0;
+      --border-focus: #e11d48;
+
+      --primary: #e11d48;                        /* 经典赤红 / Crimson Red */
+      --primary-hover: #be123c;
+      --primary-dim: rgba(225, 29, 72, 0.08);
+      --primary-border: rgba(225, 29, 72, 0.25);
+
+      --accent: #0284c7;
+      --accent-gold: #d97706;
+      --accent-indigo: #4f46e5;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --text-dim: #94a3b8;
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.06);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.08);
+
+      --cat-ai: #7c3aed;
+      --cat-ai-bg: rgba(124, 58, 237, 0.09);
+      --cat-tech: #2563eb;
+      --cat-tech-bg: rgba(37, 99, 235, 0.09);
+      --cat-tools: #059669;
+      --cat-tools-bg: rgba(5, 150, 105, 0.09);
+      --cat-biz: #ea580c;
+      --cat-biz-bg: rgba(234, 88, 12, 0.09);
+      --cat-news: #0891b2;
+      --cat-news-bg: rgba(8, 145, 178, 0.09);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      background: var(--bg-base);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      line-height: 1.5;
+      overflow: hidden;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      transition: background-color 0.25s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
+    }
+
+    /* Standardized Inline SVG Styling */
+    .eden-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+    .eden-icon svg {
+      width: 1em;
+      height: 1em;
+      stroke-width: 1.8;
+      stroke: currentColor;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      vertical-align: middle;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius-full); }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
+
+    /* ==========================================================================
+       TOP GLOBAL NAVIGATION BAR (52px Header)
+       ========================================================================== */
+    .topbar {
+      height: 52px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+      flex-shrink: 0;
+      z-index: 30;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-shrink: 0;
+    }
+
+    .btn-toggle-sidebar {
+      display: flex;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+      font-size: 16px;
+    }
+    .btn-toggle-sidebar:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .logo-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14.5px;
+      color: var(--text);
+      letter-spacing: -0.2px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .logo-badge img {
+      width: 22px;
+      height: 22px;
+      border-radius: var(--radius-sm);
+    }
+    .logo-badge span.eden-tag {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--primary);
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--primary-dim);
+      border: 1px solid var(--primary-border);
+    }
+
+    .topbar-center {
+      flex: 1;
+      max-width: 420px;
+      min-width: 0;
+      margin: 0 8px;
+    }
+
+    .topbar-search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+    .topbar-search-box .search-icon {
+      position: absolute;
+      left: 10px;
+      font-size: 14px;
+      color: var(--text-dim);
+      pointer-events: none;
+    }
+    .topbar-search-input {
+      width: 100%;
+      height: 32px;
+      padding: 0 46px 0 32px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text);
+      font-size: 12px;
+      outline: none;
+      transition: all 0.18s ease;
+      font-family: inherit;
+    }
+    .topbar-search-input:focus {
+      border-color: var(--primary);
+      background: var(--bg-card);
+      box-shadow: 0 0 0 2px var(--primary-dim);
+    }
+    .search-key-badge {
+      position: absolute;
+      right: 8px;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-card);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+      pointer-events: none;
+    }
+    .btn-search-clear {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 12px;
+      padding: 2px 6px;
+      display: none;
+    }
+    .btn-search-clear:hover { color: var(--text); }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .view-switcher {
+      display: flex;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 2px;
+    }
+    .view-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 0 10px;
+      height: 26px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      justify-content: center;
+    }
+    .view-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+    .view-btn:not(.active):hover {
+      color: var(--text);
+      background: var(--bg-hover);
+    }
+
+    .btn-create {
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 0 12px;
+      height: 30px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 2px 8px var(--primary-dim);
+      white-space: nowrap;
+    }
+    .btn-create:hover {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px var(--primary-dim);
+    }
+    .btn-create:active { transform: translateY(0); }
+
+    .btn-tip-pill {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 0 10px;
+      height: 30px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn-tip-pill:hover {
+      background: var(--bg-hover);
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+    .btn-tip-pill:active { transform: translateY(0); }
+
+    .btn-icon {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      cursor: pointer;
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .btn-icon:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-icon:active { transform: scale(0.95); }
+
+    /* ==========================================================================
+       MAIN APP THREE-PANE LAYOUT
+       ========================================================================== */
+    .app-main {
+      flex: 1;
+      display: flex;
+      height: calc(100vh - 52px);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* PANE 1: Navigation Sidebar (250px) */
+    .pane-nav {
+      width: var(--sidebar-width);
+      background: var(--bg-card);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow-y: auto;
+      padding: 12px 10px;
+      gap: 10px;
+      transition: margin-left 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+                  opacity 0.2s ease,
+                  visibility 0.25s;
+      z-index: 20;
+    }
+
+    body.sidebar-collapsed .pane-nav {
+      margin-left: calc(-1 * var(--sidebar-width) - 1px) !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+    }
+
+    /* Reading Metrics Bento Card */
+    .reading-metrics-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .metrics-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      text-align: center;
+    }
+    .metric-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 6px 2px;
+    }
+    .metric-value {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.2;
+    }
+    .metric-label {
+      font-size: 9.5px;
+      color: var(--text-dim);
+      margin-top: 1px;
+    }
+
+    /* Nav Smart Filters */
+    .nav-section-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-dim);
+      padding: 4px 6px 2px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .nav-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: all 0.15s ease;
+      position: relative;
+    }
+    .nav-pill:hover {
+      background: var(--bg-surface);
+      color: var(--text);
+    }
+    .nav-pill.active {
+      background: var(--primary-dim);
+      color: var(--primary);
+      font-weight: 600;
+      border: 1px solid var(--primary-border);
+    }
+
+    .nav-pill-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .nav-pill-left span.label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nav-badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: var(--radius-full);
+      background: var(--bg-surface);
+      color: var(--text-dim);
+    }
+    .nav-pill.active .nav-badge {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    /* Category Collapsible Group */
+    .cat-group {
+      margin-bottom: 4px;
+    }
+    .cat-group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .cat-group-header:hover {
+      background: var(--bg-surface);
+      color: var(--text);
+    }
+    .cat-group-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cat-chevron {
+      font-size: 11px;
+      transition: transform 0.2s ease;
+      color: var(--text-dim);
+    }
+    .cat-group.collapsed .cat-chevron {
+      transform: rotate(-90deg);
+    }
+    .cat-group.collapsed .cat-feed-list {
+      display: none;
+    }
+    .cat-feed-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-left: 6px;
+      margin-top: 2px;
+    }
+
+    /* Feed Item */
+    .feed-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--text-muted);
+      transition: all 0.15s ease;
+      position: relative;
+    }
+    .feed-item:hover {
+      background: var(--bg-surface);
+      color: var(--text);
+    }
+    .feed-item.active {
+      background: var(--primary-dim);
+      color: var(--primary);
+      font-weight: 600;
+      border: 1px solid var(--primary-border);
+    }
+    .feed-item-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+    }
+    .feed-item-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .feed-actions {
+      display: none;
+      align-items: center;
+      gap: 2px;
+    }
+    .feed-item:hover .feed-actions {
+      display: flex;
+    }
+    .btn-feed-action {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 11px;
+      padding: 2px 4px;
+      border-radius: 4px;
+      color: var(--text-dim);
+      transition: all 0.12s;
+    }
+    .btn-feed-action:hover {
+      background: var(--bg-card);
+      color: var(--primary);
+    }
+
+    /* Sidebar Bottom Dock */
+    .sidebar-bottom-dock {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* ==========================================================================
+       PANE 2: ARTICLE STREAM LIST (340px)
+       ========================================================================== */
+    .pane-stream {
+      width: var(--stream-width);
+      min-width: 290px;
+      background: var(--bg-base);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    body.focus-reading-mode .pane-stream {
+      display: none !important;
+    }
+
+    .stream-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-card);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .stream-header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .stream-title-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .stream-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stream-count-pill {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: var(--radius-full);
+      background: var(--bg-surface);
+      color: var(--text-dim);
+    }
+
+    .stream-filters-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .filter-chip-group {
+      display: flex;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+    }
+    .filter-chip {
+      background: transparent;
+      border: none;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      padding: 2px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .filter-chip.active {
+      background: var(--primary);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .btn-mark-all-read {
+      background: transparent;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--text-dim);
+      font-size: 11px;
+      padding: 2px 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s;
+    }
+    .btn-mark-all-read:hover {
+      background: var(--bg-surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .stream-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Eden Article Card */
+    .eden-article-card {
+      padding: 12px 12px 10px;
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+    }
+    .eden-article-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
+    }
+    .eden-article-card.active {
+      background: var(--bg-surface);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary), var(--shadow-sm);
+    }
+    .eden-article-card.read {
+      opacity: 0.65;
+    }
+    .eden-article-card.read .card-head-title {
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .card-meta-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .card-feed-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      max-width: 75%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .unread-indicator {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-full);
+      background: var(--primary);
+      box-shadow: 0 0 6px var(--primary);
+      flex-shrink: 0;
+    }
+
+    .card-head-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--text);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      letter-spacing: -0.1px;
+      transition: color 0.15s;
+    }
+    .eden-article-card:hover .card-head-title {
+      color: var(--primary);
+    }
+
+    .card-ai-snippet {
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--text-muted);
+      background: var(--bg-surface);
+      border-left: 2px solid var(--primary);
+      padding: 4px 8px;
+      border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-footer-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 4px;
+      font-size: 10.5px;
+      color: var(--text-dim);
+    }
+
+    .card-tags-box {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .card-tag {
+      font-size: 9.5px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: var(--bg-surface);
+      color: var(--text-dim);
+    }
+
+    .btn-star-icon {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-dim);
+      font-size: 13px;
+      transition: all 0.15s;
+      padding: 1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-star-icon:hover { transform: scale(1.2); }
+    .btn-star-icon.starred {
+      color: var(--accent-gold);
+    }
+
+    /* ==========================================================================
+       PANE 3: READING CANVAS (Article Content)
+       ========================================================================== */
+    .pane-reader {
+      flex: 1;
+      background: var(--bg-card);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Reading Scroll Progress Bar */
+    .reading-progress-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 2px;
+      background: var(--primary);
+      width: 0%;
+      z-index: 15;
+      transition: width 0.1s linear;
+    }
+
+    .reader-top-bar {
+      height: 48px;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-card);
+      z-index: 10;
+      flex-shrink: 0;
+    }
+
+    .reader-top-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      min-width: 0;
+    }
+
+    .reader-source-badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      font-size: 11.5px;
+    }
+    .reader-source-badge:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .reader-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .reader-font-controls {
+      display: flex;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 1px;
+    }
+    .btn-font-size {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 0 7px;
+      height: 26px;
+      cursor: pointer;
+      border-radius: var(--radius-xs);
+    }
+    .btn-font-size:hover { color: var(--text); background: var(--bg-hover); }
+
+    .reader-scroll-canvas {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 44px 80px;
+      max-width: 840px;
+      margin: 0 auto;
+      width: 100%;
+      user-select: text;
+    }
+
+    body.focus-reading-mode .reader-scroll-canvas {
+      max-width: 900px;
+      padding: 36px 60px 100px;
+    }
+
+    .reader-headline-group {
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 16px;
+    }
+
+    .reader-main-title {
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.35;
+      letter-spacing: -0.3px;
+      color: var(--text);
+    }
+
+    .reader-sub-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+    .reader-sub-meta span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .reader-cat-tag {
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--primary-dim);
+      color: var(--primary);
+      font-weight: 600;
+      font-size: 11px;
+      border: 1px solid var(--primary-border);
+    }
+
+    /* Eden AI 30-Second TL;DR Intelligence Bento Box */
+    .eden-ai-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--primary-border);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 16px var(--primary-dim);
+      position: relative;
+    }
+    .eden-ai-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      background: linear-gradient(90deg, var(--primary), var(--accent-gold), var(--accent-indigo));
+    }
+
+    .eden-ai-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .eden-ai-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--primary);
+      white-space: nowrap;
+    }
+
+    .eden-ai-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-ai-action {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: var(--radius-xs);
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-ai-action:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+      border-color: var(--primary);
+    }
+
+    .eden-ai-card-content {
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--text);
+      white-space: pre-line;
+    }
+
+    /* Typography inside Reading Canvas */
+    .reader-prose {
+      font-size: 15px;
+      line-height: 1.85;
+      color: var(--text);
+    }
+    .reader-prose p { margin-bottom: 16px; }
+    .reader-prose h2 {
+      margin: 26px 0 10px;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 4px;
+    }
+    .reader-prose h3 {
+      margin: 20px 0 8px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .reader-prose ul, .reader-prose ol { margin: 10px 0 16px 22px; }
+    .reader-prose li { margin-bottom: 5px; }
+    .reader-prose a {
+      color: var(--primary);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .reader-prose img {
+      max-width: 100%;
+      height: auto;
+      border-radius: var(--radius-md);
+      margin: 14px 0;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+    .reader-prose blockquote {
+      border-left: 3px solid var(--primary);
+      padding: 8px 14px;
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      margin: 14px 0;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+    .reader-prose code {
+      font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      color: var(--primary);
+    }
+    .reader-prose pre {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      overflow-x: auto;
+      margin: 16px 0;
+    }
+    .reader-prose pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--text);
+    }
+
+    /* Reader Footer Navigation */
+    .reader-footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .reader-nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .reader-nav-btn:hover {
+      border-color: var(--primary);
+      background: var(--bg-hover);
+    }
+
+    /* Empty Canvas Placeholder */
+    .reader-empty-box {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-dim);
+      gap: 10px;
+      text-align: center;
+      padding: 20px;
+    }
+    .reader-empty-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: var(--radius-xl);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* ==========================================================================
+       MODALS & DIALOGS (Eden Standard)
+       ========================================================================== */
+    .eden-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .eden-modal-overlay.show {
+      display: flex;
+      opacity: 1;
+    }
+
+    .eden-modal-window {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      width: 90%;
+      max-width: 520px;
+      padding: 20px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transform: scale(0.96);
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .eden-modal-overlay.show .eden-modal-window {
+      transform: scale(1);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .eden-form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .eden-form-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .eden-form-input, .eden-form-select, .eden-form-textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text);
+      font-size: 12px;
+      outline: none;
+      font-family: inherit;
+      transition: border-color 0.15s;
+    }
+    .eden-form-input:focus, .eden-form-select:focus, .eden-form-textarea:focus {
+      border-color: var(--primary);
+    }
+
+    .eden-modal-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .btn-eden-secondary {
+      padding: 6px 13px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-eden-secondary:hover {
+      background: var(--bg-hover);
+      color: var(--text);
+    }
+
+    .btn-eden-primary {
+      padding: 6px 14px;
+      border-radius: var(--radius-md);
+      background: var(--primary);
+      border: none;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      box-shadow: 0 2px 6px var(--primary-dim);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-eden-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    /* Modal Tabs (Discover Presets vs Custom) */
+    .modal-tabs-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 8px;
+    }
+    .modal-tab-btn {
+      padding: 5px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .modal-tab-btn:hover { color: var(--text); border-color: var(--primary); }
+    .modal-tab-btn.active {
+      background: var(--primary-dim);
+      border-color: var(--primary-border);
+      color: var(--primary);
+    }
+
+    .preset-filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .preset-cat-pill {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: var(--radius-full);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .preset-cat-pill.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+
+    .preset-catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 10px;
+      max-height: 380px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .preset-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      transition: all 0.15s;
+    }
+    .preset-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+    .preset-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .preset-badge {
+      font-size: 9.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--primary-dim);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .preset-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .preset-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .preset-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border-subtle);
+    }
+    .btn-preset-add {
+      padding: 3px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-preset-add:hover { opacity: 0.9; }
+    .btn-preset-add.subscribed {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      cursor: default;
+    }
+
+    /* ==========================================================================
+       TOAST NOTIFICATION SYSTEM
+       ========================================================================== */
+    .eden-toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 1000;
+      pointer-events: none;
+    }
+    .eden-toast {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      animation: toast-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      max-width: 320px;
+    }
+    @keyframes toast-in {
+      from { transform: translateY(20px) scale(0.9); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .eden-toast.fade-out {
+      animation: toast-out 0.2s ease forwards;
+    }
+    @keyframes toast-out {
+      to { transform: translateY(-10px); opacity: 0; }
+    }
+
+    /* Mobile Backdrop */
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(3px);
+      z-index: 15;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .sidebar-backdrop.active {
+      display: block;
+      opacity: 1;
+    }
+
+    /* ==========================================================================
+       RESPONSIVE ADAPTATIONS
+       ========================================================================== */
+    @media (max-width: 860px) {
+      .pane-nav {
+        position: fixed;
+        left: 0;
+        top: 52px;
+        bottom: 0;
+        box-shadow: var(--shadow-lg);
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+        margin-left: 0 !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+      }
+      .pane-nav.open {
+        transform: translateX(0);
+      }
+      .topbar-center {
+        max-width: 200px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .pane-stream {
+        width: 100%;
+        min-width: 0;
+      }
+      .pane-reader {
+        display: none;
+      }
+      .pane-reader.mobile-active {
+        display: flex;
+        position: fixed;
+        inset: 52px 0 0 0;
+        z-index: 25;
+      }
+      #btnMobileBack {
+        display: flex !important;
+      }
+      .reader-scroll-canvas {
+        padding: 16px 14px 80px;
+      }
+      .topbar-center {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body class="theme-dark">
+
+  <!-- Top Global Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="btn-toggle-sidebar" id="btnToggleSidebar" title="切换左侧栏折叠">
+        <span class="eden-icon" style="font-size:16px;">
+          <svg viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+        </span>
+      </button>
+      <div class="logo-badge" id="btnLogoHome">
+        <img src="./assets/icon.svg" alt="FeedFlow">
+        <span>FeedFlow 智阅流</span>
+        <span class="eden-tag">Eden AI</span>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="topbar-search-box">
+        <span class="eden-icon search-icon">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        </span>
+        <input type="text" class="topbar-search-input" id="topSearchInput" placeholder="全局搜索文章、要点或作者...">
+        <span class="search-key-badge" id="searchHotkeyHint">/</span>
+        <button class="btn-search-clear" id="btnSearchClear">
+          <span class="eden-icon" style="font-size:12px;"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="view-switcher">
+        <button class="view-btn active" id="btnView3Col" title="三栏分栏模式">
+          <span class="eden-icon" style="font-size:13px;"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="3" x2="15" y2="21"></line></svg></span>
+          分栏
+        </button>
+        <button class="view-btn" id="btnViewZen" title="专注宽屏阅读模式">
+          <span class="eden-icon" style="font-size:13px;"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg></span>
+          专注
+        </button>
+      </div>
+
+      <button class="btn-create" id="btnOpenAddModal">
+        <span class="eden-icon" style="font-size:12px;"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></span>
+        订阅源
+      </button>
+
+      <button class="btn-tip-pill" id="btnOpenDigestModal" title="今日情报早报">
+        <span class="eden-icon" style="font-size:13px;color:var(--accent-gold);"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg></span>
+        今日早报
+      </button>
+
+      <button class="btn-icon" id="btnRefreshAll" title="抓取并刷新所有订阅源">
+        <span class="eden-icon" style="font-size:13px;"><svg viewBox="0 0 24 24"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg></span>
+      </button>
+
+      <button class="btn-icon" id="btnToggleTheme" title="切换暗黑/干净浅色模式">
+        <span class="eden-icon" id="themeIconSlot" style="font-size:13px;"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Drawer Backdrop -->
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <!-- App Main Structure -->
+  <div class="app-main">
+    
+    <!-- PANE 1: Navigation Sidebar -->
+    <aside class="pane-nav" id="paneNav">
+      <!-- Reading Metrics Dashboard Card -->
+      <div class="reading-metrics-card">
+        <div class="metrics-header">
+          <span style="display:flex;align-items:center;gap:4px;">
+            <span class="eden-icon" style="font-size:12px;color:var(--primary);"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg></span>
+            今日阅读看板
+          </span>
+          <span style="color:var(--primary);cursor:pointer;display:flex;align-items:center;gap:2px;" id="btnQuickSync" title="同步最新数据">
+            <span class="eden-icon" style="font-size:10px;"><svg viewBox="0 0 24 24"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg></span>
+            同步
+          </span>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-value" id="metricUnread">0</div>
+            <div class="metric-label">未读文章</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-value" id="metricStarred">0</div>
+            <div class="metric-label">星标收藏</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-value" id="metricFeeds">0</div>
+            <div class="metric-label">订阅频道</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Smart Filter Nav Pills -->
+      <div class="nav-section-title">智能情报流</div>
+      <div class="nav-pill active" data-filter="all" id="pillAll">
+        <div class="nav-pill-left">
+          <span class="eden-icon" style="font-size:13px;color:var(--primary);"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg></span>
+          <span class="label">全部文章</span>
+        </div>
+        <span class="nav-badge" id="badgeAll">0</span>
+      </div>
+      <div class="nav-pill" data-filter="unread" id="pillUnread">
+        <div class="nav-pill-left">
+          <span class="eden-icon" style="font-size:13px;color:var(--cat-tech);"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4" fill="currentColor"></circle></svg></span>
+          <span class="label">未读文章</span>
+        </div>
+        <span class="nav-badge" id="badgeUnread">0</span>
+      </div>
+      <div class="nav-pill" data-filter="starred" id="pillStarred">
+        <div class="nav-pill-left">
+          <span class="eden-icon" style="font-size:13px;color:var(--accent-gold);"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
+          <span class="label">星标收藏</span>
+        </div>
+        <span class="nav-badge" id="badgeStarred">0</span>
+      </div>
+
+      <!-- Category Feed Groups -->
+      <div class="nav-section-title" style="margin-top:4px;">
+        <span>订阅源分类</span>
+        <span style="font-size:10.5px;cursor:pointer;color:var(--primary);" id="btnExpandAllCats">展开全部</span>
+      </div>
+      <div id="categoryGroupContainer" style="display:flex;flex-direction:column;gap:4px;">
+        <!-- Dynamically rendered category feed trees -->
+      </div>
+
+      <!-- Sidebar Bottom Dock -->
+      <div class="sidebar-bottom-dock">
+        <button class="nav-pill" id="btnDiscoverHub" style="color:var(--primary);background:var(--primary-dim);border:1px dashed var(--primary-border);">
+          <div class="nav-pill-left">
+            <span class="eden-icon" style="font-size:13px;color:var(--primary);"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg></span>
+            <span class="label">发现精选源广场</span>
+          </div>
+        </button>
+        <button class="nav-pill" id="btnOpenOpml">
+          <div class="nav-pill-left">
+            <span class="eden-icon" style="font-size:13px;color:var(--text-muted);"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></span>
+            <span class="label">OPML 导入导出</span>
+          </div>
+        </button>
+      </div>
+    </aside>
+
+    <!-- PANE 2: Article Cards Stream -->
+    <section class="pane-stream" id="paneStream">
+      <div class="stream-header">
+        <div class="stream-header-top">
+          <div class="stream-title-box">
+            <span class="eden-icon" id="streamViewIcon" style="font-size:14px;color:var(--primary);"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg></span>
+            <span class="stream-title" id="streamViewTitle">全部文章</span>
+            <span class="stream-count-pill" id="streamViewCount">0</span>
+          </div>
+          <button class="btn-mark-all-read" id="btnMarkAllRead" title="将当前视图下的文章全部标记为已读">
+            <span class="eden-icon" style="font-size:12px;"><svg viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5"></path><path d="m22 10-7.5 7.5L13 16"></path></svg></span>
+            全部已读
+          </button>
+        </div>
+        
+        <div class="stream-filters-bar">
+          <div class="filter-chip-group">
+            <button class="filter-chip active" data-subfilter="all">全部</button>
+            <button class="filter-chip" data-subfilter="unread">未读</button>
+            <button class="filter-chip" data-subfilter="starred">星标</button>
+          </div>
+          <select class="eden-form-select" id="selectSortOrder" style="width:96px;padding:2px 6px;font-size:11px;height:24px;border-radius:var(--radius-sm);">
+            <option value="newest">最新发布</option>
+            <option value="oldest">最早发布</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Cards Container -->
+      <div class="stream-list" id="streamList">
+        <!-- Dynamically rendered article cards -->
+      </div>
+    </section>
+
+    <!-- PANE 3: Reading Canvas -->
+    <main class="pane-reader" id="paneReader">
+      <!-- Scroll Progress Bar -->
+      <div class="reading-progress-bar" id="readingProgressBar"></div>
+
+      <!-- Reader Top Toolbar -->
+      <div class="reader-top-bar">
+        <div class="reader-top-left">
+          <button class="btn-icon" id="btnMobileBack" style="display:none;width:28px;height:28px;" title="返回列表">
+            <span class="eden-icon"><svg viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></span>
+          </button>
+          <a class="reader-source-badge" id="readerSourceBadge" target="_blank" href="#" title="点击查看来源频道">
+            <span class="eden-icon" id="readerSourceIconSlot" style="font-size:12px;color:var(--primary);"></span>
+            <span id="readerSourceTitle">FeedFlow 智阅流</span>
+            <span class="eden-icon" style="font-size:10px;opacity:0.7;"><svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></span>
+          </a>
+        </div>
+
+        <div class="reader-top-actions">
+          <div class="reader-font-controls">
+            <button class="btn-font-size" id="btnFontDec" title="缩小字号">A-</button>
+            <button class="btn-font-size" id="btnFontInc" title="放大字号">A+</button>
+          </div>
+          <button class="btn-icon" id="btnToggleStarArticle" title="加入星标收藏">
+            <span class="eden-icon" id="readerStarIconSlot"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg></span>
+          </button>
+          <button class="btn-icon" id="btnCopyArticleMarkdown" title="复制 Markdown 引用">
+            <span class="eden-icon"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></span>
+          </button>
+          <button class="btn-icon" id="btnToggleArticleReadState" title="标记已读/未读">
+            <span class="eden-icon" id="readerReadIconSlot"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></span>
+          </button>
+          <a class="btn-icon" id="btnOpenOriginalTab" target="_blank" href="#" title="在新标签页中打开原文" style="text-decoration:none;">
+            <span class="eden-icon"><svg viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Reader Scrollable Canvas -->
+      <div class="reader-scroll-canvas" id="readerScrollCanvas">
+        <!-- Empty Prompt -->
+        <div class="reader-empty-box" id="emptyPrompt">
+          <div class="reader-empty-icon">
+            <span class="eden-icon" style="font-size:26px;"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg></span>
+          </div>
+          <h3 style="font-size:15px;font-weight:700;color:var(--text);">选择一篇文章开始阅读</h3>
+          <p style="font-size:12px;max-width:320px;">支持 Eden AI 30 秒核心情报速读、结构化提炼、Markdown 引用与纯净免打扰排版</p>
+          <div style="display:flex;gap:8px;margin-top:4px;">
+            <button class="btn-eden-secondary" id="btnEmptyOpenDigest">
+              <span class="eden-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg></span>
+              今日早报
+            </button>
+            <button class="btn-eden-primary" id="btnEmptyDiscover">
+              <span class="eden-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg></span>
+              发现热门源
+            </button>
+          </div>
+        </div>
+
+        <!-- Article Viewer Container -->
+        <div id="articleViewer" style="display:none;">
+          <div class="reader-headline-group">
+            <h1 class="reader-main-title" id="artHeadline"></h1>
+            <div class="reader-sub-meta">
+              <span id="artAuthorName">
+                <span class="eden-icon" style="font-size:12px;"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></span>
+                <span class="val">作者</span>
+              </span>
+              <span id="artPubDate">
+                <span class="eden-icon" style="font-size:12px;"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span>
+                <span class="val">时间</span>
+              </span>
+              <span id="artReadTime">
+                <span class="eden-icon" style="font-size:12px;"><svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg></span>
+                <span class="val">预计 3 分钟</span>
+              </span>
+              <span class="reader-cat-tag" id="artCategoryTag">AI 前沿</span>
+            </div>
+          </div>
+
+          <!-- Eden AI 30-Second TL;DR Intelligence Bento Box -->
+          <div class="eden-ai-card" id="aiIntelligenceCard">
+            <div class="eden-ai-card-head">
+              <div class="eden-ai-pill">
+                <span class="eden-icon" style="font-size:13px;color:var(--primary);"><svg viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path></svg></span>
+                <span>Eden AI 30 秒核心情报速读</span>
+              </div>
+              <div class="eden-ai-actions">
+                <button class="btn-ai-action" id="btnRegenerateAiSummary">
+                  <span class="eden-icon" style="font-size:11px;"><svg viewBox="0 0 24 24"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg></span>
+                  重新提炼
+                </button>
+                <button class="btn-ai-action" id="btnCopyAiSummary">
+                  <span class="eden-icon" style="font-size:11px;"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></span>
+                  复制摘要
+                </button>
+              </div>
+            </div>
+            <div class="eden-ai-card-content" id="aiSummaryBody">正在生成核心要点...</div>
+          </div>
+
+          <!-- Main Article Prose -->
+          <article class="reader-prose" id="artProseBody"></article>
+
+          <!-- Reader Footer Navigation -->
+          <footer class="reader-footer">
+            <button class="reader-nav-btn" id="btnPrevArticle">
+              <span class="eden-icon"><svg viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg></span>
+              上一篇文章
+            </button>
+            <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-dim);">
+              <span class="eden-icon" style="color:var(--cat-tools);"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg></span>
+              <span>本篇已读完</span>
+            </div>
+            <button class="reader-nav-btn" id="btnNextArticle">
+              下一篇文章
+              <span class="eden-icon"><svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></span>
+            </button>
+          </footer>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL 1: Discover Hub & Add Feed (精选源广场与自定义订阅)
+       ========================================================================== -->
+  <div class="eden-modal-overlay" id="modalAdd">
+    <div class="eden-modal-window" style="max-width: 640px;">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span class="eden-icon" style="color:var(--primary);"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg></span>
+          订阅源发现与管理中心
+        </div>
+        <button class="btn-icon" id="btnCloseModalAdd" style="border:none;background:none;">
+          <span class="eden-icon"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></span>
+        </button>
+      </div>
+
+      <div class="modal-tabs-header">
+        <button class="modal-tab-btn active" id="tabBtnPresets" data-tab="presets">
+          <span class="eden-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg></span>
+          热门精选源广场
+        </button>
+        <button class="modal-tab-btn" id="tabBtnCustom" data-tab="custom">
+          <span class="eden-icon"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></span>
+          自定义 RSS 链接添加
+        </button>
+      </div>
+
+      <!-- Tab 1: Presets Catalog -->
+      <div id="tabContentPresets" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div class="preset-filter-bar" id="presetCategoryFilters">
+            <span class="preset-cat-pill active" data-cat="all">全部</span>
+            <span class="preset-cat-pill" data-cat="AI 前沿">AI 前沿</span>
+            <span class="preset-cat-pill" data-cat="开源技术">开源技术</span>
+            <span class="preset-cat-pill" data-cat="效率工具">效率工具</span>
+            <span class="preset-cat-pill" data-cat="商业资讯">商业资讯</span>
+          </div>
+          <input type="text" class="eden-form-input" id="inputSearchPresets" placeholder="搜索精选源..." style="width:160px;padding:4px 8px;font-size:11px;">
+        </div>
+
+        <div class="preset-catalog-grid" id="presetCatalogGrid">
+          <!-- Preset dynamic cards -->
+        </div>
+      </div>
+
+      <!-- Tab 2: Custom URL Form -->
+      <div id="tabContentCustom" style="display:none;flex-direction:column;gap:12px;">
+        <div class="eden-form-group">
+          <label class="eden-form-label">RSS / Atom / JSON Feed 链接</label>
+          <input type="url" class="eden-form-input" id="urlInput" placeholder="https://example.com/rss.xml">
+        </div>
+        <div class="eden-form-group">
+          <label class="eden-form-label">所属分类</label>
+          <select class="eden-form-select" id="categorySelect">
+            <option value="AI 前沿">AI 前沿</option>
+            <option value="开源技术">开源技术</option>
+            <option value="效率工具">效率工具</option>
+            <option value="商业资讯">商业资讯</option>
+            <option value="综合资讯">综合资讯</option>
+          </select>
+        </div>
+        <div class="eden-form-group">
+          <label class="eden-form-label">自定义名称（可选，默认自动抓取）</label>
+          <input type="text" class="eden-form-input" id="titleInput" placeholder="如：DeepSeek 官方技术专栏">
+        </div>
+        <div class="eden-modal-actions">
+          <button class="btn-eden-secondary" id="btnCancelAdd">取消</button>
+          <button class="btn-eden-primary" id="btnConfirmAdd">
+            <span class="eden-icon"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+            确认添加
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL 2: Daily Digest Briefing (每日情报早报)
+       ========================================================================== -->
+  <div class="eden-modal-overlay" id="modalDigest">
+    <div class="eden-modal-window" style="max-width: 600px;">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span class="eden-icon" style="color:var(--accent-gold);"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg></span>
+          FeedFlow 每日情报简报
+        </div>
+        <button class="btn-icon" id="btnCloseDigest" style="border:none;background:none;">
+          <span class="eden-icon"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></span>
+        </button>
+      </div>
+      <div style="font-size:11.5px;color:var(--text-dim);">聚合过去 24 小时各精选频道的头条要闻与 Eden AI 核心提炼</div>
+
+      <!-- VIP Monetization Banner -->
+      <div id="vipDigestBanner" style="display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg, rgba(245,158,11,0.12), rgba(244,63,94,0.18));border:1px solid var(--primary-border);border-radius:var(--radius-md);padding:10px 14px;">
+        <div>
+          <div style="font-weight:700;font-size:12px;color:var(--text);display:flex;align-items:center;gap:4px;">
+            <span class="eden-icon" style="color:var(--accent-gold);"><svg viewBox="0 0 24 24"><polygon points="6 3 18 3 22 9 12 22 2 9 6 3"></polygon></svg></span>
+            <span>AI 深度行业研报 (VIP 独享)</span>
+          </div>
+          <div id="vipStatusText" style="font-size:11px;color:var(--text-muted);margin-top:2px;">
+            包含 24 小时全网开源与大模型核心商业要闻深度解读 (TL;DR Pro)
+          </div>
+        </div>
+        <button id="btnUnlockVipDigest" class="btn-eden-primary" style="padding:6px 14px;font-size:11.5px;font-weight:700;white-space:nowrap;background:linear-gradient(135deg, var(--accent-gold), var(--primary));">
+          <span class="eden-icon"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg></span>
+          20 Token 解锁
+        </button>
+      </div>
+
+      <div id="digestBody" style="max-height: 340px; overflow-y:auto; font-size:13px; line-height:1.7; background:var(--bg-surface); padding:16px; border-radius:var(--radius-md); border:1px solid var(--border); white-space:pre-wrap;"></div>
+      
+      <div class="eden-modal-actions">
+        <button class="btn-eden-secondary" id="btnCopyDigestText">
+          <span class="eden-icon"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></span>
+          复制为 Markdown
+        </button>
+        <button class="btn-eden-primary" id="btnDoneDigest">
+          <span class="eden-icon"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+          完成
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL 3: OPML Import/Export
+       ========================================================================== -->
+  <div class="eden-modal-overlay" id="modalOpmlDialog">
+    <div class="eden-modal-window">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span class="eden-icon" style="color:var(--primary);"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></span>
+          OPML 订阅管理
+        </div>
+        <button class="btn-icon" id="btnCloseOpmlDialog" style="border:none;background:none;">
+          <span class="eden-icon"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></span>
+        </button>
+      </div>
+      <div class="eden-form-group">
+        <label class="eden-form-label">导入 OPML 内容 (XML)</label>
+        <textarea class="eden-form-textarea" id="opmlTextarea" rows="6" placeholder="粘贴 OPML XML 文本..."></textarea>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-eden-primary" id="btnExecuteImportOpml" style="flex:1;">
+          <span class="eden-icon"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg></span>
+          导入订阅
+        </button>
+        <button class="btn-eden-secondary" id="btnExecuteExportOpml" style="flex:1;">
+          <span class="eden-icon"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></span>
+          导出 OPML 文件
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MODAL 4: Edit Feed Details (源修改与管理)
+       ========================================================================== -->
+  <div class="eden-modal-overlay" id="modalEditFeed">
+    <div class="eden-modal-window">
+      <div class="modal-header">
+        <div class="modal-title">
+          <span class="eden-icon" style="color:var(--primary);"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></span>
+          订阅源管理
+        </div>
+        <button class="btn-icon" id="btnCloseEditFeed" style="border:none;background:none;">
+          <span class="eden-icon"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></span>
+        </button>
+      </div>
+      <input type="hidden" id="editFeedId">
+      <div class="eden-form-group">
+        <label class="eden-form-label">频道名称</label>
+        <input type="text" class="eden-form-input" id="editFeedTitle">
+      </div>
+      <div class="eden-form-group">
+        <label class="eden-form-label">所属分类</label>
+        <select class="eden-form-select" id="editFeedCategory">
+          <option value="AI 前沿">AI 前沿</option>
+          <option value="开源技术">开源技术</option>
+          <option value="效率工具">效率工具</option>
+          <option value="商业资讯">商业资讯</option>
+          <option value="综合资讯">综合资讯</option>
+        </select>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+        <button class="btn-eden-secondary" id="btnDeleteFeedConfirm" style="color:#ef4444;border-color:rgba(239,68,68,0.3);">
+          <span class="eden-icon"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></span>
+          删除此订阅
+        </button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-eden-secondary" id="btnCancelEditFeed">取消</button>
+          <button class="btn-eden-primary" id="btnSaveEditFeed">
+            <span class="eden-icon"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+            保存修改
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="eden-toast-container" id="toastContainer"></div>
+
+  <!-- Main Application Logic Script -->
+  <script>
+  (() => {
+    // 1. Unified SVG Icon Provider
+    const SvgIcons = {
+      ai: '<svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2v1h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4V4a2 2 0 0 1 2-2z"></path><circle cx="9" cy="12" r="1.5" fill="currentColor"></circle><circle cx="15" cy="12" r="1.5" fill="currentColor"></circle><path d="M9 16h6"></path></svg>',
+      tech: '<svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>',
+      tools: '<svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>',
+      biz: '<svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>',
+      news: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>',
+      rss: '<svg viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9"></path><path d="M4 4a16 16 0 0 1 16 16"></path><circle cx="5" cy="19" r="1" fill="currentColor"></circle></svg>',
+      starOutline: '<svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>',
+      starFilled: '<svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="currentColor"></polygon></svg>',
+      settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>',
+      eye: '<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>',
+      eyeOff: '<svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>',
+      sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>',
+      moon: '<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>',
+      check: '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>',
+      plus: '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>',
+      toastSuccess: '<svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>',
+      toastError: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>',
+      toastWarn: '<svg viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',
+      toastInfo: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>'
+    };
+
+    function getCategoryOrFeedSvg(category = '', feedTitle = '') {
+      const cat = category || '';
+      const title = (feedTitle || '').toLowerCase();
+      if (cat.includes('AI') || title.includes('openai') || title.includes('claude') || title.includes('anthropic') || title.includes('hugging') || title.includes('机器之心')) {
+        return `<span class="eden-icon" style="color:var(--cat-ai);">${SvgIcons.ai}</span>`;
+      }
+      if (cat.includes('开源') || title.includes('github') || title.includes('v2ex') || title.includes('hacker') || title.includes('掘金') || title.includes('solidot')) {
+        return `<span class="eden-icon" style="color:var(--cat-tech);">${SvgIcons.tech}</span>`;
+      }
+      if (cat.includes('效率') || title.includes('工具') || title.includes('少数派') || title.includes('app')) {
+        return `<span class="eden-icon" style="color:var(--cat-tools);">${SvgIcons.tools}</span>`;
+      }
+      if (cat.includes('商业') || title.includes('36氪') || title.includes('晚点') || title.includes('财经') || title.includes('极客')) {
+        return `<span class="eden-icon" style="color:var(--cat-biz);">${SvgIcons.biz}</span>`;
+      }
+      return `<span class="eden-icon" style="color:var(--cat-news);">${SvgIcons.rss}</span>`;
+    }
+
+    // 2. Safe Storage Helper
+    const safeStorage = {
+      _mem: {},
+      getItem(key) {
+        try { return window.localStorage ? window.localStorage.getItem(key) : this._mem[key]; }
+        catch (e) { return this._mem[key] || null; }
+      },
+      setItem(key, val) {
+        try { if (window.localStorage) window.localStorage.setItem(key, val); }
+        catch (e) { this._mem[key] = String(val); }
+      }
+    };
+
+    // 3. Safe Clipboard Copy
+    function safeCopy(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      }
+      return fallbackCopy(text);
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    // 4. Floating Toast System (SVG-based)
+    const toastContainer = document.getElementById('toastContainer');
+    function showToast(msg, type = 'info') {
+      const toast = document.createElement('div');
+      toast.className = 'eden-toast';
+      const iconSvg = type === 'success' ? SvgIcons.toastSuccess : type === 'error' ? SvgIcons.toastError : type === 'warn' ? SvgIcons.toastWarn : SvgIcons.toastInfo;
+      const iconColor = type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : type === 'warn' ? '#f59e0b' : 'var(--primary)';
+      toast.innerHTML = `<span class="eden-icon" style="font-size:14px;color:${iconColor}">${iconSvg}</span><span>${msg}</span>`;
+      toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('fade-out');
+        setTimeout(() => toast.remove(), 200);
+      }, 2600);
+    }
+
+    // 5. API & State Setup
+    const APP_ID = 'feedflow';
+    const BASE_API = (location.pathname.startsWith('/mp/') || location.pathname.startsWith('/mp-api/') || location.pathname.startsWith('/miniapp/'))
+      ? `/mp-api/${APP_ID}`
+      : (location.port === '8090' ? '' : `/mp-api/${APP_ID}`);
+
+    let feeds = [];
+    let articles = [];
+    let presets = [];
+    let currentFilter = 'all';     // 'all' | 'unread' | 'starred' | 'feed'
+    let currentSubFilter = 'all';  // 'all' | 'unread' | 'starred'
+    let currentSortOrder = 'newest';
+    let activeFeedId = null;
+    let activeCategory = null;
+    let selectedArticle = null;
+    let searchKeyword = '';
+    let currentFontSize = 15;
+
+    // DOM Elements
+    const elPaneNav = document.getElementById('paneNav');
+    const elPaneStream = document.getElementById('paneStream');
+    const elPaneReader = document.getElementById('paneReader');
+    const elCategoryGroupContainer = document.getElementById('categoryGroupContainer');
+    const elStreamList = document.getElementById('streamList');
+    const elStreamViewTitle = document.getElementById('streamViewTitle');
+    const elStreamViewIcon = document.getElementById('streamViewIcon');
+    const elStreamViewCount = document.getElementById('streamViewCount');
+    const elTopSearchInput = document.getElementById('topSearchInput');
+    const elBtnSearchClear = document.getElementById('btnSearchClear');
+    const elSidebarBackdrop = document.getElementById('sidebarBackdrop');
+    const elReadingProgressBar = document.getElementById('readingProgressBar');
+    const elThemeIconSlot = document.getElementById('themeIconSlot');
+
+    // Metrics & Badges
+    const elMetricUnread = document.getElementById('metricUnread');
+    const elMetricStarred = document.getElementById('metricStarred');
+    const elMetricFeeds = document.getElementById('metricFeeds');
+    const elBadgeAll = document.getElementById('badgeAll');
+    const elBadgeUnread = document.getElementById('badgeUnread');
+    const elBadgeStarred = document.getElementById('badgeStarred');
+
+    // Reader Elements
+    const elEmptyPrompt = document.getElementById('emptyPrompt');
+    const elArticleViewer = document.getElementById('articleViewer');
+    const elArtHeadline = document.getElementById('artHeadline');
+    const elArtAuthorName = document.getElementById('artAuthorName');
+    const elArtPubDate = document.getElementById('artPubDate');
+    const elArtReadTime = document.getElementById('artReadTime');
+    const elArtCategoryTag = document.getElementById('artCategoryTag');
+    const elAiSummaryBody = document.getElementById('aiSummaryBody');
+    const elArtProseBody = document.getElementById('artProseBody');
+    const elReaderSourceBadge = document.getElementById('readerSourceBadge');
+    const elReaderSourceIconSlot = document.getElementById('readerSourceIconSlot');
+    const elReaderSourceTitle = document.getElementById('readerSourceTitle');
+    const elReaderStarIconSlot = document.getElementById('readerStarIconSlot');
+    const elReaderReadIconSlot = document.getElementById('readerReadIconSlot');
+    const elBtnOpenOriginalTab = document.getElementById('btnOpenOriginalTab');
+    const elReaderScrollCanvas = document.getElementById('readerScrollCanvas');
+
+    // Modals
+    const modalAdd = document.getElementById('modalAdd');
+    const modalDigest = document.getElementById('modalDigest');
+    const modalOpmlDialog = document.getElementById('modalOpmlDialog');
+    const modalEditFeed = document.getElementById('modalEditFeed');
+
+    // 6. Theme Handling with Dynamic SVG
+    function applyTheme(themeName) {
+      document.body.className = themeName;
+      safeStorage.setItem('eden_feedflow_theme', themeName);
+      if (themeName === 'theme-dark') {
+        elThemeIconSlot.innerHTML = SvgIcons.sun;
+      } else {
+        elThemeIconSlot.innerHTML = SvgIcons.moon;
+      }
+    }
+
+    const savedTheme = safeStorage.getItem('eden_feedflow_theme') || 'theme-dark';
+    applyTheme(savedTheme);
+
+    document.getElementById('btnToggleTheme').addEventListener('click', () => {
+      const isDark = document.body.classList.contains('theme-dark');
+      const nextTheme = isDark ? 'theme-light' : 'theme-dark';
+      applyTheme(nextTheme);
+      showToast(isDark ? '已切换至极简浅色模式' : '已切换至深邃暗黑模式', 'info');
+    });
+
+    // 7. Sidebar Collapse & View Modes
+    document.getElementById('btnToggleSidebar').addEventListener('click', () => {
+      if (window.innerWidth <= 860) {
+        elPaneNav.classList.toggle('open');
+        elSidebarBackdrop.classList.toggle('active', elPaneNav.classList.contains('open'));
+      } else {
+        document.body.classList.toggle('sidebar-collapsed');
+      }
+    });
+
+    elSidebarBackdrop.addEventListener('click', () => {
+      elPaneNav.classList.remove('open');
+      elSidebarBackdrop.classList.remove('active');
+    });
+
+    // View switcher: 3-Col vs Focus Reading
+    document.getElementById('btnView3Col').addEventListener('click', () => {
+      document.body.classList.remove('focus-reading-mode');
+      document.getElementById('btnView3Col').classList.add('active');
+      document.getElementById('btnViewZen').classList.remove('active');
+    });
+
+    document.getElementById('btnViewZen').addEventListener('click', () => {
+      document.body.classList.add('focus-reading-mode');
+      document.getElementById('btnViewZen').classList.add('active');
+      document.getElementById('btnView3Col').classList.remove('active');
+      showToast('已进入宽屏专注阅读模式，点击分栏可退出', 'info');
+    });
+
+    // Mobile Back
+    document.getElementById('btnMobileBack').addEventListener('click', () => {
+      elPaneReader.classList.remove('mobile-active');
+    });
+
+    // 8. Load Feeds from Backend
+    async function loadFeeds() {
+      try {
+        const res = await fetch(`${BASE_API}/api/feeds`);
+        const data = await res.json();
+        feeds = data.feeds || [];
+        renderFeedsTree();
+        updateMetrics();
+      } catch (e) {
+        console.error('[FeedFlow] Error loading feeds:', e);
+      }
+    }
+
+    function updateMetrics() {
+      elMetricFeeds.textContent = feeds.length;
+      let totalUnread = 0;
+      feeds.forEach(f => totalUnread += (f.unread_count || 0));
+      elMetricUnread.textContent = totalUnread;
+      elBadgeUnread.textContent = totalUnread;
+    }
+
+    // 9. Render Categorized Feed Tree
+    function renderFeedsTree() {
+      const categories = {};
+      feeds.forEach(f => {
+        const cat = f.category || '综合资讯';
+        if (!categories[cat]) categories[cat] = [];
+        categories[cat].push(f);
+      });
+
+      let html = '';
+      for (const [catName, fList] of Object.entries(categories)) {
+        const catUnread = fList.reduce((acc, f) => acc + (f.unread_count || 0), 0);
+        const catIconSvg = getCategoryOrFeedSvg(catName);
+        html += `
+          <div class="cat-group" data-cat="${catName}">
+            <div class="cat-group-header">
+              <div class="cat-group-left">
+                <span class="eden-icon cat-chevron"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
+                ${catIconSvg}
+                <span>${catName}</span>
+              </div>
+              <span class="nav-badge">${catUnread > 0 ? catUnread : fList.length}</span>
+            </div>
+            <div class="cat-feed-list">
+              ${fList.map(f => {
+                const feedSvg = getCategoryOrFeedSvg(f.category, f.title);
+                return `
+                  <div class="feed-item ${activeFeedId === f.id ? 'active' : ''}" data-feed-id="${f.id}" title="${f.title}">
+                    <div class="feed-item-left">
+                      ${feedSvg}
+                      <span class="feed-item-title">${f.title}</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:4px;">
+                      ${f.unread_count > 0 ? `<span class="nav-badge" style="background:var(--primary);color:#fff;">${f.unread_count}</span>` : ''}
+                      <div class="feed-actions">
+                        <button class="btn-feed-action" data-action="edit" title="修改源设置">
+                          <span class="eden-icon">${SvgIcons.settings}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+      elCategoryGroupContainer.innerHTML = html;
+
+      // Collapse toggle
+      elCategoryGroupContainer.querySelectorAll('.cat-group-header').forEach(header => {
+        header.addEventListener('click', (e) => {
+          const group = header.closest('.cat-group');
+          group.classList.toggle('collapsed');
+        });
+      });
+
+      // Feed item click
+      elCategoryGroupContainer.querySelectorAll('.feed-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+          const editBtn = e.target.closest('[data-action="edit"]');
+          const feedId = item.getAttribute('data-feed-id');
+          if (editBtn) {
+            e.stopPropagation();
+            openEditFeedModal(feedId);
+          } else {
+            selectFeed(feedId);
+            if (window.innerWidth <= 860) {
+              elPaneNav.classList.remove('open');
+              elSidebarBackdrop.classList.remove('active');
+            }
+          }
+        });
+      });
+    }
+
+    // 10. Load Articles
+    async function loadArticles() {
+      try {
+        let url = `${BASE_API}/api/articles?limit=80`;
+        if (currentFilter === 'unread' || currentSubFilter === 'unread') url += `&unread=1`;
+        if (currentFilter === 'starred' || currentSubFilter === 'starred') url += `&starred=1`;
+        if (activeFeedId) url += `&feed_id=${encodeURIComponent(activeFeedId)}`;
+        if (activeCategory) url += `&category=${encodeURIComponent(activeCategory)}`;
+        if (searchKeyword) url += `&q=${encodeURIComponent(searchKeyword)}`;
+
+        const res = await fetch(url);
+        const data = await res.json();
+        articles = data.articles || [];
+
+        if (currentSortOrder === 'oldest') {
+          articles.reverse();
+        }
+
+        elBadgeAll.textContent = (data.total_articles !== undefined) ? data.total_articles : (data.count || articles.length);
+        elBadgeUnread.textContent = data.total_unread || 0;
+        elBadgeStarred.textContent = data.total_starred || 0;
+        elMetricStarred.textContent = data.total_starred || 0;
+        elStreamViewCount.textContent = articles.length;
+
+        renderArticlesList();
+      } catch (e) {
+        console.error('[FeedFlow] Error loading articles:', e);
+        elStreamList.innerHTML = `
+          <div style="text-align:center;padding:40px 16px;color:var(--text-dim);font-size:12.5px;">
+            <p>连接服务中...</p>
+            <button class="btn-eden-secondary" style="margin-top:8px;" onclick="location.reload()">重新加载</button>
+          </div>
+        `;
+      }
+    }
+
+    function formatRelativeTime(dateStr) {
+      if (!dateStr) return '';
+      try {
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return dateStr;
+        const now = new Date();
+        const diffMs = now - d;
+        const diffMins = Math.floor(diffMs / 60000);
+        const diffHours = Math.floor(diffMs / 3600000);
+        const diffDays = Math.floor(diffMs / 86400000);
+
+        if (diffMins < 1) return '刚刚';
+        if (diffMins < 60) return `${diffMins} 分钟前`;
+        if (diffHours < 24) return `${diffHours} 小时前`;
+        if (diffDays === 1) return '昨天';
+        if (diffDays < 7) return `${diffDays} 天前`;
+        return `${d.getMonth() + 1}月${d.getDate()}日`;
+      } catch (e) {
+        return dateStr;
+      }
+    }
+
+    // 11. Render Article Cards List
+    function renderArticlesList() {
+      if (articles.length === 0) {
+        elStreamList.innerHTML = `
+          <div style="text-align:center;padding:60px 20px;color:var(--text-dim);font-size:13px;">
+            <div class="eden-icon" style="font-size:32px;color:var(--text-dim);margin-bottom:8px;">
+              <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+            </div>
+            <div style="font-weight:600;color:var(--text-muted);">暂无相关情报文章</div>
+            <p style="font-size:11.5px;margin-top:4px;">该频道暂无文章，或正在从网络实时同步中</p>
+            <div style="display:flex;justify-content:center;gap:8px;margin-top:14px;">
+              <button class="btn-eden-secondary" style="font-size:12px;padding:5px 12px;" onclick="document.getElementById('btnRefreshAll').click()">🔄 立即同步</button>
+              <button class="btn-eden-primary" style="font-size:12px;padding:5px 12px;" onclick="document.getElementById('pillAll').click()">查看全部文章</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      elStreamList.innerHTML = articles.map(art => {
+        const relTime = formatRelativeTime(art.published_at);
+        const snippet = (art.ai_summary || art.summary || '').trim();
+        const shortSnippet = snippet.length > 90 ? snippet.substring(0, 90) + '...' : snippet;
+        const feedSvg = getCategoryOrFeedSvg(art.feed_category, art.feed_title);
+
+        return `
+          <div class="eden-article-card ${art.is_read ? 'read' : ''} ${selectedArticle && selectedArticle.id === art.id ? 'active' : ''}" data-art-id="${art.id}">
+            <div class="card-meta-line">
+              <div class="card-feed-pill">
+                ${feedSvg}
+                <span>${art.feed_title}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span>${relTime}</span>
+                ${!art.is_read ? '<span class="unread-indicator"></span>' : ''}
+              </div>
+            </div>
+            <div class="card-head-title">${art.title}</div>
+            ${shortSnippet ? `<div class="card-ai-snippet">${shortSnippet}</div>` : ''}
+            <div class="card-footer-line">
+              <div class="card-tags-box">
+                <span class="card-tag">${art.feed_category || '资讯'}</span>
+              </div>
+              <button class="btn-star-icon ${art.is_starred ? 'starred' : ''}" data-action="star" title="${art.is_starred ? '取消星标' : '加入星标'}">
+                <span class="eden-icon" style="font-size:13px;">${art.is_starred ? SvgIcons.starFilled : SvgIcons.starOutline}</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Card Click Handler
+      elStreamList.querySelectorAll('.eden-article-card').forEach(card => {
+        card.addEventListener('click', (e) => {
+          const starBtn = e.target.closest('[data-action="star"]');
+          const artId = card.getAttribute('data-art-id');
+          if (starBtn) {
+            e.stopPropagation();
+            toggleStar(artId);
+          } else {
+            openArticle(artId);
+          }
+        });
+      });
+    }
+
+    // 12. Open Single Article & Render Reader Canvas
+    async function openArticle(artId) {
+      try {
+        const res = await fetch(`${BASE_API}/api/articles/${artId}`);
+        const data = await res.json();
+        if (data.article) {
+          selectedArticle = data.article;
+          
+          if (!selectedArticle.is_read) {
+            fetch(`${BASE_API}/api/articles/${artId}/read`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ is_read: true })
+            });
+            selectedArticle.is_read = 1;
+          }
+
+          renderReader();
+          renderArticlesList();
+          loadFeeds();
+          
+          if (window.innerWidth <= 640) {
+            elPaneReader.classList.add('mobile-active');
+          }
+        }
+      } catch (e) {
+        console.error('[FeedFlow] Error opening article:', e);
+      }
+    }
+
+    // 13. Render Reader Canvas Details
+    function renderReader() {
+      if (!selectedArticle) {
+        elEmptyPrompt.style.display = 'flex';
+        elArticleViewer.style.display = 'none';
+        return;
+      }
+
+      elEmptyPrompt.style.display = 'none';
+      elArticleViewer.style.display = 'block';
+
+      elArtHeadline.textContent = selectedArticle.title;
+      elArtAuthorName.querySelector('.val').textContent = selectedArticle.author || '网络精选';
+      elArtPubDate.querySelector('.val').textContent = selectedArticle.published_at || '今日';
+      
+      const wordCount = (selectedArticle.content || selectedArticle.summary || '').length;
+      const readMin = Math.max(1, Math.round(wordCount / 400));
+      elArtReadTime.querySelector('.val').textContent = `预计 ${readMin} 分钟速读`;
+
+      elArtCategoryTag.textContent = selectedArticle.feed_category || '资讯';
+      elReaderSourceTitle.textContent = selectedArticle.feed_title;
+      elReaderSourceIconSlot.innerHTML = getCategoryOrFeedSvg(selectedArticle.feed_category, selectedArticle.feed_title);
+      elReaderSourceBadge.href = selectedArticle.feed_site_url || selectedArticle.link || '#';
+      elBtnOpenOriginalTab.href = selectedArticle.link || '#';
+
+      // Star & Read states
+      elReaderStarIconSlot.innerHTML = selectedArticle.is_starred ? SvgIcons.starFilled : SvgIcons.starOutline;
+      elReaderStarIconSlot.style.color = selectedArticle.is_starred ? 'var(--accent-gold)' : 'var(--text-muted)';
+      elReaderReadIconSlot.innerHTML = selectedArticle.is_read ? SvgIcons.eye : SvgIcons.eyeOff;
+
+      // AI Summary
+      renderAiSummaryContent(selectedArticle.ai_summary || selectedArticle.summary);
+
+      // Prose Body
+      const rawContent = (selectedArticle.content || selectedArticle.summary || '').trim();
+      const stripped = rawContent.replace(/<[^>]+>/g, '').trim();
+      const isExternalStub = stripped.toLowerCase() === 'comments' || stripped.toLowerCase() === 'comments.' || stripped.length < 25;
+
+      if (isExternalStub) {
+        let domain = '原网页';
+        try {
+          domain = new URL(selectedArticle.link).hostname;
+        } catch(e) {
+          domain = selectedArticle.feed_title || '外部来源';
+        }
+
+        // Check if there is an embedded discussion link (e.g. from Hacker News)
+        const matchHn = rawContent.match(/href=["'](https:\/\/news\.ycombinator\.com\/item\?id=\d+)["']/i);
+        const hnDiscussionLink = matchHn ? matchHn[1] : null;
+
+        elArtProseBody.innerHTML = `
+          <div style="margin: 20px 0; padding: 24px; border-radius: 14px; background: var(--bg-surface); border: 1px solid var(--border-light); text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,0.03);">
+            <div style="font-size: 32px; margin-bottom: 10px;">🌐</div>
+            <div style="font-size: 15px; font-weight: 600; color: var(--text-main); margin-bottom: 6px;">外链精选 · 社区讨论推荐</div>
+            <p style="font-size: 12.5px; color: var(--text-dim); max-width: 460px; margin: 0 auto 18px auto; line-height: 1.6;">
+              当前订阅源（<strong style="color:var(--text-main);">${escapeHtml(selectedArticle.feed_title)}</strong>）主要索引全球极客与技术热点，RSS 未附带内嵌正文。点击下方按钮即可一键前往原文或原帖：
+            </p>
+            <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
+              <a href="${selectedArticle.link}" target="_blank" rel="noopener noreferrer" class="btn-eden-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; font-size: 13px; text-decoration: none; border-radius: 8px; font-weight: 500;">
+                <span>🚀 打开目标网页 (${escapeHtml(domain)})</span>
+                <span class="eden-icon" style="font-size: 12px;">${SvgIcons.externalLink}</span>
+              </a>
+              ${hnDiscussionLink ? `
+                <a href="${hnDiscussionLink}" target="_blank" rel="noopener noreferrer" class="btn-eden-secondary" style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; font-size: 12.5px; text-decoration: none; border-radius: 8px;">
+                  <span>💬 查看 HN 原帖评论</span>
+                </a>
+              ` : ''}
+              <button class="btn-eden-secondary" style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; font-size: 12.5px; border-radius: 8px;" onclick="safeCopy('${selectedArticle.link}'); showToast('已复制网页链接！', 'success');">
+                <span class="eden-icon" style="font-size: 13px;">${SvgIcons.copy}</span>
+                <span>复制链接</span>
+              </button>
+            </div>
+          </div>
+        `;
+      } else {
+        elArtProseBody.innerHTML = selectedArticle.content || `<p>${selectedArticle.summary || '暂无全文内容'}</p>`;
+      }
+      elArtProseBody.style.fontSize = `${currentFontSize}px`;
+
+      // Reset scroll position & progress bar
+      elReaderScrollCanvas.scrollTop = 0;
+      elReadingProgressBar.style.width = '0%';
+    }
+
+    function renderAiSummaryContent(summaryText) {
+      if (!summaryText) {
+        elAiSummaryBody.textContent = '暂无 AI 速读，点击右上角重新提炼即可生成。';
+        return;
+      }
+      const lines = summaryText.split('\n').filter(l => l.trim().length > 0);
+      elAiSummaryBody.innerHTML = lines.map(line => `<div>• ${line.replace(/^[-*•]\s*/, '')}</div>`).join('');
+    }
+
+    // Scroll progress bar
+    elReaderScrollCanvas.addEventListener('scroll', () => {
+      const { scrollTop, scrollHeight, clientHeight } = elReaderScrollCanvas;
+      const total = scrollHeight - clientHeight;
+      const pct = total > 0 ? Math.min(100, Math.round((scrollTop / total) * 100)) : 0;
+      elReadingProgressBar.style.width = `${pct}%`;
+    });
+
+    // 14. Star Toggle
+    async function toggleStar(artId) {
+      const art = articles.find(a => a.id === artId) || (selectedArticle && selectedArticle.id === artId ? selectedArticle : null);
+      if (!art) return;
+      const nextStar = !art.is_starred;
+      art.is_starred = nextStar ? 1 : 0;
+      if (selectedArticle && selectedArticle.id === artId) {
+        selectedArticle.is_starred = art.is_starred;
+        renderReader();
+      }
+      renderArticlesList();
+      showToast(nextStar ? '已加入星标收藏' : '已取消星标收藏', 'success');
+
+      await fetch(`${BASE_API}/api/articles/${artId}/star`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_starred: nextStar })
+      });
+      loadArticles();
+    }
+
+    document.getElementById('btnToggleStarArticle').addEventListener('click', () => {
+      if (selectedArticle) toggleStar(selectedArticle.id);
+    });
+
+    // Font size controls
+    document.getElementById('btnFontInc').addEventListener('click', () => {
+      if (currentFontSize < 22) {
+        currentFontSize += 1.5;
+        elArtProseBody.style.fontSize = `${currentFontSize}px`;
+      }
+    });
+    document.getElementById('btnFontDec').addEventListener('click', () => {
+      if (currentFontSize > 12) {
+        currentFontSize -= 1.5;
+        elArtProseBody.style.fontSize = `${currentFontSize}px`;
+      }
+    });
+
+    // Toggle Read/Unread state in Reader
+    document.getElementById('btnToggleArticleReadState').addEventListener('click', async () => {
+      if (!selectedArticle) return;
+      const nextRead = !selectedArticle.is_read;
+      selectedArticle.is_read = nextRead ? 1 : 0;
+      await fetch(`${BASE_API}/api/articles/${selectedArticle.id}/read`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_read: nextRead })
+      });
+      renderReader();
+      renderArticlesList();
+      loadFeeds();
+      showToast(nextRead ? '已标记为已读' : '已标记为未读', 'info');
+    });
+
+    // Copy Article Markdown Reference
+    document.getElementById('btnCopyArticleMarkdown').addEventListener('click', () => {
+      if (!selectedArticle) return;
+      const md = `### [${selectedArticle.title}](${selectedArticle.link})\n> **Eden AI 核心速读**：${selectedArticle.ai_summary || selectedArticle.summary}\n\n*来源：${selectedArticle.feed_title} (${selectedArticle.published_at || ''})*`;
+      safeCopy(md);
+      showToast('已复制 Markdown 引用卡片到剪贴板！', 'success');
+    });
+
+    // Regenerate AI Summary
+    document.getElementById('btnRegenerateAiSummary').addEventListener('click', async () => {
+      if (!selectedArticle) return;
+      const btn = document.getElementById('btnRegenerateAiSummary');
+      btn.innerHTML = `<span class="eden-icon" style="font-size:11px;">${SvgIcons.toastInfo}</span> 正在提炼...`;
+      btn.disabled = true;
+      try {
+        const res = await fetch(`${BASE_API}/api/articles/${selectedArticle.id}/ai_summary`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        if (data.ai_summary) {
+          selectedArticle.ai_summary = data.ai_summary;
+          renderAiSummaryContent(data.ai_summary);
+          showToast('AI 核心情报提炼完成！', 'success');
+        }
+      } catch (e) {
+        showToast('提炼失败: ' + e.message, 'error');
+      } finally {
+        btn.innerHTML = `<span class="eden-icon" style="font-size:11px;"><svg viewBox="0 0 24 24"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg></span> 重新提炼`;
+        btn.disabled = false;
+      }
+    });
+
+    // Copy AI Summary
+    document.getElementById('btnCopyAiSummary').addEventListener('click', () => {
+      if (!selectedArticle) return;
+      safeCopy(selectedArticle.ai_summary || selectedArticle.summary || '');
+      showToast('已复制 AI 核心要点！', 'success');
+    });
+
+    // Prev / Next article navigation
+    document.getElementById('btnPrevArticle').addEventListener('click', () => {
+      const idx = articles.findIndex(a => selectedArticle && a.id === selectedArticle.id);
+      if (idx > 0) openArticle(articles[idx - 1].id);
+      else showToast('已经是第一篇文章了', 'info');
+    });
+    document.getElementById('btnNextArticle').addEventListener('click', () => {
+      const idx = articles.findIndex(a => selectedArticle && a.id === selectedArticle.id);
+      if (idx < articles.length - 1) openArticle(articles[idx + 1].id);
+      else showToast('已经是最后一篇文章了', 'info');
+    });
+
+    // 15. Navigation Filters & Feed Select
+    function selectNav(filterType, title, iconSvg) {
+      currentFilter = filterType;
+      activeFeedId = null;
+      activeCategory = null;
+      elStreamViewTitle.textContent = title;
+      if (iconSvg) elStreamViewIcon.innerHTML = iconSvg;
+
+      document.querySelectorAll('.pane-nav .nav-pill').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.pane-nav .feed-item').forEach(el => el.classList.remove('active'));
+      if (filterType === 'all') document.getElementById('pillAll').classList.add('active');
+      if (filterType === 'unread') document.getElementById('pillUnread').classList.add('active');
+      if (filterType === 'starred') document.getElementById('pillStarred').classList.add('active');
+
+      loadArticles();
+    }
+
+    function selectFeed(feedId) {
+      currentFilter = 'feed';
+      activeFeedId = feedId;
+      activeCategory = null;
+
+      const f = feeds.find(item => item.id === feedId);
+      elStreamViewTitle.textContent = f ? f.title : '订阅源文章';
+      elStreamViewIcon.innerHTML = f ? getCategoryOrFeedSvg(f.category, f.title) : SvgIcons.rss;
+
+      document.querySelectorAll('.pane-nav .nav-pill').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.pane-nav .feed-item').forEach(el => el.classList.remove('active'));
+      
+      const itemEl = document.querySelector(`.feed-item[data-feed-id="${feedId}"]`);
+      if (itemEl) itemEl.classList.add('active');
+
+      loadArticles();
+    }
+
+    document.getElementById('pillAll').addEventListener('click', () => selectNav('all', '全部文章', SvgIcons.ai));
+    document.getElementById('pillUnread').addEventListener('click', () => selectNav('unread', '未读文章', SvgIcons.news));
+    document.getElementById('pillStarred').addEventListener('click', () => selectNav('starred', '星标收藏', SvgIcons.starFilled));
+    document.getElementById('btnLogoHome').addEventListener('click', () => selectNav('all', '全部文章', SvgIcons.ai));
+
+    // Subfilter Chips inside Stream Header
+    document.querySelectorAll('.filter-chip-group .filter-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.filter-chip-group .filter-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        currentSubFilter = chip.getAttribute('data-subfilter');
+        loadArticles();
+      });
+    });
+
+    document.getElementById('selectSortOrder').addEventListener('change', (e) => {
+      currentSortOrder = e.target.value;
+      loadArticles();
+    });
+
+    // Mark all as read
+    document.getElementById('btnMarkAllRead').addEventListener('click', async () => {
+      await fetch(`${BASE_API}/api/articles/mark-all-read`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ feed_id: activeFeedId })
+      });
+      showToast('已将当前文章全部标记为已读', 'success');
+      await loadFeeds();
+      await loadArticles();
+    });
+
+    // Refresh all feeds
+    document.getElementById('btnRefreshAll').addEventListener('click', async () => {
+      const btn = document.getElementById('btnRefreshAll');
+      btn.style.transform = 'rotate(180deg)';
+      showToast('正在从网络抓取各频道最新情报...', 'info');
+      try {
+        await fetch(`${BASE_API}/api/feeds/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        await loadFeeds();
+        await loadArticles();
+        showToast('订阅源情报刷新完成！', 'success');
+      } catch (e) {
+        showToast('刷新失败: ' + e.message, 'error');
+      } finally {
+        btn.style.transform = 'none';
+      }
+    });
+
+    document.getElementById('btnQuickSync')?.addEventListener('click', () => {
+      document.getElementById('btnRefreshAll').click();
+    });
+
+    // Expand / Collapse all categories
+    let allCatsExpanded = true;
+    document.getElementById('btnExpandAllCats').addEventListener('click', () => {
+      allCatsExpanded = !allCatsExpanded;
+      document.querySelectorAll('.cat-group').forEach(cg => {
+        cg.classList.toggle('collapsed', !allCatsExpanded);
+      });
+      document.getElementById('btnExpandAllCats').textContent = allCatsExpanded ? '折叠全部' : '展开全部';
+    });
+
+    // Top Search Input
+    let searchDebounceTimer = null;
+    elTopSearchInput.addEventListener('input', (e) => {
+      clearTimeout(searchDebounceTimer);
+      const val = e.target.value.trim();
+      elBtnSearchClear.style.display = val ? 'block' : 'none';
+      searchDebounceTimer = setTimeout(() => {
+        searchKeyword = val;
+        loadArticles();
+      }, 250);
+    });
+
+    elBtnSearchClear.addEventListener('click', () => {
+      elTopSearchInput.value = '';
+      elBtnSearchClear.style.display = 'none';
+      searchKeyword = '';
+      loadArticles();
+    });
+
+    // 16. Modals Management: Presets Discover Hub
+    async function loadPresets() {
+      try {
+        const res = await fetch(`${BASE_API}/api/presets`);
+        const data = await res.json();
+        presets = data.presets || [];
+        renderPresets();
+      } catch (e) {
+        console.error('[FeedFlow] Error loading presets:', e);
+      }
+    }
+
+    let activePresetCat = 'all';
+    let presetSearchKw = '';
+
+    function renderPresets() {
+      const grid = document.getElementById('presetCatalogGrid');
+      if (!grid) return;
+      const userFeedUrls = new Set(feeds.map(f => f.url.toLowerCase()));
+
+      let filtered = presets;
+      if (activePresetCat !== 'all') {
+        filtered = filtered.filter(p => p.category === activePresetCat);
+      }
+      if (presetSearchKw) {
+        const kw = presetSearchKw.toLowerCase();
+        filtered = filtered.filter(p => 
+          p.title.toLowerCase().includes(kw) || 
+          p.description.toLowerCase().includes(kw) || 
+          (p.tag && p.tag.toLowerCase().includes(kw))
+        );
+      }
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-dim);font-size:12px;">
+            未找到匹配的精选源
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const isSubbed = userFeedUrls.has(p.url.toLowerCase());
+        const feedSvg = getCategoryOrFeedSvg(p.category, p.title);
+        return `
+          <div class="preset-card">
+            <div class="preset-head">
+              <div class="preset-title">
+                ${feedSvg}
+                <span>${p.title}</span>
+              </div>
+              ${p.tag ? `<span class="preset-badge">${p.tag}</span>` : ''}
+            </div>
+            <div class="preset-desc">${p.description || ''}</div>
+            <div class="preset-footer">
+              <span style="font-size:10px;color:var(--text-dim);">${p.category}</span>
+              <button class="btn-preset-add ${isSubbed ? 'subscribed' : ''}" 
+                      data-url="${p.url}" 
+                      data-title="${p.title}" 
+                      data-category="${p.category}" 
+                      data-icon="rss"
+                      ${isSubbed ? 'disabled' : ''}>
+                <span class="eden-icon" style="font-size:11px;">${isSubbed ? SvgIcons.check : SvgIcons.plus}</span>
+                ${isSubbed ? '已订阅' : '一键添加'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Attach 1-Click Subscribe
+      grid.querySelectorAll('.btn-preset-add:not(.subscribed)').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const url = btn.getAttribute('data-url');
+          const title = btn.getAttribute('data-title');
+          const category = btn.getAttribute('data-category');
+          const icon = 'rss';
+
+          btn.textContent = '添加中...';
+          btn.disabled = true;
+
+          try {
+            const res = await fetch(`${BASE_API}/api/feeds`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ url, title, category, icon })
+            });
+            const data = await res.json();
+            if (data.error) {
+              showToast(data.error, 'warn');
+              btn.innerHTML = `<span class="eden-icon" style="font-size:11px;">${SvgIcons.plus}</span> 一键添加`;
+              btn.disabled = false;
+            } else {
+              btn.innerHTML = `<span class="eden-icon" style="font-size:11px;">${SvgIcons.check}</span> 已订阅`;
+              btn.classList.add('subscribed');
+              showToast(`成功订阅「${title}」！`, 'success');
+              await loadFeeds();
+              await loadArticles();
+            }
+          } catch (e) {
+            showToast('订阅失败: ' + e.message, 'error');
+            btn.innerHTML = `<span class="eden-icon" style="font-size:11px;">${SvgIcons.plus}</span> 一键添加`;
+            btn.disabled = false;
+          }
+        });
+      });
+    }
+
+    // Modal Tabs Switching
+    const tabBtnPresets = document.getElementById('tabBtnPresets');
+    const tabBtnCustom = document.getElementById('tabBtnCustom');
+    const tabContentPresets = document.getElementById('tabContentPresets');
+    const tabContentCustom = document.getElementById('tabContentCustom');
+
+    tabBtnPresets.addEventListener('click', () => {
+      tabBtnPresets.classList.add('active');
+      tabBtnCustom.classList.remove('active');
+      tabContentPresets.style.display = 'flex';
+      tabContentCustom.style.display = 'none';
+    });
+
+    tabBtnCustom.addEventListener('click', () => {
+      tabBtnCustom.classList.add('active');
+      tabBtnPresets.classList.remove('active');
+      tabContentPresets.style.display = 'none';
+      tabContentCustom.style.display = 'flex';
+    });
+
+    document.querySelectorAll('#presetCategoryFilters .preset-cat-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('#presetCategoryFilters .preset-cat-pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        activePresetCat = pill.getAttribute('data-cat');
+        renderPresets();
+      });
+    });
+
+    document.getElementById('inputSearchPresets').addEventListener('input', (e) => {
+      presetSearchKw = e.target.value.trim();
+      renderPresets();
+    });
+
+    document.getElementById('btnOpenAddModal').addEventListener('click', () => {
+      modalAdd.classList.add('show');
+      loadPresets();
+    });
+    document.getElementById('btnDiscoverHub').addEventListener('click', () => {
+      modalAdd.classList.add('show');
+      loadPresets();
+    });
+    document.getElementById('btnEmptyDiscover')?.addEventListener('click', () => {
+      modalAdd.classList.add('show');
+      loadPresets();
+    });
+
+    document.getElementById('btnCloseModalAdd').addEventListener('click', () => modalAdd.classList.remove('show'));
+    document.getElementById('btnCancelAdd').addEventListener('click', () => modalAdd.classList.remove('show'));
+
+    // Custom Add Feed Submit
+    document.getElementById('btnConfirmAdd').addEventListener('click', async () => {
+      const url = document.getElementById('urlInput').value.trim();
+      const category = document.getElementById('categorySelect').value;
+      const title = document.getElementById('titleInput').value.trim();
+      if (!url) {
+        showToast('请输入有效的 RSS 订阅链接', 'warn');
+        return;
+      }
+      const btn = document.getElementById('btnConfirmAdd');
+      btn.textContent = '正在解析...';
+      btn.disabled = true;
+      try {
+        const res = await fetch(`${BASE_API}/api/feeds`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url, category, title, icon: 'rss' })
+        });
+        const data = await res.json();
+        if (data.error) {
+          showToast(data.error, 'error');
+        } else {
+          modalAdd.classList.remove('show');
+          document.getElementById('urlInput').value = '';
+          document.getElementById('titleInput').value = '';
+          showToast(`成功添加订阅「${data.feed?.title || '新订阅源'}」！`, 'success');
+          await loadFeeds();
+          await loadArticles();
+        }
+      } catch (e) {
+        showToast('添加失败: ' + e.message, 'error');
+      } finally {
+        btn.innerHTML = `<span class="eden-icon"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span> 确认添加`;
+        btn.disabled = false;
+      }
+    });
+
+    // 17. Daily Digest Modal & VIP Token Integration
+    let isVipUnlocked = false;
+    const btnUnlockVip = document.getElementById('btnUnlockVipDigest');
+    const vipStatusText = document.getElementById('vipStatusText');
+
+    if (window.eden && typeof window.eden.login === 'function') {
+      window.eden.login().then(user => {
+        console.log('[FeedFlow] Eden Open Gateway Logged In:', user.openId, user.nickname);
+      }).catch(err => {
+        console.warn('[FeedFlow] Eden login optional info:', err);
+      });
+    }
+
+    btnUnlockVip?.addEventListener('click', async () => {
+      if (isVipUnlocked) {
+        showToast('您已解锁今日 AI 深度研报！', 'info');
+        return;
+      }
+      if (!window.eden || typeof window.eden.requestPayment !== 'function') {
+        showToast('未检测到 Eden Token 支付网关环境', 'warn');
+        return;
+      }
+      try {
+        const res = await window.eden.requestPayment({
+          amount: 20,
+          title: "解锁 FeedFlow AI 深度情报研报",
+          description: "24 小时大模型、开源技术与前沿快讯核心深度解读 (TL;DR Pro)",
+          outTradeNo: `FF_VIP_${Date.now()}`,
+          extra: { feature: "vip_digest" },
+        });
+
+        if (res && res.success) {
+          isVipUnlocked = true;
+          btnUnlockVip.innerHTML = `<span class="eden-icon"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span> 已解锁`;
+          btnUnlockVip.style.opacity = '0.8';
+          btnUnlockVip.disabled = true;
+          vipStatusText.textContent = '尊享特权：已解锁全量深度研报与趋势洞察';
+
+          const elBox = document.getElementById('digestBody');
+          const originalContent = elBox.textContent;
+          elBox.textContent = `【VIP 专属 · AI 深度行业研报速读】\n\n` +
+            originalContent +
+            `\n\n----------------------------------------\n` +
+            `【深度商业洞察与技术趋势速读 (TL;DR Pro)】\n` +
+            `1. 开放应用标准生态正在加速成型，智能体与小程序通过标准协议无缝联动；\n` +
+            `2. 大模型轻量化推理与上下文缓存大幅度降低企业级部署成本，推动应用爆发；\n` +
+            `3. 端侧受管运行时结合 Token 虚拟货币经济，开发者变现链路全面打通。\n\n` +
+            `（交易单号: ${res.orderId || res.txnId} · Token 扣费清算成功）`;
+          showToast('支付成功！已为您解锁 AI 深度研报全量速读。', 'success');
+        }
+      } catch (err) {
+        if (err.code === 'USER_CANCEL') {
+          console.log('[FeedFlow] 用户取消支付');
+        } else {
+          showToast(err.message || '支付未能完成', 'error');
+        }
+      }
+    });
+
+    async function openDailyDigest() {
+      modalDigest.classList.add('show');
+      const elBox = document.getElementById('digestBody');
+      elBox.textContent = '正在聚合生成今日情报早报...';
+      try {
+        const res = await fetch(`${BASE_API}/api/digest`);
+        const data = await res.json();
+        elBox.textContent = data.markdown || '今日暂无新简报';
+      } catch (e) {
+        elBox.textContent = '生成简报失败：' + e.message;
+      }
+    }
+
+    document.getElementById('btnOpenDigestModal').addEventListener('click', openDailyDigest);
+    document.getElementById('btnEmptyOpenDigest')?.addEventListener('click', openDailyDigest);
+    document.getElementById('btnCloseDigest').addEventListener('click', () => modalDigest.classList.remove('show'));
+    document.getElementById('btnDoneDigest').addEventListener('click', () => modalDigest.classList.remove('show'));
+    document.getElementById('btnCopyDigestText').addEventListener('click', () => {
+      safeCopy(document.getElementById('digestBody').textContent);
+      showToast('已复制早报 Markdown 到剪切板！', 'success');
+    });
+
+    // 18. Feed Edit & Manage Modal
+    function openEditFeedModal(feedId) {
+      const f = feeds.find(item => item.id === feedId);
+      if (!f) return;
+      document.getElementById('editFeedId').value = f.id;
+      document.getElementById('editFeedTitle').value = f.title;
+      document.getElementById('editFeedCategory').value = f.category || 'AI 前沿';
+      modalEditFeed.classList.add('show');
+    }
+
+    document.getElementById('btnCloseEditFeed').addEventListener('click', () => modalEditFeed.classList.remove('show'));
+    document.getElementById('btnCancelEditFeed').addEventListener('click', () => modalEditFeed.classList.remove('show'));
+
+    document.getElementById('btnSaveEditFeed').addEventListener('click', async () => {
+      const feedId = document.getElementById('editFeedId').value;
+      const title = document.getElementById('editFeedTitle').value.trim();
+      const category = document.getElementById('editFeedCategory').value;
+
+      try {
+        const res = await fetch(`${BASE_API}/api/feeds/${feedId}/update`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, category })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast('订阅源修改已保存！', 'success');
+          modalEditFeed.classList.remove('show');
+          await loadFeeds();
+          await loadArticles();
+        }
+      } catch (e) {
+        showToast('保存失败: ' + e.message, 'error');
+      }
+    });
+
+    document.getElementById('btnDeleteFeedConfirm').addEventListener('click', async () => {
+      const feedId = document.getElementById('editFeedId').value;
+      if (!confirm('确定要删除此订阅源及所属文章吗？')) return;
+      try {
+        await fetch(`${BASE_API}/api/feeds/${feedId}`, { method: 'DELETE' });
+        showToast('订阅源已删除', 'info');
+        modalEditFeed.classList.remove('show');
+        if (activeFeedId === feedId) {
+          selectNav('all', '全部文章', SvgIcons.ai);
+        } else {
+          await loadFeeds();
+          await loadArticles();
+        }
+      } catch (e) {
+        showToast('删除失败: ' + e.message, 'error');
+      }
+    });
+
+    // 19. OPML Dialog
+    document.getElementById('btnOpenOpml').addEventListener('click', () => modalOpmlDialog.classList.add('show'));
+    document.getElementById('btnCloseOpmlDialog').addEventListener('click', () => modalOpmlDialog.classList.remove('show'));
+    document.getElementById('btnExecuteExportOpml').addEventListener('click', () => {
+      window.open(`${BASE_API}/api/opml/export`, '_blank');
+      showToast('正在导出 OPML 文件...', 'info');
+    });
+    document.getElementById('btnExecuteImportOpml').addEventListener('click', async () => {
+      const xml = document.getElementById('opmlTextarea').value.trim();
+      if (!xml) return showToast('请先粘贴 OPML XML 文本', 'warn');
+      try {
+        const res = await fetch(`${BASE_API}/api/opml/import`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ opml: xml })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`成功导入 ${data.imported_count} 个订阅源！`, 'success');
+          modalOpmlDialog.classList.remove('show');
+          loadFeeds();
+          loadArticles();
+        } else {
+          showToast(data.error || '导入失败', 'error');
+        }
+      } catch (e) {
+        showToast('导入失败: ' + e.message, 'error');
+      }
+    });
+
+    // Modal Backdrop close
+    [modalAdd, modalDigest, modalOpmlDialog, modalEditFeed].forEach(modal => {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.remove('show');
+      });
+    });
+
+    // 20. Keyboard Shortcuts Listener
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        elTopSearchInput.focus();
+      } else if (e.key === 'j' || e.key === 'ArrowDown') {
+        const idx = articles.findIndex(a => selectedArticle && a.id === selectedArticle.id);
+        if (idx < articles.length - 1) openArticle(articles[idx + 1].id);
+        else if (articles.length > 0 && !selectedArticle) openArticle(articles[0].id);
+      } else if (e.key === 'k' || e.key === 'ArrowUp') {
+        const idx = articles.findIndex(a => selectedArticle && a.id === selectedArticle.id);
+        if (idx > 0) openArticle(articles[idx - 1].id);
+      } else if (e.key === 's' && selectedArticle) {
+        toggleStar(selectedArticle.id);
+      } else if (e.key === 'm' && selectedArticle) {
+        document.getElementById('btnToggleArticleReadState').click();
+      } else if (e.key === 'Escape') {
+        [modalAdd, modalDigest, modalOpmlDialog, modalEditFeed].forEach(m => m.classList.remove('show'));
+        if (document.body.classList.contains('focus-reading-mode')) {
+          document.getElementById('btnView3Col').click();
+        }
+      }
+    });
+
+    // 21. Initialization
+    loadFeeds();
+    loadArticles();
+  })();
+  </script>
+</body>
+</html>

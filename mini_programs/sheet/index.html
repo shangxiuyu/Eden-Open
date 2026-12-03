@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Excel - 工业级电子表格工作台</title>
+  
+  <!-- Fully Offline Local Industrial Spreadsheet Engine with Chinese Language Pack -->
+  <link rel="stylesheet" href="./static/xspreadsheet.css" />
+  <script src="./static/xlsx.full.min.js"></script>
+  <script src="./static/xspreadsheet.js"></script>
+  <script src="./static/zh-cn.js"></script>
+  
+  <style>
+    :root, body.theme-light {
+      --bg-main: #f8fafc;
+      --bg-surface: #ffffff;
+      --border-color: #cbd5e1;
+      --border-light: #e2e8f0;
+      --excel-green: #107c41;
+      --excel-green-hover: #0b5c30;
+      --excel-green-light: #f0fdf4;
+      --sheet-green: #107c41;
+      --sheet-green-hover: #0b5c30;
+      --sheet-green-light: #f0fdf4;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --card-hover-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+      --preview-bg: #f8fafc;
+      --preview-border: #edf2f7;
+      --preview-text: #64748b;
+      --input-bg: #ffffff;
+      --input-border: #cbd5e1;
+      --input-text: #1e293b;
+      --tab-bg: #f8fafc;
+      --tab-active-bg: #ffffff;
+      --tab-border: #e2e8f0;
+      --tab-text: #64748b;
+      --btn-bg: #ffffff;
+      --btn-border: #cbd5e1;
+      --btn-text: #1e293b;
+      --btn-hover-bg: #f8fafc;
+      --badge-bg: #e2e8f0;
+      --badge-text: #475569;
+      --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    body.theme-dark {
+      --bg-main: #09090b;
+      --bg-surface: #121215;
+      --border-color: rgba(255, 255, 255, 0.08);
+      --border-light: rgba(255, 255, 255, 0.04);
+      --excel-green: #10b981;
+      --excel-green-hover: #34d399;
+      --excel-green-light: rgba(16, 185, 129, 0.15);
+      --sheet-green: #10b981;
+      --sheet-green-hover: #059669;
+      --sheet-green-light: rgba(16, 185, 129, 0.15);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --card-bg: #121215;
+      --card-border: rgba(255, 255, 255, 0.08);
+      --card-hover-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      --preview-bg: #18181c;
+      --preview-border: rgba(255, 255, 255, 0.06);
+      --preview-text: #94a3b8;
+      --input-bg: #141418;
+      --input-border: rgba(255, 255, 255, 0.1);
+      --input-text: #f8fafc;
+      --tab-bg: #141418;
+      --tab-active-bg: #1c1c22;
+      --tab-border: rgba(255, 255, 255, 0.08);
+      --tab-text: #94a3b8;
+      --btn-bg: #18181c;
+      --btn-border: rgba(255, 255, 255, 0.1);
+      --btn-text: #f8fafc;
+      --btn-hover-bg: #222228;
+      --badge-bg: rgba(255, 255, 255, 0.08);
+      --badge-text: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-family);
+      background: var(--bg-main);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .svg-icon {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    /* Common Top Nav */
+    header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      height: 48px;
+      min-height: 48px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+      z-index: 20;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    header::-webkit-scrollbar { display: none; }
+
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-main);
+      cursor: pointer;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .brand-section svg { width: 22px; height: 22px; }
+
+    .back-home-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--btn-bg);
+      color: var(--btn-text);
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border-color);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .back-home-btn:hover { background: var(--btn-hover-bg); }
+
+    .doc-tabs-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      flex: 1;
+      max-width: 45%;
+      scrollbar-width: none;
+      flex-shrink: 1;
+      min-width: 0;
+    }
+    .doc-tabs-wrapper::-webkit-scrollbar { display: none; }
+
+    .doc-tab {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--tab-bg);
+      font-size: 12px;
+      color: var(--tab-text);
+      cursor: pointer;
+      white-space: nowrap;
+      border: 1px solid var(--tab-border);
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+      position: relative;
+    }
+    .doc-tab:hover { background: var(--btn-hover-bg); color: var(--text-main); }
+    .doc-tab.active {
+      background: var(--tab-active-bg);
+      color: var(--sheet-green);
+      border-color: var(--sheet-green);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(16, 124, 65, 0.2);
+    }
+    .doc-tab .tab-title-text {
+      max-width: 140px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .doc-tab-rename-input {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1.5px solid var(--excel-green);
+      outline: none;
+      background: var(--input-bg);
+      color: var(--input-text);
+      width: 130px;
+      box-shadow: 0 0 0 2px rgba(16, 124, 65, 0.25);
+      font-family: inherit;
+    }
+    .doc-tab .close-btn {
+      opacity: 0.4;
+      margin-left: 4px;
+      font-size: 12px;
+      padding: 1px 3px;
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .doc-tab:hover .close-btn { opacity: 0.8; }
+    .doc-tab .close-btn:hover { background: rgba(239, 68, 68, 0.15); opacity: 1; color: #ef4444; }
+
+    /* Tab Right-Click Context Menu */
+    .tab-context-menu {
+      position: fixed;
+      z-index: 100000;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 5px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+      min-width: 150px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      user-select: none;
+      backdrop-filter: blur(8px);
+    }
+    body.theme-dark .tab-context-menu {
+      box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.6), 0 8px 12px -6px rgba(0, 0, 0, 0.4);
+    }
+    .tab-context-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-main);
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .tab-context-item:hover {
+      background: var(--btn-hover-bg);
+    }
+    .tab-context-item.danger {
+      color: #ef4444;
+    }
+    .tab-context-item.danger:hover {
+      background: rgba(239, 68, 68, 0.12);
+    }
+    .tab-context-divider {
+      height: 1px;
+      background: var(--border-color);
+      margin: 3px 0;
+    }
+
+    .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 500;
+      border-radius: 6px;
+      border: 1px solid var(--btn-border);
+      background: var(--btn-bg);
+      color: var(--btn-text);
+      cursor: pointer;
+      transition: all 0.12s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn:hover { background: var(--btn-hover-bg); border-color: var(--border-color); }
+    .btn-green { background: var(--sheet-green); color: #ffffff !important; border-color: var(--sheet-green); }
+    .btn-green:hover { background: var(--sheet-green-hover); border-color: var(--sheet-green-hover); }
+
+    .theme-toggle-btn {
+      padding: 4px 8px;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Clean Dashboard Home View */
+    .home-view {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      background: var(--bg-main);
+      transition: background-color 0.2s ease;
+    }
+
+    .home-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .home-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .home-title .badge {
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .search-input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input-wrapper .search-icon {
+      position: absolute;
+      left: 10px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      padding: 6px 14px 6px 32px;
+      font-size: 12px;
+      border: 1px solid var(--input-border);
+      border-radius: 6px;
+      outline: none;
+      width: 240px;
+      background: var(--input-bg);
+      color: var(--input-text);
+      transition: all 0.15s ease;
+    }
+    .search-input:focus { border-color: var(--excel-green); box-shadow: 0 0 0 2px var(--excel-green-light); }
+
+    .docs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+
+    .new-blank-card {
+      background: var(--card-bg);
+      border: 2px dashed var(--border-color);
+      border-radius: 10px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 8px;
+      cursor: pointer;
+      min-height: 140px;
+      transition: all 0.2s ease;
+    }
+    .new-blank-card:hover {
+      border-color: var(--excel-green);
+      background: var(--excel-green-light);
+      transform: translateY(-2px);
+    }
+    .new-blank-card .plus-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--preview-bg);
+      color: var(--excel-green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+    .new-blank-card:hover .plus-icon {
+      background: var(--excel-green);
+      color: #ffffff;
+      transform: scale(1.06);
+    }
+
+    .doc-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+      min-height: 140px;
+      transition: all 0.2s ease;
+      position: relative;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .doc-card:hover {
+      border-color: var(--excel-green);
+      transform: translateY(-2px);
+      box-shadow: var(--card-hover-shadow);
+    }
+
+    .doc-card-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .doc-card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    .doc-card-preview {
+      background: var(--preview-bg);
+      border: 1px solid var(--preview-border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      flex: 1;
+      font-size: 11px;
+      color: var(--preview-text);
+      overflow: hidden;
+      line-height: 1.4;
+    }
+
+    .doc-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: auto;
+    }
+
+    .doc-card-del {
+      opacity: 0.5;
+      padding: 3px 6px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+    }
+    .doc-card-del:hover { opacity: 1; color: #ef4444; background: rgba(239, 68, 68, 0.15); }
+
+    /* Industrial Spreadsheet Canvas Container */
+    .editor-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg-surface);
+      position: relative;
+    }
+
+    #xspreadsheet-container {
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .x-spreadsheet-toolbar {
+      background: var(--bg-surface) !important;
+      border-bottom: 1px solid var(--border-color) !important;
+      padding: 2px 8px !important;
+    }
+    .x-spreadsheet-bottombar {
+      background: var(--bg-main) !important;
+      border-top: 1px solid var(--border-color) !important;
+    }
+
+    /* Dark mode deep styling for x-spreadsheet components (Eden Calendar Inspired) */
+    body.theme-dark .editor-view {
+      background: #09090b;
+    }
+    body.theme-dark .x-spreadsheet {
+      background: #09090b;
+      color: #f8fafc;
+    }
+    body.theme-dark .x-spreadsheet-sheet {
+      background: #09090b;
+    }
+    body.theme-dark .x-spreadsheet-toolbar {
+      background: #121215 !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+    body.theme-dark .x-spreadsheet-toolbar-btn {
+      color: #e2e8f0;
+    }
+    body.theme-dark .x-spreadsheet-toolbar-btn:hover,
+    body.theme-dark .x-spreadsheet-toolbar-btn.active {
+      background-color: #222228 !important;
+      color: #ffffff !important;
+    }
+    body.theme-dark .x-spreadsheet-toolbar-divider {
+      border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+    body.theme-dark .x-spreadsheet-icon-img {
+      filter: invert(0.88) hue-rotate(180deg);
+    }
+    body.theme-dark .x-spreadsheet-bottombar {
+      background: #09090b !important;
+      border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+    body.theme-dark .x-spreadsheet-bottombar .x-spreadsheet-menu > li {
+      background: #141418 !important;
+      color: #94a3b8 !important;
+      border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+    body.theme-dark .x-spreadsheet-bottombar .x-spreadsheet-menu > li:hover {
+      background: #222228 !important;
+      color: #f8fafc !important;
+    }
+    body.theme-dark .x-spreadsheet-bottombar .x-spreadsheet-menu > li.active {
+      background-color: #18181c !important;
+      color: #10b981 !important;
+      border-top: 2px solid #10b981 !important;
+      box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.4);
+    }
+    body.theme-dark .x-spreadsheet-menu,
+    body.theme-dark .x-spreadsheet-dropdown {
+      background: #18181c !important;
+      border: 1px solid rgba(255, 255, 255, 0.1) !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6) !important;
+      color: #f1f5f9 !important;
+    }
+    body.theme-dark .x-spreadsheet-item:hover,
+    body.theme-dark .x-spreadsheet-menu-item:hover {
+      background-color: #222228 !important;
+      color: #ffffff !important;
+    }
+    body.theme-dark .x-spreadsheet-color-palette table,
+    body.theme-dark .x-spreadsheet-border-palette table {
+      background: #18181c !important;
+    }
+    body.theme-dark .x-spreadsheet-editor {
+      background: #141418 !important;
+      color: #f8fafc !important;
+      border: 2px solid var(--excel-green) !important;
+    }
+    body.theme-dark .x-spreadsheet-editor textarea {
+      color: #f8fafc !important;
+      background: transparent !important;
+    }
+    body.theme-dark .x-spreadsheet-resizer {
+      background: #10b981 !important;
+    }
+    body.theme-dark .x-spreadsheet-scrollbar {
+      background: #09090b !important;
+    }
+
+    .drag-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(16, 185, 129, 0.12);
+      border: 3px dashed var(--sheet-green);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--sheet-green);
+      z-index: 1000;
+      backdrop-filter: blur(3px);
+      pointer-events: none;
+    }
+    .drag-overlay.active { display: flex; }
+    #hiddenFileInput { display: none; }
+
+    /* Theme toast notification */
+    .theme-toast {
+      position: fixed;
+      top: 56px;
+      right: 16px;
+      background: rgba(15, 23, 42, 0.9);
+      color: #ffffff;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+      z-index: 9999;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid rgba(255,255,255,0.1);
+      backdrop-filter: blur(8px);
+    }
+    body.theme-dark .theme-toast {
+      background: rgba(18, 18, 21, 0.95);
+      color: #f8fafc;
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    .theme-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Responsive Media Queries */
+    @media (max-width: 768px) {
+      header { padding: 0 10px; }
+      .doc-tabs-wrapper { max-width: 30%; }
+      .home-view { padding: 16px 14px; }
+      .home-top-bar { flex-direction: column; align-items: stretch; gap: 10px; }
+      .search-input { width: 100%; }
+      .docs-grid { grid-template-columns: 1fr; }
+      .btn span:not(.theme-icon) { display: none; }
+      .btn { padding: 5px 8px; }
+      .btn-green span { display: inline; }
+      .theme-toggle-btn span#themeToggleText { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Theme Toast Notification -->
+  <div class="theme-toast" id="themeToast">已切换主题</div>
+
+  <!-- Tab Context Menu -->
+  <div class="tab-context-menu" id="tabContextMenu">
+    <div class="tab-context-item" id="ctxMenuRename" onclick="handleCtxRename()">
+      <svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span>重命名工作簿 (Enter)</span>
+    </div>
+    <div class="tab-context-item" id="ctxMenuDuplicate" onclick="handleCtxDuplicate()">
+      <svg class="svg-icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span>创建副本</span>
+    </div>
+    <div class="tab-context-item" id="ctxMenuExport" onclick="handleCtxExport()">
+      <svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>导出 .xlsx</span>
+    </div>
+    <div class="tab-context-divider"></div>
+    <div class="tab-context-item danger" id="ctxMenuDelete" onclick="handleCtxDelete()">
+      <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      <span>删除该工作簿</span>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header>
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <button class="back-home-btn" id="btnBackHome" onclick="switchView('home')" style="display: none;">
+        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        <span>全部工作簿</span>
+      </button>
+
+      <div class="brand-section" onclick="switchView('home')">
+        <svg viewBox="0 0 48 48">
+          <rect x="4" y="6" width="40" height="36" rx="8" fill="#107c41"/>
+          <rect x="10" y="12" width="28" height="24" rx="4" fill="#ffffff"/>
+          <line x1="10" y1="20" x2="38" y2="20" stroke="#107c41" stroke-width="1.5"/>
+          <line x1="10" y1="28" x2="38" y2="28" stroke="#107c41" stroke-width="1.5"/>
+          <line x1="19" y1="12" x2="19" y2="36" stroke="#107c41" stroke-width="1.5"/>
+          <line x1="29" y1="12" x2="29" y2="36" stroke="#107c41" stroke-width="1.5"/>
+        </svg>
+        <span>Excel</span>
+      </div>
+    </div>
+
+    <!-- Active Spreadsheet Tabs (Only visible in editor mode) -->
+    <div class="doc-tabs-wrapper" id="docTabsContainer" style="display: none;"></div>
+
+    <!-- Right Header Actions -->
+    <div class="header-actions">
+      <!-- Theme Mode Toggle Button -->
+      <button class="btn theme-toggle-btn" id="btnThemeToggle" onclick="cycleThemeMode()" title="外观模式: 跟随系统 · 点击切换">
+        <span id="themeToggleIcon" class="theme-icon">🖥️</span>
+        <span id="themeToggleText">系统</span>
+      </button>
+
+      <button class="btn" onclick="triggerOpenLocalFile()">
+        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <span>打开本地表格</span>
+      </button>
+      <button class="btn btn-green" onclick="createNewSheetDoc()">
+        <svg class="svg-icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span>新建表格</span>
+      </button>
+      <button class="btn" id="btnExportTop" onclick="exportOfficeFile()" style="display: none;">
+        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>导出 .xlsx</span>
+      </button>
+      <input type="file" id="hiddenFileInput" accept=".xlsx,.xls,.csv" onchange="handleFilePicked(event)" />
+    </div>
+  </header>
+
+  <!-- ============================================================= -->
+  <!-- 1. DASHBOARD HOME VIEW                                        -->
+  <!-- ============================================================= -->
+  <div class="home-view" id="homeView">
+    <div class="home-top-bar">
+      <div class="home-title">
+        <span>我的工作簿表格</span>
+        <span class="badge" id="docCountBadge">0</span>
+      </div>
+      <div class="search-input-wrapper">
+        <svg class="svg-icon search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="homeSearchInput" class="search-input" placeholder="搜索表格名称..." oninput="filterHomeCards(this.value)" />
+      </div>
+    </div>
+
+    <div class="docs-grid" id="docsCardGrid"></div>
+  </div>
+
+  <!-- ============================================================= -->
+  <!-- 2. INDUSTRIAL SPREADSHEET CANVAS VIEW                         -->
+  <!-- ============================================================= -->
+  <div class="editor-view" id="editorView" style="display: none;">
+    <div class="drag-overlay" id="dragOverlay">释放鼠标，立即在本地解析并打开 Excel 表格...</div>
+    <div id="xspreadsheet-container"></div>
+  </div>
+
+  <script>
+    let currentView = 'home';
+    let allDocuments = [];
+    let activeDoc = null;
+    let spreadsheetInstance = null;
+    let pollInterval = null;
+
+    const pathParts = window.location.pathname.split('/').filter(Boolean);
+    const APP_ID = (pathParts[0] === 'mp' || pathParts[0] === 'mp-api') ? (pathParts[1] || 'sheet') : 'sheet';
+    const API_BASE = window.location.pathname.startsWith('/mp') || window.location.pathname.startsWith('/mp-api')
+      ? `/mp-api/${APP_ID}`
+      : (window.location.port === "3100" || window.location.port === "5173" || window.location.port === "8000" ? `/mp-api/${APP_ID}` : "");
+
+    const STORAGE_KEY = 'ahub_office_sheet_docs';
+
+    function getLocalCachedDocs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) { return []; }
+    }
+
+    function saveLocalCachedDocs(docs) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(docs));
+      } catch (e) {}
+    }
+
+    // -------------------------------------------------------------
+    // Eden Theme Manager (跟随系统 / 极简浅色 / 深邃暗黑 三态管理引擎)
+    // -------------------------------------------------------------
+    const THEME_STORAGE_KEY = 'ahub_excel_theme_pref';
+    let themePref = localStorage.getItem(THEME_STORAGE_KEY) || 'system'; // 'system' | 'light' | 'dark'
+
+    function getSystemIsDark() {
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
+    function applyTheme() {
+      const isDark = themePref === 'system' ? getSystemIsDark() : themePref === 'dark';
+
+      if (isDark) {
+        document.body.classList.add('theme-dark');
+        document.body.classList.remove('theme-light');
+      } else {
+        document.body.classList.add('theme-light');
+        document.body.classList.remove('theme-dark');
+      }
+
+      const iconEl = document.getElementById('themeToggleIcon');
+      const textEl = document.getElementById('themeToggleText');
+      const btn = document.getElementById('btnThemeToggle');
+
+      if (themePref === 'system') {
+        if (iconEl) iconEl.innerText = '🖥️';
+        if (textEl) textEl.innerText = '系统';
+        if (btn) btn.title = `外观: 跟随系统 (${isDark ? '当前暗色' : '当前浅色'}) · 点击切换`;
+      } else if (themePref === 'light') {
+        if (iconEl) iconEl.innerText = '☀️';
+        if (textEl) textEl.innerText = '浅色';
+        if (btn) btn.title = '外观: 极简浅色 · 点击切换';
+      } else {
+        if (iconEl) iconEl.innerText = '🌙';
+        if (textEl) textEl.innerText = '深色';
+        if (btn) btn.title = '外观: 深邃暗黑 · 点击切换';
+      }
+
+      // 如果当前正在编辑表格，立即重绘以应用最新主题色彩
+      if (currentView === 'editor' && activeDoc && spreadsheetInstance) {
+        initOrUpdateSpreadsheet(activeDoc);
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('themeToast');
+      if (!toast) return;
+      toast.innerText = msg;
+      toast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2000);
+    }
+
+    function cycleThemeMode() {
+      if (themePref === 'system') {
+        themePref = 'light';
+        showToast('已切换至「极简浅色」模式 ☀️');
+      } else if (themePref === 'light') {
+        themePref = 'dark';
+        showToast('已切换至「深邃暗黑」模式 🌙');
+      } else {
+        themePref = 'system';
+        const isSysDark = getSystemIsDark();
+        showToast(`已切换至「跟随系统」模式 🖥️ (${isSysDark ? '暗色' : '浅色'})`);
+      }
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, themePref);
+      } catch (e) {}
+      applyTheme();
+    }
+
+    // 监听操作系统深浅模式动态变化
+    if (window.matchMedia) {
+      const mql = window.matchMedia('(prefers-color-scheme: dark)');
+      const handleSysThemeChange = () => {
+        if (themePref === 'system') {
+          applyTheme();
+        }
+      };
+      if (mql.addEventListener) {
+        mql.addEventListener('change', handleSysThemeChange);
+      } else if (mql.addListener) {
+        mql.addListener(handleSysThemeChange);
+      }
+    }
+
+    // 初始化时立即执行一次主题应用以防闪烁
+    applyTheme();
+
+    window.addEventListener("DOMContentLoaded", () => {
+      // 0. Apply Theme
+      applyTheme();
+
+      // 1. Instantly render from local cache to eliminate blank screen
+      allDocuments = getLocalCachedDocs();
+      if (allDocuments.length === 0) {
+        // Default initial demo doc if empty
+        const initialDoc = {
+          id: "sheet_init_1",
+          title: "经营业绩分析表.xlsx",
+          type: "sheet",
+          version: 1,
+          updated_at: Math.floor(Date.now() / 1000),
+          sheets: [
+            {
+              name: "Sheet1",
+              data: [
+                ["指标项", "Q1实际", "Q2目标", "增长率"],
+                ["营业收入", "1200", "1500", "25%"],
+                ["净利润", "300", "400", "33%"]
+              ],
+              merges: []
+            }
+          ],
+          summary: "包含核心营收、利润与增长指标分析。"
+        };
+        allDocuments = [initialDoc];
+        saveLocalCachedDocs(allDocuments);
+      }
+      renderHomeCards(allDocuments);
+
+      // 2. Fetch from backend and sync
+      fetchDocumentsList();
+      bindDragAndDrop();
+      startRealtimePolling();
+    });
+
+    function switchView(mode) {
+      currentView = mode;
+      const homeView = document.getElementById("homeView");
+      const editorView = document.getElementById("editorView");
+      const btnBackHome = document.getElementById("btnBackHome");
+      const btnExportTop = document.getElementById("btnExportTop");
+      const docTabs = document.getElementById("docTabsContainer");
+
+      if (mode === 'home') {
+        homeView.style.display = "flex";
+        editorView.style.display = "none";
+        btnBackHome.style.display = "none";
+        btnExportTop.style.display = "none";
+        docTabs.style.display = "none";
+        renderHomeCards(allDocuments);
+      } else {
+        homeView.style.display = "none";
+        editorView.style.display = "flex";
+        btnBackHome.style.display = "inline-flex";
+        btnExportTop.style.display = "inline-flex";
+        docTabs.style.display = "flex";
+        if (activeDoc) {
+          initOrUpdateSpreadsheet(activeDoc);
+        }
+      }
+    }
+
+    function renderHomeCards(docs) {
+      const grid = document.getElementById("docsCardGrid");
+      const badge = document.getElementById("docCountBadge");
+      const validDocs = Array.isArray(docs) ? docs : [];
+      if (badge) badge.innerText = validDocs.length;
+      if (!grid) return;
+      grid.innerHTML = "";
+
+      // 1. First Card: Always Present New Blank Card
+      const newCard = document.createElement("div");
+      newCard.className = "new-blank-card";
+      newCard.innerHTML = `
+        <div class="plus-icon">
+          <svg class="svg-icon" style="width:20px;height:20px;" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </div>
+        <div style="font-weight:600; font-size:13px; color:var(--text-main);">新建空白表格</div>
+        <div style="font-size:11px; color:var(--text-muted);">支持400+公式、合并单元格与拖拽</div>
+      `;
+      newCard.onclick = () => createNewSheetDoc();
+      grid.appendChild(newCard);
+
+      // 2. Existing Documents
+      validDocs.forEach(doc => {
+        const card = document.createElement("div");
+        card.className = "doc-card";
+        const dateStr = doc.updated_at ? new Date(doc.updated_at * 1000).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '刚刚';
+        card.innerHTML = `
+          <div class="doc-card-header">
+            <svg class="svg-icon" style="width:18px;height:18px;color:var(--sheet-green);" viewBox="0 0 24 24">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/>
+            </svg>
+            <span class="doc-card-title">${escapeHtml(doc.title)}</span>
+          </div>
+          <div class="doc-card-preview">
+            ${escapeHtml(doc.summary || "包含多个工作表与公式计算数据，点击即可打开并在线编辑。")}
+          </div>
+          <div class="doc-card-footer">
+            <span style="display:inline-flex;align-items:center;gap:4px;">
+              <svg class="svg-icon" style="width:12px;height:12px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>${dateStr}</span>
+            </span>
+            <span class="doc-card-del" onclick="event.stopPropagation(); deleteDocumentById('${doc.id}')" title="删除该表格">
+              <svg class="svg-icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </span>
+          </div>
+        `;
+        card.onclick = () => {
+          loadDocumentById(doc.id);
+          switchView('editor');
+        };
+        grid.appendChild(card);
+      });
+    }
+
+    function filterHomeCards(keyword) {
+      const filtered = allDocuments.filter(d => (d.title || "").toLowerCase().includes(keyword.toLowerCase()));
+      renderHomeCards(filtered);
+    }
+
+    // -------------------------------------------------------------
+    // Industrial Spreadsheet Engine Bridge
+    // -------------------------------------------------------------
+    function initOrUpdateSpreadsheet(doc) {
+      const container = document.getElementById("xspreadsheet-container");
+      if (!container || !window.x_spreadsheet) return;
+
+      // Enable Chinese Locale
+      if (typeof window.x_spreadsheet.locale === 'function') {
+        window.x_spreadsheet.locale('zh-cn');
+      }
+
+      container.innerHTML = "";
+      const xsData = convertAoaToXSpreadsheetData(doc);
+
+      spreadsheetInstance = window.x_spreadsheet("#xspreadsheet-container", {
+        mode: 'edit',
+        showToolbar: true,
+        showGrid: true,
+        showContextmenu: true,
+        view: {
+          height: () => container.clientHeight,
+          width: () => container.clientWidth
+        },
+        row: {
+          len: 50,
+          height: 25
+        },
+        col: {
+          len: 26,
+          width: 100,
+          indexWidth: 45,
+          minWidth: 60
+        }
+      }).loadData(xsData);
+
+      spreadsheetInstance.change(() => {
+        const fullData = spreadsheetInstance.getData();
+        syncXSpreadsheetToDoc(fullData);
+      });
+    }
+
+    function convertAoaToXSpreadsheetData(doc) {
+      if (!doc.sheets || doc.sheets.length === 0) {
+        doc.sheets = [{ name: "Sheet1", data: [["", "", ""], ["", "", ""]], merges: [] }];
+      }
+
+      return doc.sheets.map(sh => {
+        const rows = {};
+        const matrix = sh.data || [];
+        for (let r = 0; r < matrix.length; r++) {
+          const rowData = matrix[r] || [];
+          let hasCell = false;
+          const rowObj = { cells: {} };
+          for (let c = 0; c < rowData.length; c++) {
+            const val = rowData[c];
+            if (val !== undefined && val !== null && val !== "") {
+              rowObj.cells[c] = { text: val.toString() };
+              hasCell = true;
+            }
+          }
+          if (hasCell) {
+            rows[r] = rowObj;
+          }
+        }
+
+        const merges = (sh.merges || []).map(m => {
+          if (typeof m === 'string') return m;
+          if (!m || !m.s || !m.e) return null;
+          const r1 = Math.min(m.s.r, m.e.r);
+          const r2 = Math.max(m.s.r, m.e.r);
+          const c1 = Math.min(m.s.c, m.e.c);
+          const c2 = Math.max(m.s.c, m.e.c);
+          return `${getColName(c1)}${r1 + 1}:${getColName(c2)}${r2 + 1}`;
+        }).filter(Boolean);
+
+        return {
+          name: sh.name || "Sheet1",
+          rows: rows,
+          merges: merges
+        };
+      });
+    }
+
+    let syncDebounce = null;
+    function syncXSpreadsheetToDoc(xsData) {
+      if (syncDebounce) clearTimeout(syncDebounce);
+      syncDebounce = setTimeout(() => {
+        if (!activeDoc || !Array.isArray(xsData)) return;
+        const newSheets = xsData.map(sh => {
+          const matrix = [];
+          const rows = sh.rows || {};
+          Object.keys(rows).forEach(rKey => {
+            const rIdx = parseInt(rKey);
+            if (isNaN(rIdx)) return;
+            const cells = rows[rKey].cells || {};
+            Object.keys(cells).forEach(cKey => {
+              const cIdx = parseInt(cKey);
+              if (isNaN(cIdx)) return;
+              while (matrix.length <= rIdx) matrix.push([]);
+              while (matrix[rIdx].length <= cIdx) matrix[rIdx].push("");
+              const cellVal = cells[cKey].text !== undefined ? cells[cKey].text : (cells[cKey].value !== undefined ? cells[cKey].value : "");
+              matrix[rIdx][cIdx] = cellVal.toString();
+            });
+          });
+
+          const rawMerges = sh.merges || [];
+          const merges = [];
+          rawMerges.forEach(mStr => {
+            if (typeof mStr === 'string') {
+              const parts = mStr.split(':');
+              if (parts.length === 2) {
+                const p1 = parseCellAddress(parts[0]);
+                const p2 = parseCellAddress(parts[1]);
+                if (p1 && p2) merges.push({ s: p1, e: p2 });
+              }
+            }
+          });
+
+          return {
+            name: sh.name || "Sheet1",
+            data: matrix,
+            merges: merges
+          };
+        });
+
+        activeDoc.sheets = newSheets;
+        syncDocumentToServer();
+      }, 400);
+    }
+
+    function parseCellAddress(addr) {
+      const match = addr.match(/^([A-Z]+)(\d+)$/);
+      if (!match) return null;
+      return { r: parseInt(match[2]) - 1, c: colNameToIndex(match[1]) };
+    }
+
+    function startRealtimePolling() {
+      if (pollInterval) clearInterval(pollInterval);
+      pollInterval = setInterval(async () => {
+        if (!activeDoc || currentView !== 'editor') return;
+        try {
+          const res = await fetch(`${API_BASE}/api/active`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.document && data.document.id === activeDoc.id && data.document.version > activeDoc.version) {
+              activeDoc = data.document;
+              initOrUpdateSpreadsheet(activeDoc);
+            }
+          }
+        } catch (e) {}
+      }, 2500);
+    }
+
+    async function fetchDocumentsList() {
+      try {
+        const res = await fetch(`${API_BASE}/api/documents`);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.documents) && data.documents.length > 0) {
+            allDocuments = data.documents;
+            saveLocalCachedDocs(allDocuments);
+            renderHomeCards(allDocuments);
+            renderTopTabs(allDocuments, data.active_doc_id || allDocuments[0].id);
+            const targetId = data.active_doc_id || allDocuments[0].id;
+            loadDocumentById(targetId, false);
+          }
+        }
+      } catch (e) {}
+    }
+
+    let contextMenuDocId = null;
+
+    function renderTopTabs(docs, activeId) {
+      const container = document.getElementById("docTabsContainer");
+      if (!container) return;
+      container.innerHTML = "";
+      docs.forEach(doc => {
+        const tab = document.createElement("div");
+        tab.className = `doc-tab ${doc.id === activeId ? 'active' : ''}`;
+        tab.setAttribute("data-doc-id", doc.id);
+        tab.innerHTML = `
+          <svg class="svg-icon" style="width:14px;height:14px;color:#107c41;flex-shrink:0;" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="tab-title-text" title="双击重命名 · 右键更多操作">${escapeHtml(doc.title)}</span>
+          <span class="close-btn" onclick="event.stopPropagation(); deleteDocumentById('${doc.id}')" title="关闭/删除工作簿">✕</span>
+        `;
+
+        // 单击切换当前活跃表格
+        tab.onclick = (e) => {
+          if (tab.querySelector('.doc-tab-rename-input')) return;
+          loadDocumentById(doc.id);
+          switchView('editor');
+        };
+
+        // 双击重命名
+        tab.ondblclick = (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          startTabRename(doc.id, tab);
+        };
+
+        // 右键上下文菜单
+        tab.oncontextmenu = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          showTabContextMenu(e, doc.id);
+        };
+
+        container.appendChild(tab);
+      });
+    }
+
+    // 启动就地内嵌重命名模式
+    function startTabRename(docId, tabEl) {
+      if (!tabEl) {
+        tabEl = document.querySelector(`.doc-tab[data-doc-id="${docId}"]`);
+      }
+      if (!tabEl) return;
+      if (tabEl.querySelector('.doc-tab-rename-input')) return;
+
+      const titleSpan = tabEl.querySelector('.tab-title-text');
+      const doc = allDocuments.find(d => d.id === docId);
+      if (!doc || !titleSpan) return;
+
+      const rawTitle = doc.title || "未命名表格.xlsx";
+      titleSpan.style.display = 'none';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'doc-tab-rename-input';
+      input.value = rawTitle;
+      titleSpan.parentNode.insertBefore(input, titleSpan.nextSibling);
+      input.focus();
+
+      // 默认选中文件名主干（不含 .xlsx 扩展名）
+      const dotIdx = rawTitle.lastIndexOf('.');
+      if (dotIdx > 0) {
+        input.setSelectionRange(0, dotIdx);
+      } else {
+        input.select();
+      }
+
+      let isFinished = false;
+      const finishRename = async (commit = true) => {
+        if (isFinished) return;
+        isFinished = true;
+
+        if (commit) {
+          let newName = input.value.trim();
+          if (newName && newName !== rawTitle) {
+            // 如无后缀名，自动追加 .xlsx
+            if (!/\.[a-zA-Z0-9]+$/.test(newName)) {
+              newName += '.xlsx';
+            }
+            doc.title = newName;
+            doc.updated_at = Math.floor(Date.now() / 1000);
+
+            if (activeDoc && activeDoc.id === docId) {
+              activeDoc.title = newName;
+            }
+
+            saveLocalCachedDocs(allDocuments);
+            renderHomeCards(allDocuments);
+            showToast(`表格已重命名为「${newName}」 ✏️`);
+
+            // 后端同步
+            try {
+              await fetch(`${API_BASE}/api/documents/${docId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(doc)
+              });
+            } catch (e) {}
+          }
+        }
+
+        renderTopTabs(allDocuments, activeDoc ? activeDoc.id : docId);
+      };
+
+      input.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          finishRename(true);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          finishRename(false);
+        }
+      };
+
+      input.onblur = () => {
+        finishRename(true);
+      };
+    }
+
+    // 右键上下文菜单
+    function showTabContextMenu(e, docId) {
+      contextMenuDocId = docId;
+      const menu = document.getElementById("tabContextMenu");
+      if (!menu) return;
+
+      menu.style.display = "flex";
+      const x = Math.min(e.clientX, window.innerWidth - 170);
+      const y = Math.min(e.clientY, window.innerHeight - 180);
+      menu.style.left = `${x}px`;
+      menu.style.top = `${y}px`;
+    }
+
+    function hideTabContextMenu() {
+      const menu = document.getElementById("tabContextMenu");
+      if (menu) menu.style.display = "none";
+      contextMenuDocId = null;
+    }
+
+    document.addEventListener("click", (e) => {
+      const menu = document.getElementById("tabContextMenu");
+      if (menu && !menu.contains(e.target)) {
+        hideTabContextMenu();
+      }
+    });
+
+    function handleCtxRename() {
+      const docId = contextMenuDocId;
+      hideTabContextMenu();
+      if (docId) {
+        startTabRename(docId);
+      }
+    }
+
+    async function handleCtxDuplicate() {
+      const docId = contextMenuDocId;
+      hideTabContextMenu();
+      if (!docId) return;
+
+      const sourceDoc = allDocuments.find(d => d.id === docId);
+      if (!sourceDoc) return;
+
+      const newId = `sheet_${Date.now()}`;
+      const baseName = sourceDoc.title.replace(/\.[a-zA-Z0-9]+$/, '');
+      const ext = sourceDoc.title.endsWith('.csv') ? '.csv' : (sourceDoc.title.endsWith('.xls') ? '.xls' : '.xlsx');
+      const newTitle = `副本 - ${baseName}${ext}`;
+
+      const clonedDoc = {
+        ...JSON.parse(JSON.stringify(sourceDoc)),
+        id: newId,
+        title: newTitle,
+        created_at: Math.floor(Date.now() / 1000),
+        updated_at: Math.floor(Date.now() / 1000),
+        version: 1
+      };
+
+      allDocuments.unshift(clonedDoc);
+      saveLocalCachedDocs(allDocuments);
+      activeDoc = clonedDoc;
+      renderHomeCards(allDocuments);
+      renderTopTabs(allDocuments, newId);
+      switchView('editor');
+      showToast(`已创建副本「${newTitle}」 📋`);
+
+      try {
+        await fetch(`${API_BASE}/api/documents`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(clonedDoc)
+        });
+      } catch (e) {}
+    }
+
+    function handleCtxExport() {
+      const docId = contextMenuDocId;
+      hideTabContextMenu();
+      if (!docId) return;
+      const target = allDocuments.find(d => d.id === docId) || activeDoc;
+      if (target) {
+        const oldActive = activeDoc;
+        activeDoc = target;
+        exportOfficeFile();
+        activeDoc = oldActive;
+      }
+    }
+
+    function handleCtxDelete() {
+      const docId = contextMenuDocId;
+      hideTabContextMenu();
+      if (docId) {
+        deleteDocumentById(docId);
+      }
+    }
+
+    async function loadDocumentById(docId, autoSwitch = true) {
+      // 1. Check in-memory / local cache first
+      let cached = allDocuments.find(d => d.id === docId);
+      if (cached && cached.sheets && cached.sheets.length > 0) {
+        activeDoc = cached;
+        renderTopTabs(allDocuments, docId);
+        if (autoSwitch) switchView('editor');
+      }
+
+      // 2. Fetch latest from backend
+      try {
+        const res = await fetch(`${API_BASE}/api/documents/${docId}`);
+        if (res.ok) {
+          const backendDoc = await res.json();
+          activeDoc = backendDoc;
+          // Update local cache
+          const idx = allDocuments.findIndex(d => d.id === docId);
+          if (idx !== -1) allDocuments[idx] = backendDoc;
+          else allDocuments.unshift(backendDoc);
+          saveLocalCachedDocs(allDocuments);
+          renderTopTabs(allDocuments, docId);
+          if (autoSwitch) switchView('editor');
+        }
+      } catch (e) {}
+    }
+
+    async function createNewSheetDoc() {
+      const docId = `sheet_${Date.now()}`;
+      const title = `新建表格-${Date.now().toString().slice(-4)}.xlsx`;
+      const newDoc = {
+        id: docId,
+        title: title,
+        type: "sheet",
+        version: 1,
+        created_at: Math.floor(Date.now() / 1000),
+        updated_at: Math.floor(Date.now() / 1000),
+        sheets: [
+          {
+            name: "Sheet1",
+            data: [
+              ["指标项", "Q1实际", "Q2目标", "增长率"],
+              ["营业收入", "1200", "1500", "25%"],
+              ["净利润", "300", "400", "33%"]
+            ],
+            merges: []
+          }
+        ]
+      };
+
+      allDocuments.unshift(newDoc);
+      saveLocalCachedDocs(allDocuments);
+      activeDoc = newDoc;
+      renderTopTabs(allDocuments, docId);
+      switchView('editor');
+
+      try {
+        const res = await fetch(`${API_BASE}/api/documents`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newDoc)
+        });
+        if (res.ok) {
+          const created = await res.json();
+          activeDoc.id = created.id;
+          fetchDocumentsList();
+        }
+      } catch (e) {}
+    }
+
+    async function deleteDocumentById(docId) {
+      if (!confirm("确定要删除该表格吗？")) return;
+      allDocuments = allDocuments.filter(d => d.id !== docId);
+      saveLocalCachedDocs(allDocuments);
+      renderHomeCards(allDocuments);
+      await fetch(`${API_BASE}/api/documents/${docId}`, { method: "DELETE" });
+      if (activeDoc && activeDoc.id === docId) {
+        switchView('home');
+      }
+    }
+
+    async function syncDocumentToServer() {
+      if (!activeDoc) return;
+      // Update local storage cache immediately
+      const idx = allDocuments.findIndex(d => d.id === activeDoc.id);
+      if (idx !== -1) allDocuments[idx] = activeDoc;
+      else allDocuments.unshift(activeDoc);
+      saveLocalCachedDocs(allDocuments);
+
+      try {
+        await fetch(`${API_BASE}/api/documents/${activeDoc.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(activeDoc)
+        });
+      } catch (e) {}
+    }
+
+    function triggerOpenLocalFile() { document.getElementById("hiddenFileInput").click(); }
+
+    function handleFilePicked(event) {
+      const file = event.target.files[0];
+      if (file) parseLocalFileToExcel(file);
+    }
+
+    function bindDragAndDrop() {
+      const overlay = document.getElementById("dragOverlay");
+      window.addEventListener("dragover", (e) => { e.preventDefault(); overlay.classList.add("active"); });
+      window.addEventListener("dragleave", (e) => { if (e.clientX === 0 || e.clientY === 0) overlay.classList.remove("active"); });
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        overlay.classList.remove("active");
+        if (e.dataTransfer.files.length > 0) parseLocalFileToExcel(e.dataTransfer.files[0]);
+      });
+    }
+
+    function parseLocalFileToExcel(file) {
+      const fileName = file.name;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: "array" });
+        const sheets = [];
+        wb.SheetNames.forEach(sheetName => {
+          const ws = wb.Sheets[sheetName];
+          const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+          const rawMerges = ws['!merges'] || [];
+          const merges = rawMerges.map(m => ({ s: { r: m.s.r, c: m.s.c }, e: { r: m.e.r, c: m.e.c } }));
+          sheets.push({ name: sheetName, data: matrix, merges: merges });
+        });
+
+        const res = await fetch(`${API_BASE}/api/documents`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: fileName, sheets: sheets })
+        });
+        if (res.ok) {
+          const created = await res.json();
+          await fetchDocumentsList();
+          loadDocumentById(created.id);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportOfficeFile() {
+      if (!activeDoc) return;
+      const wb = XLSX.utils.book_new();
+      (activeDoc.sheets || []).forEach(sh => {
+        const ws = XLSX.utils.aoa_to_sheet(sh.data || []);
+        if (sh.merges && sh.merges.length > 0) {
+          ws['!merges'] = sh.merges.map(m => ({
+            s: { r: Math.min(m.s.r, m.e.r), c: Math.min(m.s.c, m.e.c) },
+            e: { r: Math.max(m.s.r, m.e.r), c: Math.max(m.s.c, m.e.c) }
+          }));
+        }
+        XLSX.utils.book_append_sheet(wb, ws, sh.name || "Sheet1");
+      });
+      const outName = activeDoc.title.endsWith(".xlsx") ? activeDoc.title : `${activeDoc.title}.xlsx`;
+      XLSX.writeFile(wb, outName);
+    }
+
+    function getColName(colIdx) {
+      let temp, name = '';
+      while (colIdx >= 0) {
+        temp = colIdx % 26;
+        name = String.fromCharCode(temp + 65) + name;
+        colIdx = Math.floor(colIdx / 26) - 1;
+      }
+      return name;
+    }
+
+    function colNameToIndex(colName) {
+      let sum = 0;
+      for (let i = 0; i < colName.length; i++) {
+        sum = sum * 26 + (colName.charCodeAt(i) - 64);
+      }
+      return sum - 1;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>

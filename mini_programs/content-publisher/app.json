@@ -1,0 +1,41 @@
+{
+  "name": "Su He Studio",
+  "version": "1.0.0",
+  "description": "苏鹤个人工作室与 01-06 全模块内容发布与档案维护中心。纯静态数据驱动 (JAMstack + Markdown) 架构，已连通阿里云公网节点 (3401) 与 GitHub Actions 自动部署流水线。",
+  "icon": "assets/icon.png",
+  "cover": "assets/icon.png",
+  "url": "http://47.93.187.177:3401/",
+  "remoteUrl": "http://47.93.187.177:3401/",
+  "exposure": "agent-allowed",
+  "author": {
+    "userId": "suhe",
+    "name": "Su He"
+  },
+  "scenarios": [
+    {
+      "id": "publish_article",
+      "title": "发布 02 文章专栏",
+      "description": "在 posts/[id].md 撰写正文并在 data/posts.json 登记，自动触发 Git 提交并部署上线"
+    },
+    {
+      "id": "publish_project",
+      "title": "录入 03 精选作品",
+      "description": "在 data/projects.json 登记项目案例或原型复盘，关联 posts/[id].md 详情"
+    },
+    {
+      "id": "add_stash_item",
+      "title": "收录 04 案头藏品",
+      "description": "向 data/stash.json 添加好文、神兵工具或金句卡片（拍立得/纸条/便签风格）"
+    },
+    {
+      "id": "add_spark",
+      "title": "记录 05 灵感碎片",
+      "description": "在 data/sparks.json 追加微原型、动效 Demo 与 Vibe Coding 实验"
+    },
+    {
+      "id": "manage_profile_and_contact",
+      "title": "维护 01 履历与 06 联系方式",
+      "description": "更新 data/profile.json、posts/profile.md 及 data/contact.json"
+    }
+  ]
+}

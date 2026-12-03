@@ -1,0 +1,917 @@
+{
+  "name": "iPage 卡片笔记",
+  "version": "1.0.0",
+  "description": "人与 AI 共用的可视化白板：AI 通过接口加卡片、连线、打标签、建分组框、分板整理，用户在完整的 iPage 白板界面上实时看到并可继续手动编辑（拖拽、富文本、翻面、分组框），AI 随后能读回用户的改动。多白板，数据持久化在本地。",
+  "backend": {
+    "command": "python3 server.py",
+    "healthPath": "/health",
+    "serveUi": true
+  },
+  "stateSchema": {
+    "type": "object",
+    "properties": {
+      "boardCount": {
+        "type": "integer",
+        "description": "当前白板数量"
+      }
+    }
+  },
+  "actions": [],
+  "apiActions": [
+    {
+      "name": "list_boards",
+      "description": "列出所有白板（id、标题、卡片数、是否是用户当前看着的板）。开始新任务前先看看有没有能续用的板，避免重复建板。",
+      "method": "GET",
+      "path": "/api/boards",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "create_board",
+      "description": "新建一块白板并命名，默认会把用户界面切换过去（activate=false 则只建不切）。返回 board_id，后续操作这块板都用它。",
+      "method": "POST",
+      "path": "/api/boards",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "白板标题，如「产品命名脑暴」"
+          },
+          "activate": {
+            "type": "boolean",
+            "description": "是否立即切换用户界面到这块板，默认 true"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "delete_board",
+      "description": "彻底删除一块白板（连同全部卡片和连线），不可恢复。除非用户明确要求，否则先确认。",
+      "method": "POST",
+      "path": "/api/boards/delete",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "要删除的白板 ID"
+          }
+        },
+        "required": [
+          "board_id"
+        ]
+      }
+    },
+    {
+      "name": "activate_board",
+      "description": "把用户界面切换到指定白板（约 1.5 秒内生效）。做完一块板想给用户看时调用。",
+      "method": "POST",
+      "path": "/api/boards/activate",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "要展示的白板 ID"
+          }
+        },
+        "required": [
+          "board_id"
+        ]
+      }
+    },
+    {
+      "name": "rename_board",
+      "description": "给一块已存在的白板改标题（不影响卡片内容）。",
+      "method": "POST",
+      "path": "/api/boards/rename",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "要改名的白板 ID"
+          },
+          "title": {
+            "type": "string",
+            "description": "新标题"
+          }
+        },
+        "required": [
+          "board_id",
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "get_board",
+      "description": "读取一块白板的完整内容：每张卡片的 card_id/文字/位置/标签、卡片间的连线、分组框。任何修改操作前先调这个了解现状（包括用户手动编辑的内容）。不传 board_id 时返回用户当前看着的板。",
+      "method": "GET",
+      "path": "/api/board",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "白板 ID。不传则作用于用户当前正看着的白板"
+          }
+        }
+      }
+    },
+    {
+      "name": "add_card",
+      "description": "往白板加一张卡片，用户界面实时出现。记录单条想法/要点用这个；一批想法请用 add_cards。",
+      "method": "POST",
+      "path": "/api/cards",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "白板 ID。不传则作用于用户当前正看着的白板"
+          },
+          "text": {
+            "type": "string",
+            "description": "卡片文字内容，支持 \\n 多行，首行相当于标题。原生支持 Markdown 格式与行内富文本：<font color=\"red\">红字</font>、<font bg=\"yellow\">黄底高亮</font>、<font color=\"blue\" bg=\"pink\">复合高亮</font>、==高亮==、**加粗**"
+          },
+          "x": {
+            "type": "number",
+            "description": "画布 X 坐标（像素，向右为正）。不传自动网格排列"
+          },
+          "y": {
+            "type": "number",
+            "description": "画布 Y 坐标（像素，向下为正）。不传自动网格排列"
+          },
+          "width": {
+            "type": "number",
+            "description": "卡片宽度，默认 324"
+          },
+          "height": {
+            "type": "number",
+            "description": "卡片高度，默认 200"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "default",
+              "yellow",
+              "blue",
+              "green",
+              "pink",
+              "purple",
+              "orange",
+              "slate"
+            ],
+            "description": "卡片底色，默认白色。可用不同颜色区分想法类别"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "标签列表，会渲染成 #标签 胶囊并可在侧边栏按标签聚合"
+          },
+          "background_style": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "transparent",
+              "frosted"
+            ],
+            "description": "卡片底面样式：normal 纯色底（默认）、transparent 透明只显示文字、frosted 毛玻璃半透明模糊"
+          },
+          "show_border": {
+            "type": "boolean",
+            "description": "是否显示卡片边框"
+          },
+          "border_color": {
+            "type": "string",
+            "enum": [
+              "gray-light",
+              "gray-dark",
+              "blue",
+              "green",
+              "red",
+              "purple",
+              "orange",
+              "pink"
+            ],
+            "description": "边框颜色，仅在 show_border 为 true 时可见"
+          },
+          "text_align": {
+            "type": "string",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "description": "文字水平对齐方式，默认 left。center 配合 text_vertical_align=center 可让内容完美居中，适合大标题、标语、关键指标卡"
+          },
+          "text_vertical_align": {
+            "type": "string",
+            "enum": [
+              "top",
+              "center",
+              "bottom"
+            ],
+            "description": "文字垂直对齐方式，默认 top。设为 center 可在卡片内完全垂直水平居中"
+          },
+          "back_text": {
+            "type": "string",
+            "description": "卡片背面文本（支持 Markdown）。设置后卡片支持双面翻转（如正面概念/提问，背面详解/代码/答案）"
+          },
+          "is_flipped": {
+            "type": "boolean",
+            "description": "是否初始以背面朝上展示，默认 false（正面展示）"
+          },
+          "pinned": {
+            "type": "boolean",
+            "description": "是否钉在屏幕视口固定展示（HUD 悬浮模式），不随画布平移和缩放滚动。适合做常驻仪表盘、浮动图例、固定备忘"
+          },
+          "pinned_x": {
+            "type": "number",
+            "description": "pinned 为 true 时在屏幕视口的水平位置 X（像素）"
+          },
+          "pinned_y": {
+            "type": "number",
+            "description": "pinned 为 true 时在屏幕视口的垂直位置 Y（像素）"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "add_cards",
+      "description": "一次往白板加多张卡片（头脑风暴、批量整理时用，比逐张 add_card 高效）。cards 数组里每项的字段与 add_card 相同。",
+      "method": "POST",
+      "path": "/api/cards/batch",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "白板 ID。不传则作用于用户当前正看着的白板"
+          },
+          "cards": {
+            "type": "array",
+            "description": "卡片数组，每项 {text, x?, y?, color?, tags?, width?, height?}",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "description": "卡片文字内容，支持 \\n 多行，首行相当于标题。原生支持 Markdown 格式与行内富文本：<font color=\"red\">红字</font>、<font bg=\"yellow\">黄底高亮</font>、<font color=\"blue\" bg=\"pink\">复合高亮</font>、==高亮==、**加粗**"
+                },
+                "x": {
+                  "type": "number",
+                  "description": "画布 X 坐标（像素，向右为正）。不传自动网格排列"
+                },
+                "y": {
+                  "type": "number",
+                  "description": "画布 Y 坐标（像素，向下为正）。不传自动网格排列"
+                },
+                "width": {
+                  "type": "number",
+                  "description": "卡片宽度，默认 324"
+                },
+                "height": {
+                  "type": "number",
+                  "description": "卡片高度，默认 200"
+                },
+                "color": {
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "yellow",
+                    "blue",
+                    "green",
+                    "pink",
+                    "purple",
+                    "orange",
+                    "slate"
+                  ],
+                  "description": "卡片底色，默认白色。可用不同颜色区分想法类别"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "标签列表，会渲染成 #标签 胶囊并可在侧边栏按标签聚合"
+                },
+                "background_style": {
+                  "type": "string",
+                  "enum": [
+                    "normal",
+                    "transparent",
+                    "frosted"
+                  ],
+                  "description": "卡片底面样式：normal 纯色底（默认）、transparent 透明只显示文字、frosted 毛玻璃半透明模糊"
+                },
+                "show_border": {
+                  "type": "boolean",
+                  "description": "是否显示卡片边框"
+                },
+                "border_color": {
+                  "type": "string",
+                  "enum": [
+                    "gray-light",
+                    "gray-dark",
+                    "blue",
+                    "green",
+                    "red",
+                    "purple",
+                    "orange",
+                    "pink"
+                  ],
+                  "description": "边框颜色，仅在 show_border 为 true 时可见"
+                },
+                "text_align": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "center",
+                    "right"
+                  ],
+                  "description": "文字水平对齐方式，默认 left。center 配合 text_vertical_align=center 可让内容完美居中，适合大标题、标语、关键指标卡"
+                },
+                "text_vertical_align": {
+                  "type": "string",
+                  "enum": [
+                    "top",
+                    "center",
+                    "bottom"
+                  ],
+                  "description": "文字垂直对齐方式，默认 top。设为 center 可在卡片内完全垂直水平居中"
+                },
+                "back_text": {
+                  "type": "string",
+                  "description": "卡片背面文本（支持 Markdown）。设置后卡片支持双面翻转（如正面概念/提问，背面详解/代码/答案）"
+                },
+                "is_flipped": {
+                  "type": "boolean",
+                  "description": "是否初始以背面朝上展示，默认 false（正面展示）"
+                },
+                "pinned": {
+                  "type": "boolean",
+                  "description": "是否钉在屏幕视口固定展示（HUD 悬浮模式），不随画布平移和缩放滚动。适合做常驻仪表盘、浮动图例、固定备忘"
+                },
+                "pinned_x": {
+                  "type": "number",
+                  "description": "pinned 为 true 时在屏幕视口的水平位置 X（像素）"
+                },
+                "pinned_y": {
+                  "type": "number",
+                  "description": "pinned 为 true 时在屏幕视口的垂直位置 Y（像素）"
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          }
+        },
+        "required": [
+          "cards"
+        ]
+      }
+    },
+    {
+      "name": "update_card",
+      "description": "修改一张卡片：改文字/标签/颜色/位置/尺寸（只传要改的字段；不传 text 时不动文字）。改用户手写的卡片前先 get_board 确认内容。",
+      "method": "POST",
+      "path": "/api/cards/update",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "白板 ID。不传则作用于用户当前正看着的白板"
+          },
+          "card_id": {
+            "type": "string",
+            "description": "要修改的卡片 ID（get_board 里拿）"
+          },
+          "text": {
+            "type": "string",
+            "description": "卡片文字内容，支持 \\n 多行，首行相当于标题。原生支持 Markdown 格式与行内富文本：<font color=\"red\">红字</font>、<font bg=\"yellow\">黄底高亮</font>、<font color=\"blue\" bg=\"pink\">复合高亮</font>、==高亮==、**加粗**"
+          },
+          "x": {
+            "type": "number",
+            "description": "画布 X 坐标（像素，向右为正）。不传自动网格排列"
+          },
+          "y": {
+            "type": "number",
+            "description": "画布 Y 坐标（像素，向下为正）。不传自动网格排列"
+          },
+          "width": {
+            "type": "number",
+            "description": "卡片宽度，默认 324"
+          },
+          "height": {
+            "type": "number",
+            "description": "卡片高度，默认 200"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "default",
+              "yellow",
+              "blue",
+              "green",
+              "pink",
+              "purple",
+              "orange",
+              "slate"
+            ],
+            "description": "卡片底色，默认白色。可用不同颜色区分想法类别"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "标签列表，会渲染成 #标签 胶囊并可在侧边栏按标签聚合"
+          },
+          "background_style": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "transparent",
+              "frosted"
+            ],
+            "description": "卡片底面样式：normal 纯色底（默认）、transparent 透明只显示文字、frosted 毛玻璃半透明模糊"
+          },
+          "show_border": {
+            "type": "boolean",
+            "description": "是否显示卡片边框"
+          },
+          "border_color": {
+            "type": "string",
+            "enum": [
+              "gray-light",
+              "gray-dark",
+              "blue",
+              "green",
+              "red",
+              "purple",
+              "orange",
+              "pink"
+            ],
+            "description": "边框颜色，仅在 show_border 为 true 时可见"
+          },
+          "text_align": {
+            "type": "string",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "description": "文字水平对齐方式，默认 left。center 配合 text_vertical_align=center 可让内容完美居中，适合大标题、标语、关键指标卡"
+          },
+          "text_vertical_align": {
+            "type": "string",
+            "enum": [
+              "top",
+              "center",
+              "bottom"
+            ],
+            "description": "文字垂直对齐方式，默认 top。设为 center 可在卡片内完全垂直水平居中"
+          },
+          "back_text": {
+            "type": "string",
+            "description": "卡片背面文本（支持 Markdown）。设置后卡片支持双面翻转（如正面概念/提问，背面详解/代码/答案）"
+          },
+          "is_flipped": {
+            "type": "boolean",
+            "description": "是否初始以背面朝上展示，默认 false（正面展示）"
+          },
+          "pinned": {
+            "type": "boolean",
+            "description": "是否钉在屏幕视口固定展示（HUD 悬浮模式），不随画布平移和缩放滚动。适合做常驻仪表盘、浮动图例、固定备忘"
+          },
+          "pinned_x": {
+            "type": "number",
+            "description": "pinned 为 true 时在屏幕视口的水平位置 X（像素）"
+          },
+          "pinned_y": {
+            "type": "number",
+            "description": "pinned 为 true 时在屏幕视口的垂直位置 Y（像素）"
+          }
+        },
+        "required": [
+          "card_id"
+        ]
+      }
+    },
+    {
+      "name": "delete_card",
+      "description": "删除一张卡片（连同它的连线），不可恢复。",
+      "method": "POST",
+      "path": "/api/cards/delete",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "白板 ID。不传则作用于用户当前正看着的白板"
+          },
+          "card_id": {
+            "type": "string",
+            "description": "要删除的卡片 ID"
+          }
+        },
+        "required": [
+          "card_id"
+        ]
+      }
+    },
+    {
+      "name": "add_frame",
+      "description": "创建一个分组框，可视化地圈住一组相关卡片，带标题和颜色。传 card_ids 会自动圈住这些已有卡片并按其范围计算位置尺寸；不传则按 x/y/width/height（或默认位置）创建一个空分组框，之后用 add_card_to_frame 把卡片加进去。",
+      "method": "POST",
+      "path": "/api/frames",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "白板 ID。不传则作用于用户当前正看着的白板"
+          },
+          "title": {
+            "type": "string",
+            "description": "分组框标题，显示在框顶部"
+          },
+          "x": {
+            "type": "number",
+            "description": "分组框左上角 X 坐标（像素）。传 card_ids 创建时会自动算出，可不传"
+          },
+          "y": {
+            "type": "number",
+            "description": "分组框左上角 Y 坐标（像素）。传 card_ids 创建时会自动算出，可不传"
+          },
+          "width": {
+            "type": "number",
+            "description": "分组框宽度。不会小于框内卡片的包裹范围，过小会被自动纠正"
+          },
+          "height": {
+            "type": "number",
+            "description": "分组框高度。不会小于框内卡片的包裹范围，过小会被自动纠正"
+          },
+          "border_color": {
+            "type": "string",
+            "enum": [
+              "none",
+              "blue",
+              "gray",
+              "green",
+              "red",
+              "purple",
+              "orange",
+              "pink"
+            ],
+            "description": "边框颜色，默认经典蓝"
+          },
+          "background_color": {
+            "type": "string",
+            "enum": [
+              "transparent",
+              "blue",
+              "gray",
+              "green",
+              "red",
+              "purple",
+              "orange",
+              "pink"
+            ],
+            "description": "半透明背景填充色，默认极淡蓝"
+          },
+          "opacity": {
+            "type": "number",
+            "description": "背景填充的不透明度，0(全透明)到1(不透明)之间，默认约0.05~0.4视颜色而定。可单独调，也可和 background_color 一起传"
+          },
+          "collapsed": {
+            "type": "boolean",
+            "description": "是否折叠分组框，折叠后只显示标题条、隐藏组内卡片"
+          },
+          "card_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "要立即圈进这个分组框的已有卡片 ID 列表；传了就忽略 x/y/width/height，按这些卡片的范围自动计算"
+          }
+        }
+      }
+    },
+    {
+      "name": "update_frame",
+      "description": "修改一个分组框：改标题/颜色/位置/尺寸/折叠状态（只传要改的字段）。尺寸位置会被自动纠正为至少能包住框内现有卡片。",
+      "method": "POST",
+      "path": "/api/frames/update",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "白板 ID。不传则作用于用户当前正看着的白板"
+          },
+          "frame_id": {
+            "type": "string",
+            "description": "要修改的分组框 ID（get_board 里拿）"
+          },
+          "title": {
+            "type": "string",
+            "description": "分组框标题，显示在框顶部"
+          },
+          "x": {
+            "type": "number",
+            "description": "分组框左上角 X 坐标（像素）。传 card_ids 创建时会自动算出，可不传"
+          },
+          "y": {
+            "type": "number",
+            "description": "分组框左上角 Y 坐标（像素）。传 card_ids 创建时会自动算出，可不传"
+          },
+          "width": {
+            "type": "number",
+            "description": "分组框宽度。不会小于框内卡片的包裹范围，过小会被自动纠正"
+          },
+          "height": {
+            "type": "number",
+            "description": "分组框高度。不会小于框内卡片的包裹范围，过小会被自动纠正"
+          },
+          "border_color": {
+            "type": "string",
+            "enum": [
+              "none",
+              "blue",
+              "gray",
+              "green",
+              "red",
+              "purple",
+              "orange",
+              "pink"
+            ],
+            "description": "边框颜色，默认经典蓝"
+          },
+          "background_color": {
+            "type": "string",
+            "enum": [
+              "transparent",
+              "blue",
+              "gray",
+              "green",
+              "red",
+              "purple",
+              "orange",
+              "pink"
+            ],
+            "description": "半透明背景填充色，默认极淡蓝"
+          },
+          "opacity": {
+            "type": "number",
+            "description": "背景填充的不透明度，0(全透明)到1(不透明)之间，默认约0.05~0.4视颜色而定。可单独调，也可和 background_color 一起传"
+          },
+          "collapsed": {
+            "type": "boolean",
+            "description": "是否折叠分组框，折叠后只显示标题条、隐藏组内卡片"
+          }
+        },
+        "required": [
+          "frame_id"
+        ]
+      }
+    },
+    {
+      "name": "delete_frame",
+      "description": "删除一个分组框。框内卡片不会被删除，只是解除分组归属。",
+      "method": "POST",
+      "path": "/api/frames/delete",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "白板 ID。不传则作用于用户当前正看着的白板"
+          },
+          "frame_id": {
+            "type": "string",
+            "description": "要删除的分组框 ID"
+          }
+        },
+        "required": [
+          "frame_id"
+        ]
+      }
+    },
+    {
+      "name": "add_card_to_frame",
+      "description": "把一张已有卡片放进某个分组框（若卡片原本在别的分组框里会先移出）。分组框会自动扩大以包住这张卡片。",
+      "method": "POST",
+      "path": "/api/frames/add_card",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "白板 ID。不传则作用于用户当前正看着的白板"
+          },
+          "frame_id": {
+            "type": "string",
+            "description": "目标分组框 ID"
+          },
+          "card_id": {
+            "type": "string",
+            "description": "要放入的卡片 ID"
+          }
+        },
+        "required": [
+          "frame_id",
+          "card_id"
+        ]
+      }
+    },
+    {
+      "name": "remove_card_from_frame",
+      "description": "把一张卡片从它所在的分组框中移出（卡片本身保留，只是不再属于任何分组）。",
+      "method": "POST",
+      "path": "/api/frames/remove_card",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "白板 ID。不传则作用于用户当前正看着的白板"
+          },
+          "card_id": {
+            "type": "string",
+            "description": "要移出分组的卡片 ID"
+          }
+        },
+        "required": [
+          "card_id"
+        ]
+      }
+    },
+    {
+      "name": "connect_cards",
+      "description": "在两张卡片之间画一条连线表达关键关系，label 是线上的文字。注意：连线必须极其克制，严禁在同一分组框内或自上而下已有自然排版的卡片间滥用连线；禁止远距离跨越阻挡卡片连线；全板保持 2-4 条核心流程连线即可。",
+      "method": "POST",
+      "path": "/api/connections",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "白板 ID。不传则作用于用户当前正看着的白板"
+          },
+          "from_card_id": {
+            "type": "string",
+            "description": "起点卡片 ID"
+          },
+          "to_card_id": {
+            "type": "string",
+            "description": "终点卡片 ID"
+          },
+          "label": {
+            "type": "string",
+            "description": "连线上的关系文字，可选"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "solid",
+              "dashed"
+            ],
+            "description": "连线样式，默认实线solid；虚线dashed常用来表示弱关联/待确认的关系"
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "default",
+              "warm-gray",
+              "olive",
+              "steel-blue",
+              "lavender",
+              "brick-red",
+              "amber",
+              "pine-green"
+            ],
+            "description": "连线颜色，默认跟随主题色；不同颜色可用来区分关系类型"
+          }
+        },
+        "required": [
+          "from_card_id",
+          "to_card_id"
+        ]
+      }
+    },
+    {
+      "name": "disconnect_cards",
+      "description": "删除两张卡片之间的连线。",
+      "method": "POST",
+      "path": "/api/connections/delete",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "白板 ID。不传则作用于用户当前正看着的白板"
+          },
+          "from_card_id": {
+            "type": "string",
+            "description": "起点卡片 ID"
+          },
+          "to_card_id": {
+            "type": "string",
+            "description": "终点卡片 ID"
+          }
+        },
+        "required": [
+          "from_card_id",
+          "to_card_id"
+        ]
+      }
+    },
+    {
+      "name": "clear_board",
+      "description": "清空一块白板上的所有卡片、连线和分组框（板还在，只是变空），不可恢复。除非用户明确要求，否则先确认。",
+      "method": "POST",
+      "path": "/api/board/clear",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "board_id": {
+            "type": "string",
+            "description": "白板 ID。不传则作用于用户当前正看着的白板"
+          }
+        }
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "capture",
+      "title": "记录想法到白板",
+      "description": "把用户的想法、讨论要点、头脑风暴结果变成白板上的卡片（可配颜色和 #标签），用户界面实时看到",
+      "maps_to": [
+        "add_card",
+        "add_cards"
+      ]
+    },
+    {
+      "id": "organize",
+      "title": "整理白板：连线、移动、改写卡片",
+      "description": "在卡片间画带文字的关系线，调整卡片位置/颜色/文字/标签，把散乱的想法梳理成结构",
+      "maps_to": [
+        "connect_cards",
+        "disconnect_cards",
+        "update_card",
+        "delete_card"
+      ]
+    },
+    {
+      "id": "group",
+      "title": "用分组框整理卡片",
+      "description": "创建/编辑/删除分组框，把相关卡片圈在一起、命名、上色，或把卡片移进移出某个分组",
+      "maps_to": [
+        "add_frame",
+        "update_frame",
+        "delete_frame",
+        "add_card_to_frame",
+        "remove_card_from_frame"
+      ]
+    },
+    {
+      "id": "read",
+      "title": "读取白板内容",
+      "description": "读回白板上所有卡片和连线（包括用户手动编辑的），用于总结、继续整理或回答用户问题",
+      "maps_to": [
+        "get_board",
+        "list_boards"
+      ]
+    },
+    {
+      "id": "manage",
+      "title": "管理白板",
+      "description": "按主题新建白板、切换用户界面正在展示的板、改名、清空或删除白板",
+      "maps_to": [
+        "create_board",
+        "activate_board",
+        "rename_board",
+        "clear_board",
+        "delete_board"
+      ]
+    }
+  ],
+  "exposure": "agent-allowed",
+  "icon": "assets/ipage.png"
+}

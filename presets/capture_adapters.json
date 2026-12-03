@@ -1,0 +1,31 @@
+{
+  "version": "2026.10.06",
+  "adapters": [
+    {
+      "id": "claude",
+      "host_pattern": "(^|\\.)claude\\.ai$",
+      "chat_pattern": "\\/completion\\b|\\/retry_completion\\b",
+      "conv_id_regex": "chat_conversations\\/([\\w-]{6,})"
+    },
+    {
+      "id": "deepseek",
+      "host_pattern": "(^|\\.)deepseek\\.com$",
+      "chat_pattern": "completion|chat",
+      "session_fields": [
+        "chat_session_id",
+        "session_id"
+      ]
+    },
+    {
+      "id": "chatgpt",
+      "host_pattern": "(^|\\.)(chatgpt\\.com|chat\\.openai\\.com)$",
+      "chat_pattern": "\\/backend-api\\/(f\\/)?conversation\\/?$",
+      "conv_id_regex": "\"conversation_id\"\\s*:\\s*\"([\\w-]{6,})\""
+    },
+    {
+      "id": "kimi",
+      "host_pattern": "(^|\\.)(kimi\\.moonshot\\.cn|kimi\\.com)$",
+      "chat_pattern": "ChatService\\/Chat\\b|\\/completion\\/stream\\b"
+    }
+  ]
+}

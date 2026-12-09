@@ -30,6 +30,7 @@ export function CreateTopicForm({ onSuccess }) {
   const [selectedFriends, setSelectedFriends] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createError, setCreateError] = useState("");
   const groupNameInputRef = useRef(null);
 
   // 从全局 Store 获取 Agents 与 好友列表
@@ -74,8 +75,9 @@ export function CreateTopicForm({ onSuccess }) {
     }
 
     setIsSubmitting(true);
+    setCreateError("");
     try {
-      // 1. 如果包含真实好友，先在云端中枢创建混合群聊记录，并直接切换到云端群
+      // 1. 如果包含真实好友，必须在云端中枢创建混合群聊，失败时明确提示，绝不静默丢掉好友降级为纯本地群
       if (selectedFriends.length > 0) {
         const memberAgentsList = availableAgents
           .filter((a) => selectedAgents.includes(a.id))
@@ -102,13 +104,18 @@ export function CreateTopicForm({ onSuccess }) {
             // 重置表单
             setNewTopicTitle("");
             setTitleError(false);
+            setCreateError("");
             setSelectedAgents([]);
             setSelectedFriends([]);
             setSearchQuery("");
             return;
           }
+          setCreateError("云端创建好友群聊失败，请稍后重试");
+          return;
         } catch (cloudErr) {
-          console.warn("[CreateTopicForm] Cloud group create fallback:", cloudErr);
+          console.warn("[CreateTopicForm] Cloud group create failed:", cloudErr);
+          setCreateError(cloudErr?.message || "云端创建好友群聊失败，请确认已登录云端账号后重试");
+          return;
         }
       }
 
@@ -415,6 +422,11 @@ export function CreateTopicForm({ onSuccess }) {
           <Play className="w-3.5 h-3.5 mr-1.5 group-hover:translate-x-0.5 transition-transform" />
           进入聊天室
         </Button>
+      )}
+      {createError && (
+        <div className="px-3 py-2 rounded-xl text-xs bg-red-500/10 text-red-500 border border-red-500/20">
+          {createError}
+        </div>
       )}
     </div>
   );

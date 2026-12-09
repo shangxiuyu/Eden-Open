@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 
 interface ChatExtensionSidecarProps extends Omit<SidecarExtensionProps, "onCloseSidecar" | "onMaximizeSidecar"> {
   className?: string;
+  embedded?: boolean;
 }
 
 export const ChatExtensionSidecar: React.FC<ChatExtensionSidecarProps> = (props) => {
@@ -29,7 +30,7 @@ export const ChatExtensionSidecar: React.FC<ChatExtensionSidecarProps> = (props)
   const toggleMaximize = useExtensionStore((state) => state.toggleMaximize);
   const sessions = useEdenStore((state) => state.sessions);
 
-  // 会话切换感知：按聊天室独立隔离便签。如果目标会话未启用当前展开的便签，自动收起侧边栏
+  // 会话切换感知：按聊天室独立隔离插件。如果目标会话未启用当前展开的插件，自动收起侧边栏
   const prevSessionIdRef = useRef(props.sessionId);
   useEffect(() => {
     if (prevSessionIdRef.current !== props.sessionId) {
@@ -53,7 +54,7 @@ export const ChatExtensionSidecar: React.FC<ChatExtensionSidecarProps> = (props)
         }
       );
       
-      // 特殊保护：若当前展开的是支线便签，且目标会话属于支线/任务会话族群或秘书统筹会话，绝对保持展开
+      // 特殊保护：若当前展开的是支线插件，且目标会话属于支线/任务会话族群或秘书统筹会话，绝对保持展开
       const isTaskRelated = isTaskRelatedSession(targetSession, {
         hasChildTasks: targetHasChildTasks,
         hasSubstantiveTaskMemo: targetHasTask,
@@ -70,7 +71,7 @@ export const ChatExtensionSidecar: React.FC<ChatExtensionSidecarProps> = (props)
 
   const activeManifest = extensions.find((ext) => ext.id === activeExtensionId);
 
-  // 严格检查当前展开的便签是否在当前聊天室/会话中被开启（按房间独立隔离）
+  // 严格检查当前展开的插件是否在当前聊天室/会话中被开启（按房间独立隔离）
   const currentSession = sessions.find((s) => s.id === props.sessionId);
   const currentSessionId = props.sessionId || currentSession?.id;
   const currentHasChildTasks = Boolean(
@@ -178,6 +179,19 @@ export const ChatExtensionSidecar: React.FC<ChatExtensionSidecarProps> = (props)
     return null;
   }
 
+  if (props.embedded) {
+    return (
+      <div className={cn("h-full w-full min-h-0 overflow-hidden relative flex flex-col bg-background", props.className)}>
+        <ExtensionHost
+          {...props}
+          manifest={activeManifest}
+          onCloseSidecar={closeSidecar}
+          onMaximizeSidecar={toggleMaximize}
+        />
+      </div>
+    );
+  }
+
   const effectiveWidth = isMaximized ? "100%" : `${resizingWidth ?? currentWidth}px`;
   const headerTitle = props.sessionName || activeManifest.name;
 
@@ -202,12 +216,12 @@ export const ChatExtensionSidecar: React.FC<ChatExtensionSidecarProps> = (props)
 
       {/* 
         统一极简单层 Header 顶部栏：
-        - 左侧：[图标] + 便签名称(如黑板) + [· 聊天室名称(如后援会，超长自动显示...)]
+        - 左侧：[图标] + 插件名称(如黑板) + [· 聊天室名称(如后援会，超长自动显示...)]
         - 中间：彻底移除版本号标签 (v1.0.0)
         - 右侧：同一行按序展示 [🔄 提炼/刷新] + [⛶ 最大化] + [✕ 关闭]
       */}
       <div className="h-11 px-3.5 border-b border-border bg-card/60 backdrop-blur-md flex items-center justify-between shrink-0 select-none transition-colors">
-        {/* 左侧：图标 + 便签名称 + 关联聊天室名称 */}
+        {/* 左侧：图标 + 插件名称 + 关联聊天室名称 */}
         <div className="flex items-center gap-1.5 min-w-0 pr-2">
           <div className="p-1 rounded-md bg-muted text-foreground shrink-0">
             {renderIcon(activeManifest.icon)}
@@ -253,7 +267,7 @@ export const ChatExtensionSidecar: React.FC<ChatExtensionSidecarProps> = (props)
           <button
             onClick={closeSidecar}
             className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            title="收起为便签"
+            title="收起插件"
           >
             <X size={14} />
           </button>

@@ -32,6 +32,7 @@ import {
   Search,
   Save,
   ScanSearch,
+  Sparkles,
   Bot,
   Trash2,
   RotateCcw,
@@ -604,6 +605,7 @@ export function TreePage() {
   };
 
   const [autoDistillInitialTab, setAutoDistillInitialTab] = React.useState("distill");
+  const [autoDistillRunningNow, setAutoDistillRunningNow] = React.useState(false);
 
   const openAutoDistillModal = async (defaultTab = "distill") => {
     setAutoDistillInitialTab(defaultTab);
@@ -631,15 +633,52 @@ export function TreePage() {
   };
 
   const updateAutoDistillSetting = async (patch) => {
+    const prevConfig = autoDistillConfig;
     const next = { ...autoDistillConfig, ...patch };
     setAutoDistillConfig(next);
     try {
       const res = await treeAPI.updateAutoDistillConfig(patch);
-      if (res?.success && res.config) {
+      if (!res?.success) {
+        setAutoDistillConfig(prevConfig);
+        setAutoDistillMsg("❌ " + (res?.error || "保存设置失败"));
+        return;
+      }
+      if (res.config) {
         setAutoDistillConfig((prev) => ({ ...prev, ...res.config }));
       }
     } catch (err) {
-      console.error("更新自动蒸馏配置失败:", err);
+      setAutoDistillConfig(prevConfig);
+      setAutoDistillMsg("❌ " + (err.message || "保存设置失败"));
+    }
+  };
+
+  const handleTriggerTidyNow = async () => {
+    if (autoDistillRunningNow || autoDistillConfig?.is_distilling) return;
+    setAutoDistillRunningNow(true);
+    setAutoDistillMsg("");
+    try {
+      const res = await treeAPI.triggerAutoDistill("");
+      if (!res?.success) throw new Error(res?.error || "整理执行失败");
+      const status = res.result?.status;
+      const summary = res.result?.summary || "已完成本次 Tree 增量整理";
+      if (status === "failed" || status === "timed_out") {
+        setAutoDistillMsg("❌ " + summary);
+      } else if (status === "skipped") {
+        setAutoDistillMsg("ℹ️ " + summary);
+      } else {
+        setAutoDistillMsg("✅ " + summary);
+      }
+      const [statusRes, histRes] = await Promise.all([
+        treeAPI.getAutoDistillStatus(""),
+        treeAPI.listAutoDistillHistory(20),
+      ]);
+      if (statusRes?.success && statusRes.status) setAutoDistillConfig(statusRes.status);
+      if (histRes?.success) setAutoDistillHistory(histRes.history || []);
+      loadTree();
+    } catch (err) {
+      setAutoDistillMsg("❌ " + (err.message || "整理执行失败"));
+    } finally {
+      setAutoDistillRunningNow(false);
     }
   };
 
@@ -1034,6 +1073,8 @@ export function TreePage() {
         onUpdateConfig={updateAutoDistillSetting}
         history={autoDistillHistory}
         loading={autoDistillLoading}
+        runningNow={autoDistillRunningNow}
+        onTriggerNow={handleTriggerTidyNow}
         rollbackLoadingId={rollbackLoadingId}
         onRollback={handleRollbackRun}
         message={autoDistillMsg}
@@ -1764,6 +1805,8 @@ function AutoDistillDialog({
   onUpdateConfig,
   history = [],
   loading = false,
+  runningNow = false,
+  onTriggerNow,
   rollbackLoadingId = null,
   onRollback,
   message = "",
@@ -1872,15 +1915,8 @@ function AutoDistillDialog({
 
   // --- Distill 状态 ---
   const isEnabled = config?.enabled !== false;
-  const dailyHour = Number.isFinite(Number(config?.daily_hour)) ? Number(config.daily_hour) : 3;
-  const lastDailyRunDate = config?.last_daily_run_date || "";
-
-  const scheduleOptions = [
-    { label: "03:00 凌晨", hour: 3 },
-    { label: "12:00 午间", hour: 12 },
-    { label: "18:00 傍晚", hour: 18 },
-    { label: "22:00 夜间", hour: 22 },
-  ];
+  const todayDone = Boolean(config?.today_done);
+  const lastDailyRunDate = config?.last_daily_run_date || config?.last_checked_date || "";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -1932,7 +1968,7 @@ function AutoDistillDialog({
           <DialogDescription className="mt-1">
             {activeTab === "git"
               ? "填写你的 GitHub 仓库地址，Tree 每天会自动将变动推送到云端作为安全备份。"
-              : "系统每天定时从 Seed 全量对话中后台静默提取事实、决策与进展入 Tree；若休眠错过，唤醒后自动补跑一次；每次写入均生成快照，支持一键回滚。"}
+              : "每天首次打开电脑清醒稳态后，后台静默整理昨日及之前的新增对话入 Tree（覆盖 Eden 与本机其他 AI）；无新对话零 Token 跳过，每次写入均生成 Git 提交支持一键撤销。"}
           </DialogDescription>
         </DialogHeader>
 
@@ -2052,34 +2088,27 @@ function AutoDistillDialog({
 
               {isEnabled && (
                 <div className="pt-3 border-t border-border/40 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-muted-foreground">每日执行时间：</span>
-                    {scheduleOptions.map((opt) => (
-                      <button
-                        key={opt.hour}
-                        type="button"
-                        onClick={() => onUpdateConfig && onUpdateConfig({ daily_hour: opt.hour, daily_minute: 0 })}
-                        className={cn(
-                          "px-2.5 py-1 rounded-md border transition-colors",
-                          dailyHour === opt.hour
-                            ? "border-primary bg-primary/10 text-primary font-medium"
-                            : "border-border/60 text-muted-foreground hover:text-foreground"
-                        )}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                    {!scheduleOptions.some((o) => o.hour === dailyHour) && (
-                      <span className="px-2 py-0.5 rounded border border-primary/50 bg-primary/10 text-primary font-medium font-mono">
-                        {String(dailyHour).padStart(2, "0")}:{String(Number(config?.daily_minute || 0)).padStart(2, "0")}
-                      </span>
-                    )}
+                    <span className="text-muted-foreground">触发方式：</span>
+                    <span className="px-2 py-0.5 rounded-md border border-primary/30 bg-primary/10 text-primary font-medium">
+                      每日首次开机静默整理昨日对话
+                    </span>
+                    <span
+                      className={cn(
+                        "px-2 py-0.5 rounded-md text-[11px] font-medium",
+                        todayDone
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                          : "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      {todayDone ? "今日已完成" : "今日待整理"}
+                    </span>
                   </div>
 
                   {lastDailyRunDate && (
                     <span className="text-[11px] text-muted-foreground">
-                      最近自动合入：{lastDailyRunDate}
+                      最近整理：{lastDailyRunDate}
                     </span>
                   )}
                 </div>
@@ -2108,7 +2137,13 @@ function AutoDistillDialog({
                   {(history || []).map((item) => {
                     const isRolling = rollbackLoadingId === item.run_id;
                     const isRolledBack = Boolean(item.rolled_back);
-                    const timeStr = item.timestamp ? item.timestamp.replace("T", " ").slice(0, 19) : "刚才";
+                    const canRollback = Boolean(
+                      onRollback && item.run_id && (Number(item.applied_count || 0) > 0 || (item.changed_paths?.length || 0) > 0)
+                    );
+                    const parsedDate = item.timestamp ? new Date(item.timestamp) : null;
+                    const timeStr = parsedDate && !Number.isNaN(parsedDate.getTime())
+                      ? parsedDate.toLocaleString("zh-CN", { hour12: false })
+                      : (item.timestamp ? String(item.timestamp).replace("T", " ").slice(0, 19) : "刚才");
                     const displayTitle =
                       item.conversation_title || item.room_name || (item.source === "web_capture" ? "网页 AI 采集" : "聊天会话");
                     return (
@@ -2140,7 +2175,7 @@ function AutoDistillDialog({
                               {item.summary}
                             </p>
                           </div>
-                          {onRollback && (
+                          {canRollback && (
                             <Button
                               variant="outline"
                               size="sm"
@@ -2223,7 +2258,19 @@ function AutoDistillDialog({
               </div>
             </>
           ) : (
-            <div className="w-full flex justify-end">
+            <div className="w-full flex items-center justify-between">
+              {onTriggerNow ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={onTriggerNow}
+                  disabled={runningNow || Boolean(config?.is_distilling) || !isEnabled}
+                  className="h-8 text-xs px-3 gap-1.5"
+                >
+                  {runningNow || config?.is_distilling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                  {runningNow || config?.is_distilling ? "正在增量整理…" : "立即整理一次"}
+                </Button>
+              ) : <span />}
               <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-8 text-xs px-4">
                 关闭
               </Button>

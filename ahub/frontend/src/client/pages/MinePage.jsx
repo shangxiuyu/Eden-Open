@@ -564,7 +564,7 @@ export function MinePage() {
             rightText={
               wechatStatus?.connected
                 ? wechatStatus?.paired
-                  ? `已连接 (${wechatStatus?.target_agent?.name || "Adam"})`
+                  ? `已连接 (${wechatStatus?.target_agent?.name || "Eden"})`
                   : "待配对"
                 : "扫码连接"
             }

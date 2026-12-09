@@ -55,6 +55,8 @@ def infer_runtime(codec_name: str, command: str) -> dict:
         return {"kind": "deepseek-harness", "adapter": "acp_bridge"}
     if codec_name == "acp" and ("antigravity" in cmd or "/agy" in cmd or cmd.startswith("agy")):
         return {"kind": "antigravity", "adapter": "acp_bridge"}
+    if codec_name == "acp" and ("minimax-code" in cmd or "/mcode" in cmd or cmd.startswith("mcode")):
+        return {"kind": "minimax-code", "adapter": "acp_bridge"}
     adapter = "stdio_bridge" if codec_name == "stdio_line" else f"{codec_name}_bridge"
     return {"kind": "custom", "adapter": adapter}
 

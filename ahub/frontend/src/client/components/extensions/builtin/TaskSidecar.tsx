@@ -22,7 +22,7 @@ export const TaskSidecar: React.FC<SidecarExtensionProps> = ({ sessionId }) => {
   const sessionRunningStates = useEdenStore((state) => state.sessionRunningStates);
   const agents = useEdenStore((state) => state.agents);
 
-  // 1. 获取便签 Store
+  // 1. 获取插件 Store
   const fetchMemos = useMemoStore((state) => state.fetchMemos);
   const saveMemoToServer = useMemoStore((state) => state.saveMemoToServer);
 
@@ -66,7 +66,7 @@ export const TaskSidecar: React.FC<SidecarExtensionProps> = ({ sessionId }) => {
     return list;
   }, [sessions, rootSessionId, currentSession]);
 
-  // 5. 便签内容读取（优先读当前会话的 task memo，若无则回退母会话）
+  // 5. 插件内容读取（优先读当前会话的 task memo，若无则回退母会话）
   const taskMemo = useMemoStore((state) => {
     if (!sessionId) return undefined;
     const current = state.getMemo(sessionId, "eden.builtin.task");

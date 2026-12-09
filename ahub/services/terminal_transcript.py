@@ -9,6 +9,8 @@ from ahub.core import Message
 
 _TERMINAL_REPLY_MAX_CHARS = 12000
 _OSC_RE = re.compile(r"\x1b\].*?(?:\x07|\x1b\\)")
+_OSC_COLOR_RESPONSE_RE = re.compile(r"(?:\x1b\])?\d{1,2};rgb:[0-9a-fA-F/]+(?:\x07|\x1b\\)?")
+_CSI_RESPONSE_RE = re.compile(r"\x1b\[[?>=]?[0-9;]*[cRn]")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _BRAILLE_RE = re.compile(r"[\u2800-\u28ff]")  # Unicode 盲文点阵字符 (终端动态加载 Spinner 动画全部落在该区间)
 _BLOCK_GEOMETRIC_RE = re.compile(r"[\u2580-\u259f\u25a0-\u25ff]")  # 终端反色块、几何框线块
@@ -37,7 +39,14 @@ def _record_terminal_input(session_id: str, raw: bytes) -> None:
     from ahub.runtime.process_runtime import strip_ansi
 
     text = raw.decode("utf-8", errors="ignore")
-    text = _OSC_RE.sub("", strip_ansi(text))
+    # Strip OSC & terminal auto-responses (e.g. xterm OSC 10/11 rgb replies) BEFORE strip_ansi,
+    # otherwise strip_ansi strips `\x1b]` and leaves `11;rgb:ffff/ffff/ffff` as fake user text.
+    text = _OSC_RE.sub("", text)
+    text = _OSC_COLOR_RESPONSE_RE.sub("", text)
+    text = _CSI_RESPONSE_RE.sub("", text)
+    text = strip_ansi(text)
+    if not text:
+        return
     partial = _TERMINAL_INPUT_PARTIAL.get(session_id, "")
     lines = _TERMINAL_INPUT_LINES.setdefault(session_id, [])
     for ch in text:

@@ -142,7 +142,7 @@ async def apply_agent_llm_config(
             agent_type = getattr(agent, "agent_type", "") or getattr(agent, "type", "")
             if agent_name_lower == "eve" or agent_type == "eve":
                 effective_model = "eden-flash"
-            elif agent_name_lower == "adam" or "pi_coding" in agent_type:
+            elif agent_name_lower == "eden" or "pi_coding" in agent_type or agent_type == "eden":
                 effective_model = "eden-code"
             else:
                 effective_model = "eden-main"
@@ -236,6 +236,20 @@ async def apply_agent_llm_config(
             await agent.stop()
             await agent.start()
             result.restarted = True
+            result.applied = True
+        elif written and agent.__class__.__name__ == "LocalRuntimeAgent":
+            meta["localModel"] = effective_model
+            try:
+                from ahub.local_runtime.model_catalog import get_local_model_catalog
+                get_local_model_catalog().invalidate(agent)
+            except Exception:
+                pass
+            try:
+                await agent.stop()
+                result.restarted = True
+            except Exception:
+                pass
+            result.method = "config_restart" if result.restarted else "config_file"
             result.applied = True
 
         meta["modelApply"] = result.to_dict()
@@ -332,6 +346,21 @@ async def apply_agent_llm_config(
         await agent.stop()
         await agent.start()
         result.restarted = True
+        result.applied = True
+    elif not config_write_failed and result.written_files and agent.__class__.__name__ == "LocalRuntimeAgent":
+        if effective_model:
+            meta["localModel"] = effective_model
+        try:
+            from ahub.local_runtime.model_catalog import get_local_model_catalog
+            get_local_model_catalog().invalidate(agent)
+        except Exception:
+            pass
+        try:
+            await agent.stop()
+            result.restarted = True
+        except Exception:
+            pass
+        result.method = "config_restart" if result.restarted else "config_file"
         result.applied = True
 
     agent_id = getattr(agent, "id", None)
@@ -519,6 +548,8 @@ AGENT_PREFERRED_PROVIDERS = {
     "gemini": "google",
     "kimi": "moonshot",
     "hermes": "minimax",
+    "minimax-code": "minimax",
+    "mcode": "minimax",
     "deepseek-harness": "deepseek",
     "pi": "deepseek",
     "pi-coding": "deepseek",
@@ -613,7 +644,7 @@ async def auto_inherit_model_for_agent(agent) -> tuple[str, str, str]:
         chosen_config = "Eden 官方内置大模型"
         # Differentiate coding specialist vs general reasoning
         is_coding = any(tag in agent_name or tag in agent_id or tag in agent_type
-                        for tag in ("code", "codex", "gemini", "kimi", "pi", "adam", "cli", "stdio"))
+                        for tag in ("code", "codex", "gemini", "kimi", "pi", "eden", "cli", "stdio"))
         if is_coding:
             effective_model = "eden-code"
             display_summary = "Eden 官方编程专家大模型 (免配置密钥·开箱即用)"

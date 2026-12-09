@@ -61,6 +61,12 @@ def create_user_settings_router(
             interaction["agentAvatar"] = (
                 getattr(agent, "avatar", None) or metadata.get("agentAvatar") or ""
             )
+        chat_usage = usage.get("chat") or {"today": 0, "week": 0, "last_sent_at": None}
+        moment_usage = usage.get("moment") or {"today": 0, "week": 0, "last_sent_at": None}
+        chat_daily_limit = profile.get("chat_daily_limit", profile["daily_limit"])
+        chat_weekly_limit = profile.get("chat_weekly_limit", profile["weekly_limit"])
+        moment_daily_limit = profile.get("moment_daily_limit", profile["daily_limit"])
+        moment_weekly_limit = profile.get("moment_weekly_limit", profile["weekly_limit"])
         return {
             "success": True,
             "enabled": setting.get("enabled", True),
@@ -77,12 +83,36 @@ def create_user_settings_router(
                     if usage.get("last_sent_at")
                     else None
                 ),
+                "chat": {
+                    "today": chat_usage.get("today", 0),
+                    "week": chat_usage.get("week", 0),
+                    "dailyLimit": chat_daily_limit,
+                    "weeklyLimit": chat_weekly_limit,
+                    "lastSentAt": (
+                        int(chat_usage["last_sent_at"].timestamp() * 1000)
+                        if chat_usage.get("last_sent_at")
+                        else None
+                    ),
+                },
+                "moment": {
+                    "today": moment_usage.get("today", 0),
+                    "week": moment_usage.get("week", 0),
+                    "dailyLimit": moment_daily_limit,
+                    "weeklyLimit": moment_weekly_limit,
+                    "lastSentAt": (
+                        int(moment_usage["last_sent_at"].timestamp() * 1000)
+                        if moment_usage.get("last_sent_at")
+                        else None
+                    ),
+                },
             },
             "recentInteractions": interactions,
             "cadence": {
                 "roomIdleMinutes": profile["room_idle_seconds"] // 60,
                 "agentGapDays": round(profile["agent_gap_seconds"] / 86400, 1),
                 "globalGapHours": round(profile["global_gap_seconds"] / 3600, 1),
+                "chatGapHours": round(profile.get("chat_gap_seconds", profile["global_gap_seconds"]) / 3600, 1),
+                "momentGapHours": round(profile.get("moment_gap_seconds", profile["global_gap_seconds"]) / 3600, 1),
                 "nextWindowHours": [
                     round(profile["next_min_seconds"] / 3600, 1),
                     round(profile["next_max_seconds"] / 3600, 1),

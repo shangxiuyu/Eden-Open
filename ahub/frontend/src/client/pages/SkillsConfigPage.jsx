@@ -1,11 +1,11 @@
 /**
  * [INPUT]: 依赖 @/components/ui (button, badge, dropdown-menu), framer-motion, @/lib/motion, lucide-react
  * [OUTPUT]: 对外提供 SkillsConfigPage 页面组件与 SkillsContent
- * [POS]: pages/ 的技能中心与技能商店（SkillHub嵌入）页
+ * [POS]: pages/ 的技能中心页
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
-import { useState, useMemo, useEffect, useCallback, useRef } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -22,16 +22,9 @@ import {
   Share2,
   Loader2,
   FileText,
-  Store,
   UserPlus,
-  ExternalLink,
   Check,
-  Globe,
-  Zap,
-  Cpu,
-  Sparkles,
 } from "lucide-react";
-import { NativeWebHost, USE_NATIVE_VIEW, hasNativeViewApi } from "@/components/common/NativeWebHost";
 import AgentPickerDialog from "@/components/common/AgentPickerDialog";
 import { MobileIconButton } from "@/components/common/MobileIconButton";
 import { MobileSearchButton } from "@/components/common/MobileSearchButton";
@@ -49,8 +42,6 @@ import {
 import { useEdenStore } from "~/store/useEdenStore";
 import { fuzzyMatchFields } from "~/utils/fuzzySearch";
 import { AgentAvatar } from "@/components/common/AgentAvatar";
-
-const SKILL_HUB_URL = "https://skillhub.cn/skills?category=content-creation&sortBy=score";
 
 // 来源徽章配色：个人/插件/系统/内置
 const SOURCE_STYLES = {
@@ -70,9 +61,8 @@ function OwnerAvatar({ agentId, avatar, label, ring = false }) {
   return (
     <div
       title={label}
-      className={`w-5 h-5 rounded-md overflow-hidden bg-muted/50 flex items-center justify-center flex-shrink-0 text-[11px] ${
-        ring ? "ring-2 ring-[var(--color-card)]" : "border border-border/40"
-      }`}
+      className={`w-5 h-5 rounded-md overflow-hidden bg-muted/50 flex items-center justify-center flex-shrink-0 text-[11px] ${ring ? "ring-2 ring-[var(--color-card)]" : "border border-border/40"
+        }`}
     >
       <AgentAvatar
         agentId={agentId}
@@ -131,9 +121,8 @@ function SkillCard({ skill, owners, cnDesc, onOpen }) {
               <h4 className="truncate text-sm font-medium text-foreground">{skill.name}</h4>
               <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
                 <Badge
-                  className={`h-4 shrink-0 border-none px-1.5 text-[10px] whitespace-nowrap ${
-                    SOURCE_STYLES[skill.source] || "bg-muted text-muted-foreground"
-                  }`}
+                  className={`h-4 shrink-0 border-none px-1.5 text-[10px] whitespace-nowrap ${SOURCE_STYLES[skill.source] || "bg-muted text-muted-foreground"
+                    }`}
                 >
                   {skill.source || "本地"}
                 </Badge>
@@ -319,9 +308,8 @@ export function SkillDetailModal({ skill, cnDesc, onClose, onChanged }) {
               <h3 className="truncate text-base font-medium">{skill.name}</h3>
               <div className="flex items-center gap-2 mt-0.5">
                 <Badge
-                  className={`text-[10px] h-4 px-1.5 border-none ${
-                    SOURCE_STYLES[skill.source] || "bg-muted text-muted-foreground"
-                  }`}
+                  className={`text-[10px] h-4 px-1.5 border-none ${SOURCE_STYLES[skill.source] || "bg-muted text-muted-foreground"
+                    }`}
                 >
                   {skill.source}
                 </Badge>
@@ -404,11 +392,10 @@ export function SkillDetailModal({ skill, cnDesc, onClose, onChanged }) {
                           key={f.rel}
                           onClick={() => setActiveRel(f.rel)}
                           title={f.rel}
-                          className={`w-full flex items-center gap-1.5 px-2.5 py-1.5 text-left text-[12px] transition-colors ${
-                            active
+                          className={`w-full flex items-center gap-1.5 px-2.5 py-1.5 text-left text-[12px] transition-colors ${active
                               ? "bg-[var(--color-primary)]/15 text-[var(--color-primary)] font-medium"
                               : "text-muted-foreground hover:bg-muted/50"
-                          }`}
+                            }`}
                           style={{ paddingLeft: `${10 + depth * 12}px` }}
                         >
                           <FileText className="w-3.5 h-3.5 flex-shrink-0 opacity-70" />
@@ -516,13 +503,8 @@ export function SkillsContent({ setMobileHeaderActions = null } = {}) {
   const [error, setError] = useState(null);
   const [descMap, setDescMap] = useState({}); // skill path -> 中文描述
   const [detailSkill, setDetailSkill] = useState(null); // 打开详情的 skill
-  const [tab, setTab] = useState("local"); // local | store
   const [toast, setToast] = useState(null);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-
-  // 嵌入 Store iframe 状态
-  const [iframeKey, setIframeKey] = useState(0);
-  const [iframeLoading, setIframeLoading] = useState(true);
 
   const useMobileHeaderActions = !!setMobileHeaderActions;
 
@@ -531,14 +513,6 @@ export function SkillsContent({ setMobileHeaderActions = null } = {}) {
     const timer = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(timer);
   }, [toast]);
-
-  // 检测当前是否处于 Electron 桌面客户端环境中（与 Web AI / OfficialChatWindow 逻辑保持一致）
-  const isElectron =
-    typeof window !== "undefined" &&
-    (hasNativeViewApi() ||
-      !!window.ahubNative ||
-      (window.navigator?.userAgent?.toLowerCase() || "").includes("electron") ||
-      window.location.search.includes("preload="));
 
   const storeAgents = useEdenStore((state) => state.agents);
 
@@ -568,7 +542,7 @@ export function SkillsContent({ setMobileHeaderActions = null } = {}) {
         })
           .then((r) => r.json())
           .then((d) => setDescMap(d.descriptions || {}))
-          .catch(() => {});
+          .catch(() => { });
       }
     } catch (e) {
       setError(String(e));
@@ -582,61 +556,25 @@ export function SkillsContent({ setMobileHeaderActions = null } = {}) {
     scan();
   }, [scan]);
 
-  const refreshIframe = useCallback(() => {
-    setIframeLoading(true);
-    setIframeKey((prev) => prev + 1);
-  }, []);
-
   useEffect(() => {
     if (!setMobileHeaderActions) return undefined;
-    if (tab === "store") {
-      setMobileHeaderActions(
-        <div className="flex items-center gap-1">
-          <a
-            href={SKILL_HUB_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-            title="在新标签页打开 SkillHub"
-          >
-            <ExternalLink className="w-4 h-4" />
-          </a>
-          <MobileIconButton
-            icon={RefreshCw}
-            onClick={refreshIframe}
-            loading={iframeLoading}
-            label="刷新 SkillHub 页面"
-          />
-        </div>
-      );
-    } else {
-      setMobileHeaderActions(
-        <div className="flex items-center gap-1">
-          <MobileSearchButton
-            onClick={() => setMobileSearchOpen((open) => !open)}
-            active={mobileSearchOpen || !!query}
-            label="搜索技能"
-          />
-          <MobileIconButton
-            icon={RefreshCw}
-            onClick={scan}
-            loading={loading}
-            label="重新扫描本地技能"
-          />
-        </div>
-      );
-    }
+    setMobileHeaderActions(
+      <div className="flex items-center gap-1">
+        <MobileSearchButton
+          onClick={() => setMobileSearchOpen((open) => !open)}
+          active={mobileSearchOpen || !!query}
+          label="搜索技能"
+        />
+        <MobileIconButton
+          icon={RefreshCw}
+          onClick={scan}
+          loading={loading}
+          label="重新扫描本地技能"
+        />
+      </div>
+    );
     return () => setMobileHeaderActions(null);
-  }, [
-    setMobileHeaderActions,
-    mobileSearchOpen,
-    query,
-    loading,
-    iframeLoading,
-    tab,
-    scan,
-    refreshIframe,
-  ]);
+  }, [setMobileHeaderActions, mobileSearchOpen, query, loading, scan]);
 
   // 头像：优先用后端给的，回退到 store 里按名匹配的（更新更及时）
   const avatarFor = useCallback(
@@ -694,327 +632,161 @@ export function SkillsContent({ setMobileHeaderActions = null } = {}) {
 
   return (
     <div className={`flex flex-col pb-8 ${useMobileHeaderActions ? "gap-3" : "gap-4"}`}>
-      {/* 顶部工具栏：本地/商店 分段 + 对应操作 */}
+      {/* 顶部工具栏：搜索 + Agent筛选 + 刷新 */}
       <div
-        className={`z-30 border-b border-border bg-background ${
-          useMobileHeaderActions
-            ? "-mx-4 flex flex-wrap items-center gap-2 px-4 pb-3 pt-0 md:sticky md:top-0 md:-mx-6 md:px-6 md:py-4"
-            : "sticky top-0 -mx-5 flex flex-col gap-3 px-5 py-4 md:-mx-6 md:flex-row md:items-center md:justify-between md:px-6"
-        }`}
+        className={`z-30 border-b border-border bg-background ${useMobileHeaderActions
+            ? "-mx-4 px-4 pb-3 pt-0 md:sticky md:top-0 md:-mx-6 md:px-6 md:py-4"
+            : "sticky top-0 -mx-5 px-5 py-4 md:-mx-6 md:px-6"
+          }`}
       >
-        {/* 本地 / 商店 分段 */}
-        <div className="flex min-w-0 shrink-0 items-center gap-0.5 rounded-lg border border-border bg-muted/60 p-0.5">
-          {[
-            { key: "local", label: "本地", icon: Package },
-            { key: "store", label: "商店", icon: Store },
-          ].map((t) => {
-            const active = tab === t.key;
-            const Icon = t.icon;
-            return (
-              <button
-                key={t.key}
-                onClick={() => setTab(t.key)}
-                className={`flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors ${
-                  active
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* 本地模式工具栏：搜索 + Agent筛选 + 刷新 */}
-        {tab === "local" ? (
-          <div className="flex flex-1 items-center gap-2 justify-end min-w-0">
-            {/* 搜索框 */}
-            <div
-              className={`relative min-w-0 w-full max-w-sm ${
-                useMobileHeaderActions
-                  ? mobileSearchOpen
-                    ? "order-first w-full md:order-none"
-                    : "hidden md:block"
-                  : ""
+        <div className="flex flex-col items-center gap-2 sm:flex-row md:gap-3">
+          {/* 搜索框 */}
+          <div
+            className={`relative min-w-0 flex-1 w-full ${useMobileHeaderActions
+                ? mobileSearchOpen
+                  ? ""
+                  : "hidden md:block"
+                : ""
               }`}
-            >
-              <SearchField
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="搜索本地技能..."
-                onClear={() => setQuery("")}
-                className="w-full bg-card/80"
-                inputClassName="text-sm"
-              />
-            </div>
+          >
+            <SearchField
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜索本地技能..."
+              onClear={() => setQuery("")}
+              className="w-full bg-card/80"
+              inputClassName="text-sm"
+            />
+          </div>
 
-            {/* Agent 筛选下拉 */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={`h-9 shrink-0 justify-between gap-2 rounded-lg border-border bg-card px-3 text-sm font-normal hover:border-foreground/25 hover:bg-card ${
-                    useMobileHeaderActions
-                      ? "min-w-0 flex-1 md:w-full md:max-w-[180px]"
-                      : "w-full max-w-[180px]"
-                  }`}
-                >
-                  <Filter className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{selectedLabel}</span>
-                  <ChevronDown className="w-4 h-4 opacity-50 shrink-0" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                className="z-[120] max-h-[400px] w-72 overflow-y-auto rounded-lg border-border bg-[var(--color-card)] p-1 shadow-lg custom-scrollbar"
-                align="start"
+          {/* Agent 筛选下拉 */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                className="h-9 w-full shrink-0 justify-between gap-2 rounded-lg border-border bg-card px-3 text-sm font-normal hover:border-foreground/25 hover:bg-card sm:w-[200px]"
               >
-                <DropdownMenuLabel className="px-3 py-2 text-[10px] font-medium text-muted-foreground">
-                  按 Agent 过滤
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator className="bg-border" />
-                <DropdownMenuRadioGroup value={selectedAgent} onValueChange={setSelectedAgent}>
-                  <DropdownMenuRadioItem
-                    value="all"
-                    className="flex cursor-pointer items-center justify-between rounded-md px-3 py-2 text-sm font-medium focus:bg-[var(--color-primary)]/10"
+                <Filter className="w-4 h-4 shrink-0" />
+                <span className="truncate">{selectedLabel}</span>
+                <ChevronDown className="w-4 h-4 opacity-50 shrink-0" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              className="z-[120] max-h-[400px] w-72 overflow-y-auto rounded-lg border-border bg-[var(--color-card)] p-1 shadow-lg custom-scrollbar"
+              align="start"
+            >
+              <DropdownMenuLabel className="px-3 py-2 text-[10px] font-medium text-muted-foreground">
+                按 Agent 过滤
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator className="bg-border" />
+              <DropdownMenuRadioGroup value={selectedAgent} onValueChange={setSelectedAgent}>
+                <DropdownMenuRadioItem
+                  value="all"
+                  className="flex cursor-pointer items-center justify-between rounded-md px-3 py-2 text-sm font-medium focus:bg-[var(--color-primary)]/10"
+                >
+                  <span>全部 Agent</span>
+                  <Badge
+                    variant="secondary"
+                    className="h-4 px-1.5 text-[10px] bg-muted/50 text-muted-foreground border-none"
                   >
-                    <span>全部 Agent</span>
+                    {totalUnique}
+                  </Badge>
+                </DropdownMenuRadioItem>
+                {groups.map((g) => (
+                  <DropdownMenuRadioItem
+                    key={g.id}
+                    value={g.id}
+                    className="flex cursor-pointer items-center justify-between rounded-md px-3 py-2 text-sm focus:bg-[var(--color-primary)]/10"
+                  >
+                    <span className="flex items-center gap-2 truncate mr-2">
+                      <OwnerAvatar agentId={g.id} avatar={avatarFor(g)} label={g.name} />
+                      {g.name}
+                    </span>
                     <Badge
                       variant="secondary"
-                      className="h-4 px-1.5 text-[10px] bg-muted/50 text-muted-foreground border-none"
+                      className={`h-4 px-1.5 text-[10px] border-none ${g.count > 0
+                          ? "bg-muted/50 text-muted-foreground"
+                          : "bg-transparent text-muted-foreground/40"
+                        }`}
                     >
-                      {totalUnique}
+                      {g.count > 0 ? g.count : "—"}
                     </Badge>
                   </DropdownMenuRadioItem>
-                  {groups.map((g) => (
-                    <DropdownMenuRadioItem
-                      key={g.id}
-                      value={g.id}
-                      className="flex cursor-pointer items-center justify-between rounded-md px-3 py-2 text-sm focus:bg-[var(--color-primary)]/10"
-                    >
-                      <span className="flex items-center gap-2 truncate mr-2">
-                        <OwnerAvatar agentId={g.id} avatar={avatarFor(g)} label={g.name} />
-                        {g.name}
-                      </span>
-                      <Badge
-                        variant="secondary"
-                        className={`h-4 px-1.5 text-[10px] border-none ${
-                          g.count > 0
-                            ? "bg-muted/50 text-muted-foreground"
-                            : "bg-transparent text-muted-foreground/40"
-                        }`}
-                      >
-                        {g.count > 0 ? g.count : "—"}
-                      </Badge>
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-            {/* 重新扫描（图标按钮） */}
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={scan}
-              disabled={loading}
-              className={`h-9 w-9 shrink-0 rounded-lg border-border bg-card p-0 hover:bg-muted ${
-                useMobileHeaderActions ? "hidden md:inline-flex" : ""
+          {/* 重新扫描（图标按钮） */}
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={scan}
+            disabled={loading}
+            className={`h-9 w-9 shrink-0 rounded-lg border-border bg-card p-0 hover:bg-muted ${useMobileHeaderActions ? "hidden md:inline-flex" : ""
               }`}
-              title="重新扫描本地技能"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            </Button>
-          </div>
-        ) : (
-          /* 商店模式工具栏：跳转外链 + 刷新 */
-          <div className="flex items-center gap-2">
-            <a
-              href={SKILL_HUB_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-foreground/25 hover:bg-muted"
-              title="在浏览器新标签页中打开 SkillHub"
-            >
-              <Globe className="w-3.5 h-3.5 text-muted-foreground" />
-              <span>打开 SkillHub</span>
-              <ExternalLink className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
-            </a>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={refreshIframe}
-              disabled={iframeLoading}
-              className={`h-9 w-9 shrink-0 rounded-lg border-border bg-card p-0 hover:bg-muted ${
-                useMobileHeaderActions ? "hidden md:inline-flex" : ""
-              }`}
-              title="刷新页面"
-            >
-              <RefreshCw className={`w-4 h-4 ${iframeLoading ? "animate-spin" : ""}`} />
-            </Button>
-          </div>
-        )}
+            title="重新扫描本地技能"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          </Button>
+        </div>
       </div>
 
-      {tab === "store" ? (
-        /* 商店：迁移 Web AI 的官方渲染逻辑 */
-        <div className="relative w-full rounded-2xl border border-border bg-card overflow-hidden shadow-sm h-[calc(100vh-170px)] min-h-[620px] flex flex-col">
-          {isElectron && USE_NATIVE_VIEW && hasNativeViewApi() ? (
-            /* 原生 BrowserView 渲染（体感对标浏览器标签页，彻底规避 X-Frame-Options 限制） */
-            <NativeWebHost
-              url={SKILL_HUB_URL}
-              meta={{
-                agentId: "skillhub",
-                agentName: "SkillHub 技能商店",
-                isMiniProgram: true,
-                reloadOnAttach: true,
-              }}
-            />
-          ) : isElectron ? (
-            /* 桌面端回退方案：<webview> 标签内嵌，同样可绕过 X-Frame-Options */
-            <webview
-              src={SKILL_HUB_URL}
-              partition="persist:skillhub"
-              className="w-full h-full border-none"
-              style={{ width: "100%", height: "100%" }}
-              allowpopups="true"
-            />
-          ) : (
-            /* 浏览器模式：展示与 Web AI 一致的官方直连卡片 */
-            <div className="w-full h-full flex items-center justify-center p-4 sm:p-8 overflow-y-auto">
-              <div className="max-w-xl w-full p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-2xl text-center space-y-6 sm:space-y-7 relative overflow-hidden">
-                {/* 背景光晕 */}
-                <div className="absolute -top-16 -right-16 w-36 h-36 rounded-full bg-primary/10 blur-3xl pointer-events-none" />
-                <div className="absolute -bottom-16 -left-16 w-36 h-36 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
-
-                {/* 头部 Icon */}
-                <div className="flex justify-center relative">
-                  <div className="w-20 h-20 rounded-2xl bg-muted/50 border border-border flex items-center justify-center p-4 shadow-xl relative transform transition-transform hover:scale-105">
-                    <Store className="w-10 h-10 text-primary" />
-                    <span className="absolute -bottom-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 shadow-md">
-                      <Sparkles className="w-3 h-3 text-white" />
-                    </span>
-                  </div>
-                </div>
-
-                {/* 标题 & 描述 */}
-                <div className="space-y-3">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-primary/10 border border-primary/20 text-primary tracking-wider">
-                    ✨ 原厂直连 • 内容创作高分技能
-                  </div>
-                  <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                    SkillHub 技能社区
-                  </h3>
-                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-md mx-auto">
-                    专为 AI 助手打造的高质量技能库，聚合海量全网精选、评分最高的内容创作类 Skills。
-                  </p>
-                </div>
-
-                {/* 三大优势特性卡片 */}
-                <div className="grid grid-cols-3 gap-3 text-left">
-                  <div className="p-3 rounded-xl border border-border bg-muted/30 space-y-1">
-                    <div className="flex items-center gap-1 text-[11px] font-bold text-foreground">
-                      <Zap className="w-3.5 h-3.5 text-primary shrink-0" />
-                      <span>全网高分</span>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground leading-relaxed">
-                      严格按评分与热度排序，沉淀优质提示词与指令。
-                    </p>
-                  </div>
-                  <div className="p-3 rounded-xl border border-border bg-muted/30 space-y-1">
-                    <div className="flex items-center gap-1 text-[11px] font-bold text-foreground">
-                      <Cpu className="w-3.5 h-3.5 text-primary shrink-0" />
-                      <span>桌面端内嵌</span>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground leading-relaxed">
-                      在 Eden 桌面端中支持原生沙箱无缝内嵌浏览。
-                    </p>
-                  </div>
-                  <div className="p-3 rounded-xl border border-border bg-muted/30 space-y-1">
-                    <div className="flex items-center gap-1 text-[11px] font-bold text-foreground">
-                      <ExternalLink className="w-3.5 h-3.5 text-primary shrink-0" />
-                      <span>即开即用</span>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground leading-relaxed">
-                      支持一键复制，随时同步关联到任意本地 Agent。
-                    </p>
-                  </div>
-                </div>
-
-                {/* 动作按钮 */}
-                <div className="flex flex-col sm:flex-row gap-3 justify-center items-center pt-2">
-                  <a
-                    href={SKILL_HUB_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="w-full sm:w-auto h-11 px-6 rounded-xl font-medium text-xs flex items-center justify-center gap-2 bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer"
-                  >
-                    <span>在新窗口打开 SkillHub 浏览</span>
-                    <ExternalLink className="w-4 h-4" />
-                  </a>
-                </div>
-              </div>
+      {/* 本地技能卡片列表 */}
+      <div>
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+            <RefreshCw className="w-8 h-8 animate-spin mb-4 opacity-50" />
+            <p className="text-sm">正在扫描本地技能...</p>
+          </div>
+        ) : error ? (
+          <div className="flex flex-col items-center justify-center py-20 text-center">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-500">
+              <Package className="h-5 w-5" />
             </div>
-          )}
-        </div>
-      ) : (
-        /* 本地：本地技能卡片列表 */
-        <div>
-          {loading ? (
-            <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-              <RefreshCw className="w-8 h-8 animate-spin mb-4 opacity-50" />
-              <p className="text-sm">正在扫描本地技能...</p>
+            <h3 className="text-base font-medium">扫描失败</h3>
+            <p className="text-muted-foreground mt-2 max-w-md text-sm">{error}</p>
+          </div>
+        ) : nothingToShow ? (
+          <motion.div
+            variants={fadeInUp}
+            className="flex flex-col items-center justify-center py-20 text-center"
+          >
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground">
+              <FolderSearch className="h-5 w-5" />
             </div>
-          ) : error ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-500">
-                <Package className="h-5 w-5" />
-              </div>
-              <h3 className="text-base font-medium">扫描失败</h3>
-              <p className="text-muted-foreground mt-2 max-w-md text-sm">{error}</p>
-            </div>
-          ) : nothingToShow ? (
-            <motion.div
-              variants={fadeInUp}
-              className="flex flex-col items-center justify-center py-20 text-center"
-            >
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground">
-                <FolderSearch className="h-5 w-5" />
-              </div>
-              <h3 className="text-base font-medium">没有匹配的技能</h3>
-              <p className="text-muted-foreground mt-2 max-w-xs">尝试更换关键词或切换 Agent 过滤</p>
-            </motion.div>
-          ) : (
-            <>
-              {view.skills.length > 0 && (
-                <>
-                  <div className="mb-3 flex items-center justify-between text-xs text-muted-foreground">
-                    <span className="font-medium">本地技能</span>
-                    <span className="tabular-nums">{view.skills.length} 个技能</span>
-                  </div>
-                  <motion.div
-                    layout
-                    className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 md:grid-cols-3"
-                  >
-                    <AnimatePresence mode="popLayout">
-                      {view.skills.map(({ skill, owners }) => (
-                        <SkillCard
-                          key={skill.path}
-                          skill={skill}
-                          owners={owners}
-                          cnDesc={descMap[skill.path]}
-                          onOpen={setDetailSkill}
-                        />
-                      ))}
-                    </AnimatePresence>
-                  </motion.div>
-                </>
-              )}
-            </>
-          )}
-        </div>
-      )}
+            <h3 className="text-base font-medium">没有匹配的技能</h3>
+            <p className="text-muted-foreground mt-2 max-w-xs">尝试更换关键词或切换 Agent 过滤</p>
+          </motion.div>
+        ) : (
+          <>
+            {view.skills.length > 0 && (
+              <>
+                <div className="mb-3 flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-medium">本地技能</span>
+                  <span className="tabular-nums">{view.skills.length} 个技能</span>
+                </div>
+                <motion.div
+                  layout
+                  className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 md:grid-cols-3"
+                >
+                  <AnimatePresence mode="popLayout">
+                    {view.skills.map(({ skill, owners }) => (
+                      <SkillCard
+                        key={skill.path}
+                        skill={skill}
+                        owners={owners}
+                        cnDesc={descMap[skill.path]}
+                        onOpen={setDetailSkill}
+                      />
+                    ))}
+                  </AnimatePresence>
+                </motion.div>
+              </>
+            )}
+          </>
+        )}
+      </div>
 
       {detailSkill && (
         <SkillDetailModal

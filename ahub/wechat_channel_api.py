@@ -1,7 +1,7 @@
 """Eden WeChat Channel API & Manager.
 
 Integrates with Tencent's official WeChat iLink AI Bot protocol (ilinkai.weixin.qq.com),
-allowing users to scan a QR code with WeChat to connect their Eden AI agents (defaulting to Adam),
+allowing users to scan a QR code with WeChat to connect their Eden AI agents (defaulting to Eden),
 and chat directly with their AI through WeChat private messages.
 """
 
@@ -42,7 +42,7 @@ class WeChatState:
     base_url: str = WECHAT_BASE_URL
     peer_user_id: str = ""
     cursor: str = ""
-    target_agent_id: str = "adam"
+    target_agent_id: str = "eden"
     created_at: float = 0.0
 
 
@@ -101,22 +101,22 @@ class WeChatChannelManager:
 
     def get_target_agent_info(self) -> Dict[str, Any]:
         """Resolve current target agent details for frontend display."""
-        target_id = self.hub.resolve_agent_id(self.state.target_agent_id or "adam")
+        target_id = self.hub.resolve_agent_id(self.state.target_agent_id or "eden")
         agent = self.hub.registered_agents.get(target_id) if target_id else None
         if not agent:
-            # Fallback search for any agent with "adam" in name
+            # Fallback search for any agent with "eden" in name
             for aid, a in self.hub.registered_agents.items():
-                if "adam" in a.name.lower() or "adam" in aid.lower():
+                if "eden" in a.name.lower() or "eden" in aid.lower():
                     agent = a
                     target_id = aid
                     break
 
         if agent:
-            avatar = getattr(agent, "avatar", None) or "/avatars/adam.png"
-            name = getattr(agent, "name", "Adam")
+            avatar = getattr(agent, "avatar", None) or "/avatars/eden.png"
+            name = getattr(agent, "name", "Eden")
             desc = getattr(agent, "description", "")
             return {"id": target_id, "name": name, "avatar": avatar, "description": desc}
-        return {"id": self.state.target_agent_id or "adam", "name": "Adam", "avatar": "/avatars/adam.png", "description": "Eden 核心智能体"}
+        return {"id": self.state.target_agent_id or "eden", "name": "Eden", "avatar": "/avatars/eden.png", "description": "Eden 核心智能体"}
 
     def get_status(self) -> Dict[str, Any]:
         agent_info = self.get_target_agent_info()
@@ -267,7 +267,7 @@ class WeChatChannelManager:
             bridge = WeChatBridgeAgent(room)
             room.agents["ws-bridge"] = bridge
 
-        target_id = self.hub.resolve_agent_id(self.state.target_agent_id or "adam")
+        target_id = self.hub.resolve_agent_id(self.state.target_agent_id or "eden")
         target_agent = self.hub.registered_agents.get(target_id) if target_id else None
 
         if force_rebind or (target_agent and target_agent.id not in room.agents):
@@ -394,7 +394,7 @@ class WeChatChannelManager:
 
         # Deliver to target agent in Eden
         room = self._ensure_wechat_room()
-        target_id = self.hub.resolve_agent_id(self.state.target_agent_id or "adam")
+        target_id = self.hub.resolve_agent_id(self.state.target_agent_id or "eden")
         target_agent = self.hub.registered_agents.get(target_id) if target_id else None
 
         if not target_agent:

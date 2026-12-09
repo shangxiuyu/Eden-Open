@@ -159,49 +159,7 @@ export function aggregateTaskCards(params: {
   const cardsMap = new Map<string, TaskCardModel>();
   const parsedMemoTasks = parseTasksFromMarkdown(memoMarkdown);
 
-  // 1. 从 messages 提取派发的 agentMailTask
-  messages.forEach((msg) => {
-    const mailTask = msg?.metadata?.agentMailTask;
-    if (mailTask && mailTask.taskId) {
-      const recipient = agentsById.get(mailTask.recipientAgentId);
-      const st = mailTask.status;
-      const normalizedStatus: TaskCardModel["status"] =
-        st === "completed"
-          ? "completed"
-          : st === "running"
-          ? "running"
-          : st === "failed"
-          ? "failed"
-          : "pending";
-
-      cardsMap.set(mailTask.taskId, {
-        id: mailTask.taskId,
-        taskId: mailTask.taskId,
-        title: mailTask.subject || "专项任务",
-        agentId: mailTask.recipientAgentId,
-        agentName: mailTask.recipientName || recipient?.name || mailTask.recipientAgentId || "专家AI",
-        agentAvatar: mailTask.recipientAvatar || recipient?.avatar,
-        agentType: recipient?.type,
-        agentUrl: recipient?.metadata?.url,
-        capability: mailTask.capability || recipient?.metadata?.capabilities?.[0],
-        status: normalizedStatus,
-        statusText:
-          normalizedStatus === "completed"
-            ? "已完成"
-            : normalizedStatus === "running"
-            ? "正在执行中..."
-            : normalizedStatus === "failed"
-            ? "执行异常"
-            : "排队等待",
-        summary: mailTask.resultSummary,
-        createdAt: mailTask.createdAt,
-        updatedAt: mailTask.updatedAt,
-        steps: [],
-      });
-    }
-  });
-
-  // 2. 从派生子会话合并 childTaskSessions
+  // 1. 从派生子会话合并 childTaskSessions
   childTaskSessions.forEach((s) => {
     const meta = (s as any)?.metadata || {};
     const agentId =
@@ -360,7 +318,7 @@ export function aggregateTaskCards(params: {
       }
     });
   } else if (stepItemsPool.length > 0) {
-    // 若尚未创建子会话，但便签里已有待办项，则将这些步骤合并为初始的规划任务卡片
+    // 若尚未创建子会话，但插件里已有待办项，则将这些步骤合并为初始的规划任务卡片
     cardsList.push({
       id: "pending-spec-task",
       title: "待派发支线规划",

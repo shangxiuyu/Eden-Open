@@ -292,6 +292,15 @@ export function LinkSidebar({
   }, [dockSide, isOpen, nativePreviewMode, safeUrl, useNativePreview]);
 
   useEffect(() => {
+    const onExternalRefresh = () => {
+      if (!isOpen || !safeUrl) return;
+      handleRefresh();
+    };
+    window.addEventListener("eden:link-preview:refresh", onExternalRefresh);
+    return () => window.removeEventListener("eden:link-preview:refresh", onExternalRefresh);
+  }, [isOpen, safeUrl, nativePreviewMode, useNativePreview]);
+
+  useEffect(() => {
     const detach = () => {
       try {
         window.ahubLinkPreview?.detach?.();
@@ -428,18 +437,12 @@ export function LinkSidebar({
     setSelectionMenu(null);
   };
 
-  return (
-    <DockedPanel
-      isOpen={isOpen}
-      mode={embedded ? "embedded" : dockSide}
-      onClose={onClose}
-      leftDockWidth={leftDockWidth}
-      storageKey="edenLinkSidebarWidth"
-      defaultWidth={760}
-      minWidth={420}
-      maxWidthRatio={0.96}
-    >
-            <div className="h-14 px-3 flex items-center gap-2 bg-premium-bg-main/80 backdrop-blur-md border-b border-premium-border/50">
+  const content = (
+    <>
+      {!embedded && (
+      <div
+        className="h-14 px-3 flex items-center gap-2 bg-premium-bg-main/80 backdrop-blur-md border-b border-premium-border/50 shrink-0"
+      >
               <div className="flex items-center gap-0.5 shrink-0">
                 <MobileBackButton
                   onClick={handleBack}
@@ -470,7 +473,7 @@ export function LinkSidebar({
 
               <div
                 title={displayUrl}
-                className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-premium-border/60 bg-background/70 hover:bg-background transition-colors flex items-center gap-2"
+                className="flex-1 min-w-0 h-8 px-3 rounded-xl border border-premium-border/60 bg-background/70 hover:bg-background transition-colors flex items-center gap-2"
               >
                 <button
                   type="button"
@@ -503,24 +506,29 @@ export function LinkSidebar({
                 >
                   {copied ? <Check size={17} /> : <Copy size={17} />}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onDockChange?.(isLeftDock ? "right" : "left")}
-                  title={isLeftDock ? "停靠到右侧" : "停靠到左侧"}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-                >
-                  {isLeftDock ? <PanelRightOpen size={17} /> : <PanelLeftOpen size={17} />}
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  title="关闭"
-                  className="w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-                >
-                  <X size={18} />
-                </button>
+                {!embedded && onDockChange && (
+                  <button
+                    type="button"
+                    onClick={() => onDockChange(isLeftDock ? "right" : "left")}
+                    title={isLeftDock ? "停靠到右侧" : "停靠到左侧"}
+                    className="w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                  >
+                    {isLeftDock ? <PanelRightOpen size={17} /> : <PanelLeftOpen size={17} />}
+                  </button>
+                )}
+                {!embedded && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    title="关闭"
+                    className="w-8 h-8 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                  >
+                    <X size={18} />
+                  </button>
+                )}
               </div>
             </div>
+      )}
 
             <div className="flex-1 min-h-0 relative bg-white" onContextMenu={handleFrameContextMenu}>
               {!safeUrl ? (
@@ -655,6 +663,30 @@ export function LinkSidebar({
                 </div>
               </>
             )}
+    </>
+  );
+
+  if (embedded) {
+    if (!isOpen) return null;
+    return (
+      <div className="h-full w-full min-h-0 flex flex-col bg-background overflow-hidden">
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <DockedPanel
+      isOpen={isOpen}
+      mode={dockSide}
+      onClose={onClose}
+      leftDockWidth={leftDockWidth}
+      storageKey="edenLinkSidebarWidth"
+      defaultWidth={760}
+      minWidth={420}
+      maxWidthRatio={0.96}
+    >
+      {content}
     </DockedPanel>
   );
 }

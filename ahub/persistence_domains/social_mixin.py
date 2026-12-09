@@ -596,10 +596,20 @@ class SocialPersistenceMixin:
                         enabled=bool(enabled),
                     ))
 
+    @staticmethod
+    def _normalize_heartbeat_owner(owner_user_id: Optional[str]) -> str:
+        clean = str(owner_user_id or "").strip()
+        if not clean or clean in ("WebUser", "guest", "local", "local-default"):
+            return "local-default"
+        return clean
+
     async def get_ai_heartbeat_setting(self, owner_user_id: Optional[str] = None) -> Dict[str, Any]:
-        key = owner_user_id or "WebUser"
+        key = self._normalize_heartbeat_owner(owner_user_id)
         async with self.async_session() as session:
             record = await session.get(AgentHeartbeatSettingRecord, key)
+            if not record and key == "local-default":
+                # Smoothly read legacy rows saved under "WebUser" before owner normalization.
+                record = await session.get(AgentHeartbeatSettingRecord, "WebUser")
             return {
                 "enabled": bool(record.enabled) if record else True,
                 "frequency_profile": (record.frequency_profile if record else None) or "balanced",
@@ -616,7 +626,7 @@ class SocialPersistenceMixin:
         enabled: Optional[bool] = None,
         frequency_profile: Optional[str] = None,
     ) -> Dict[str, Any]:
-        key = owner_user_id or "WebUser"
+        key = self._normalize_heartbeat_owner(owner_user_id)
         clean_profile = str(frequency_profile or "").strip().lower() or None
         if clean_profile not in (None, "gentle", "balanced", "active"):
             raise ValueError("invalid heartbeat frequency profile")
@@ -679,7 +689,7 @@ class SocialPersistenceMixin:
     ) -> Dict[str, Any]:
         record = AgentHeartbeatInteractionRecord(
             id=str(uuid.uuid4()),
-            owner_user_id=owner_user_id or "local-default",
+            owner_user_id=self._normalize_heartbeat_owner(owner_user_id),
             agent_id=agent_id,
             room_id=room_id,
             message_id=message_id,
@@ -743,10 +753,10 @@ class SocialPersistenceMixin:
         limit: int = 20,
         days: int = 30,
     ) -> List[Dict[str, Any]]:
-        key = owner_user_id or "WebUser"
+        key = self._normalize_heartbeat_owner(owner_user_id)
         now = datetime.now()
         cutoff = now - timedelta(days=max(1, days))
-        response_cutoff = now - timedelta(hours=72)
+        response_cutoff = now - timedelta(hours=24)
         async with self.async_session() as session:
             await session.execute(
                 update(AgentHeartbeatInteractionRecord)
@@ -769,30 +779,98 @@ class SocialPersistenceMixin:
             await session.commit()
             return [self._heartbeat_interaction_payload(record) for record in records]
 
+    async def list_muted_heartbeat_topics(
+        self,
+        owner_user_id: Optional[str],
+        *,
+        days: int = 30,
+        limit: int = 50,
+    ) -> List[Dict[str, Any]]:
+        """Dedicated query for negative-outcome interactions so topic mutes are
+        never evicted by high-volume moment posts."""
+        key = self._normalize_heartbeat_owner(owner_user_id)
+        cutoff = datetime.now() - timedelta(days=max(1, days))
+        async with self.async_session() as session:
+            stmt = (
+                select(AgentHeartbeatInteractionRecord)
+                .where(AgentHeartbeatInteractionRecord.owner_user_id == key)
+                .where(AgentHeartbeatInteractionRecord.outcome == "negative")
+                .where(AgentHeartbeatInteractionRecord.sent_at >= cutoff)
+                .order_by(AgentHeartbeatInteractionRecord.sent_at.desc())
+                .limit(max(1, min(int(limit), 100)))
+            )
+            result = await session.execute(stmt)
+            return [self._heartbeat_interaction_payload(record) for record in result.scalars().all()]
+
     async def get_heartbeat_usage(self, owner_user_id: Optional[str]) -> Dict[str, Any]:
-        key = owner_user_id or "WebUser"
+        key = self._normalize_heartbeat_owner(owner_user_id)
         now = datetime.now()
         day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         week_start = day_start - timedelta(days=day_start.weekday())
         async with self.async_session() as session:
             base = AgentHeartbeatInteractionRecord.owner_user_id == key
-            day_count = await session.scalar(
-                select(func.count()).select_from(AgentHeartbeatInteractionRecord).where(base).where(
-                    AgentHeartbeatInteractionRecord.sent_at >= day_start
+            rows = (
+                await session.execute(
+                    select(
+                        AgentHeartbeatInteractionRecord.channel,
+                        AgentHeartbeatInteractionRecord.sent_at,
+                    )
+                    .where(base)
+                    .where(AgentHeartbeatInteractionRecord.sent_at >= week_start)
+                    .order_by(AgentHeartbeatInteractionRecord.sent_at.desc())
                 )
-            )
-            week_count = await session.scalar(
-                select(func.count()).select_from(AgentHeartbeatInteractionRecord).where(base).where(
-                    AgentHeartbeatInteractionRecord.sent_at >= week_start
+            ).all()
+
+            def _empty() -> Dict[str, Any]:
+                return {"today": 0, "week": 0, "last_sent_at": None}
+
+            total = _empty()
+            chat = _empty()
+            moment = _empty()
+            for channel, sent_at in rows:
+                ch = (channel or "chat").strip().lower()
+                bucket = moment if ch == "moment" else chat
+                total["week"] += 1
+                bucket["week"] += 1
+                if sent_at and sent_at >= day_start:
+                    total["today"] += 1
+                    bucket["today"] += 1
+                if sent_at and (total["last_sent_at"] is None or sent_at > total["last_sent_at"]):
+                    total["last_sent_at"] = sent_at
+                if sent_at and (bucket["last_sent_at"] is None or sent_at > bucket["last_sent_at"]):
+                    bucket["last_sent_at"] = sent_at
+
+            if total["last_sent_at"] is None:
+                total["last_sent_at"] = await session.scalar(
+                    select(AgentHeartbeatInteractionRecord.sent_at)
+                    .where(base)
+                    .order_by(AgentHeartbeatInteractionRecord.sent_at.desc())
+                    .limit(1)
                 )
-            )
-            latest = await session.scalar(
-                select(AgentHeartbeatInteractionRecord.sent_at)
-                .where(base)
-                .order_by(AgentHeartbeatInteractionRecord.sent_at.desc())
-                .limit(1)
-            )
-            return {"today": int(day_count or 0), "week": int(week_count or 0), "last_sent_at": latest}
+            if chat["last_sent_at"] is None:
+                chat["last_sent_at"] = await session.scalar(
+                    select(AgentHeartbeatInteractionRecord.sent_at)
+                    .where(base)
+                    .where(AgentHeartbeatInteractionRecord.channel == "chat")
+                    .order_by(AgentHeartbeatInteractionRecord.sent_at.desc())
+                    .limit(1)
+                )
+            if moment["last_sent_at"] is None:
+                moment["last_sent_at"] = await session.scalar(
+                    select(AgentHeartbeatInteractionRecord.sent_at)
+                    .where(base)
+                    .where(AgentHeartbeatInteractionRecord.channel == "moment")
+                    .order_by(AgentHeartbeatInteractionRecord.sent_at.desc())
+                    .limit(1)
+                )
+
+            return {
+                "today": total["today"],
+                "week": total["week"],
+                "last_sent_at": total["last_sent_at"],
+                "chat": chat,
+                "moment": moment,
+            }
 
 
     async def get_agent_heartbeat_state(self, room_id: str, agent_id: str) -> Optional[Dict[str, Any]]:

@@ -92,9 +92,6 @@ class StartupOrchestrator:
             "ahub.proactive_heartbeat", "proactive_heartbeat_scheduler", "AIHeartbeat"
         )
         await self._stop_module_service(
-            "ahub.agent_mail_dispatcher", "agent_mail_dispatcher", "AgentMail dispatcher"
-        )
-        await self._stop_module_service(
             "ahub.article_publisher", "article_publisher", "ArticlePublisher"
         )
         await self._stop_module_service(
@@ -326,7 +323,7 @@ class StartupOrchestrator:
                 raw_cloud_dir = (
                     metadata.get("cloud_workspace_dir")
                     or metadata.get("cloudWorkspaceDir")
-                    or str(Path.home() / ".eden" / "cloud-sandboxes" / "Adam的云端工作空间" / room.id)
+                    or str(Path.home() / ".eden" / "cloud-sandboxes" / "Eden的云端工作空间" / room.id)
                 )
                 cloud_dir = os.path.expanduser(str(raw_cloud_dir).strip())
                 metadata["cloud_workspace_dir"] = cloud_dir
@@ -530,14 +527,6 @@ class StartupOrchestrator:
             status.mark_failure("proactive_heartbeat", "startup_failed")
             raise
 
-        await self._start_optional_service(
-            status,
-            "agent_mail",
-            "ahub.agent_mail_dispatcher",
-            "init_agent_mail_dispatcher",
-            "agent_mail_dispatcher",
-            "AgentMail dispatcher",
-        )
         await self._start_optional_service(
             status,
             "article_publisher",

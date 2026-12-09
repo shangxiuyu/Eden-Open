@@ -188,6 +188,14 @@ def save_cloud_account(payload: Dict[str, Any]) -> None:
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, path)
+        try:
+            from ahub.friends_api import clear_cloud_auth_rejection
+            from ahub.cloud_social_stream import notify_cloud_credentials_updated
+
+            clear_cloud_auth_rejection()
+            notify_cloud_credentials_updated()
+        except Exception:
+            pass
     except Exception as exc:
         print(f"[eden_gateway] Failed to cache the cloud account: {exc}", flush=True)
 
@@ -273,6 +281,14 @@ def _write_hub_slots(slots: Dict[str, Dict[str, Any]]) -> None:
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(slots, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, path)
+        try:
+            from ahub.friends_api import clear_cloud_auth_rejection
+            from ahub.cloud_social_stream import notify_cloud_credentials_updated
+
+            clear_cloud_auth_rejection()
+            notify_cloud_credentials_updated()
+        except Exception:
+            pass
     except Exception as exc:
         print(f"[eden_gateway] Failed to cache the per-hub credentials: {exc}", flush=True)
 
@@ -1173,6 +1189,7 @@ def is_eden_model(model_name: Optional[str]) -> bool:
 
 
 _EDEN_ONLY_AGENT_PREFIXES = frozenset({
+    "eden",
     "adam",
     "eve",
     "life-steward",
@@ -1186,6 +1203,7 @@ _EDEN_ONLY_AGENT_PREFIXES = frozenset({
 })
 
 _EDEN_ONLY_AGENT_NAMES = frozenset({
+    "eden",
     "adam",
     "eve",
     "生活大管家",
@@ -1237,7 +1255,7 @@ def is_eden_only_agent(agent_or_cfg: Any) -> bool:
         return True
     if metadata.get("is_lifestyle_hub") or metadata.get("lifestyle_hub"):
         return True
-    if raw_type.strip().lower() in ("eve", "adam"):
+    if raw_type.strip().lower() in ("eden", "eve", "adam"):
         return True
 
     id_lower = raw_id.strip().lower()

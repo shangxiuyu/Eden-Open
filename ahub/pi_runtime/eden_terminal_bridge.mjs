@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 
 /**
- * Adam Terminal Bridge:
- * Native interactive TUI launcher for Adam (Eden Pioneer Agent),
- * wrapping Pi Coding Agent with branded identity and update suppression.
+ * Eden Terminal Bridge:
+ * Native interactive TUI launcher for Eden (Unified Primary Agent),
+ * wrapping Pi Coding Agent with Eden identity and update suppression.
  */
 
 import { dirname, join, basename } from "node:path";
@@ -13,7 +13,7 @@ import { EnvHttpProxyAgent, setGlobalDispatcher, fetch as undiciFetch } from "un
 // 1. Suppress upstream version checking and update popups
 process.env.PI_SKIP_VERSION_CHECK = "1";
 process.env.PI_OFFLINE = "1";
-process.title = "Adam";
+process.title = "Eden";
 process.env.PI_CODING_AGENT = "true";
 process.emitWarning = () => {};
 
@@ -31,7 +31,7 @@ const runtimeDir = dirname(fileURLToPath(import.meta.url));
 const distDir = join(runtimeDir, "node_modules", "@earendil-works", "pi-coding-agent", "dist");
 
 if (process.argv.slice(2).some((arg) => arg === "--help" || arg === "-h")) {
-  console.log(`Adam (Eden Pioneer Agent)\n\nOptions:\n  -h, --help  Show this help`);
+  console.log(`Eden (Unified Primary Agent)\n\nOptions:\n  -h, --help  Show this help`);
   process.exit(0);
 }
 
@@ -42,7 +42,7 @@ async function bootstrap() {
 
     // 2. Suppress version notifications completely
     InteractiveMode.prototype.showNewVersionNotification = function () {
-      // Suppressed for Adam
+      // Suppressed for Eden
     };
 
     // 3. Customize Terminal Window Title
@@ -51,12 +51,12 @@ async function bootstrap() {
         const cwdBasename = basename(this.sessionManager.getCwd());
         const sessionName = this.sessionManager.getSessionName();
         if (sessionName) {
-          this.ui.terminal.setTitle(`Adam - ${sessionName} - ${cwdBasename}`);
+          this.ui.terminal.setTitle(`Eden - ${sessionName} - ${cwdBasename}`);
         } else {
-          this.ui.terminal.setTitle(`Adam - ${cwdBasename}`);
+          this.ui.terminal.setTitle(`Eden - ${cwdBasename}`);
         }
       } catch {
-        this.ui?.terminal?.setTitle?.("Adam");
+        this.ui?.terminal?.setTitle?.("Eden");
       }
     };
 
@@ -65,14 +65,14 @@ async function bootstrap() {
       if (!text) return "";
       let res = text.replace(
         /(?:^|\n)(\u001b\[[0-9;]*m)*\s*pi\b(\u001b\[[0-9;]*m)*\s+(?:\u001b\[[0-9;]*m)*v[0-9.]+(\u001b\[[0-9;]*m)*/gi,
-        () => " \u001b[1m\u001b[36mAdam\u001b[0m \u001b[2m(Eden Pioneer Agent)\u001b[0m"
+        () => " \u001b[1m\u001b[36mEden\u001b[0m \u001b[2m(Primary Agent)\u001b[0m"
       );
-      res = res.replace(/\bpi v[0-9.]+/gi, "Adam (Eden Pioneer Agent)");
+      res = res.replace(/\bpi v[0-9.]+/gi, "Eden (Primary Agent)");
       res = res.replace(
         /Pi can explain its own features and look up its docs\. Ask it how to use or extend Pi\./gi,
-        "Adam 已就绪：探索全网一手情报，开辟本地工程沙盒，研操自闭环。"
+        "Eden 已就绪：思考交流、Tree 上下文打理、工程沙盒实操与多专家协作。"
       );
-      res = res.replace(/how to use or extend Pi/gi, "how to use or extend Adam");
+      res = res.replace(/how to use or extend Pi/gi, "how to use or extend Eden");
       return res;
     };
 
@@ -98,7 +98,7 @@ async function bootstrap() {
     // Launch main CLI loop with passed arguments
     await main(process.argv.slice(2));
   } catch (err) {
-    console.error(`[Adam Terminal] 启动失败:`, err);
+    console.error(`[Eden Terminal] 启动失败:`, err);
     process.exit(1);
   }
 }

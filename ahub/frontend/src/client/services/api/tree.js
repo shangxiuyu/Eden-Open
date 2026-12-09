@@ -117,33 +117,50 @@ export const treeAPI = {
     return res.json();
   },
 
+  async _parseJson(res) {
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    if (!res.ok) {
+      return {
+        ...(data && typeof data === "object" ? data : {}),
+        success: false,
+        error: data?.error || data?.detail || res.statusText || `HTTP ${res.status}`,
+      };
+    }
+    return data;
+  },
+
   async updateAutoDistillConfig(config) {
     const res = await fetch("/api/tree/auto-distill/config", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(config),
     });
-    return res.json();
+    return this._parseJson(res);
   },
 
   async getAutoDistillStatus(roomId = "") {
     const query = roomId ? `?roomId=${encodeURIComponent(roomId)}` : "";
     const res = await fetch(`/api/tree/auto-distill/status${query}`);
-    return res.json();
+    return this._parseJson(res);
   },
 
   async listAutoDistillHistory(limit = 30) {
     const res = await fetch(`/api/tree/auto-distill/history?limit=${limit}`);
-    return res.json();
+    return this._parseJson(res);
   },
 
-  async triggerAutoDistill(roomId) {
+  async triggerAutoDistill(roomId = "") {
     const res = await fetch("/api/tree/auto-distill/trigger", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ roomId }),
+      body: JSON.stringify(roomId ? { roomId } : {}),
     });
-    return res.json();
+    return this._parseJson(res);
   },
 
   async reportSessionFocus(activeSessionId, previousSessionId = null) {

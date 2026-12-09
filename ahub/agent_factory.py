@@ -33,11 +33,10 @@ from .agents import (
     OpenCodeAdapter,
     HermesAgent,
     CodexAdapter,
-    AdamAdapter,
+    EdenAdapter,
     AliceAdapter,
     EveAdapter,
     AntigravityAdapter,
-    GeminiCLIAdapter,
     KimiAdapter,
     GrokAdapter,
     KratosAdapter,
@@ -128,7 +127,7 @@ def _check_hermes_acp_ready(hermes_path: str, *, cwd: Optional[str] = None) -> t
 
 
 def _is_acp_connector(kind: str, cfg: Dict[str, Any]) -> bool:
-    if kind in ("hermes", "workbuddy", "deepseek-harness", "deepseek_harness", "antigravity"):
+    if kind in ("hermes", "workbuddy", "deepseek-harness", "deepseek_harness", "antigravity", "minimax-code", "minimax_code", "mcode"):
         return True
     connector = cfg.get("connector")
     if isinstance(connector, dict) and connector.get("codec") == "acp":
@@ -137,7 +136,7 @@ def _is_acp_connector(kind: str, cfg: Dict[str, Any]) -> bool:
     cmd = str(cfg.get("command") or "").lower()
     if kind in ("qwen", "qwen-code") or name in ("qwen", "qwen-code") or cmd in ("qwen", "qwen-code"):
         return True
-    if name in ("workbuddy", "antigravity"):
+    if name in ("workbuddy", "antigravity", "minimax-code", "minimax_code", "mcode") or cmd in ("mcode", "minimax-code"):
         return True
     channel_kind = str(((cfg.get("metadata") or {}).get("channelRuntime") or {}).get("kind") or "").lower()
     if name in ("deepseek harness", "deepseek-harness") or channel_kind == "deepseek-harness":
@@ -297,6 +296,116 @@ def _build_registered_acp_connector(
     return agent
 
 
+def _use_local_runtime_v2(cfg: Dict[str, Any]) -> bool:
+    if cfg.get("local_runtime_v2") is True:
+        return True
+    if cfg.get("local_runtime_v2") is False:
+        return False
+    return os.environ.get("EDEN_LOCAL_RUNTIME_V2", "").strip().lower() in ("1", "true", "yes")
+
+
+def _build_local_runtime_agent(
+    cfg: Dict[str, Any],
+    *,
+    provider: str,
+    name: str,
+    avatar: str,
+    description: str,
+    cwd: Optional[str],
+) -> Optional[Agent]:
+    from .local_runtime import TransportKind, get_runtime_spec
+    from .local_runtime.local_runtime_agent import LocalRuntimeAgent
+    from .local_runtime.transports.acp_transport import AcpTransport
+    from .local_runtime.transports.claude_stream import ClaudeStreamTransport
+    from .local_runtime.transports.codex_app_server import CodexAppServerTransport
+
+    spec = get_runtime_spec(provider)
+    if spec is None:
+        return None
+
+    configured = (
+        cfg.get(f"{spec.runtime_id}_path")
+        or cfg.get("mcode_path")
+        or cfg.get("claude_path")
+        or cfg.get("codex_path")
+        or cfg.get("agy_path")
+        or cfg.get("dsh_path")
+        or cfg.get("command")
+    )
+    try:
+        legacy_runtime = get_cli_runtime(spec.runtime_id)
+        resolution = legacy_runtime.resolve(str(configured) if configured else None)
+        binary_path = resolution.path or (str(configured) if configured else None) or legacy_runtime.fallback_path() or spec.binary
+        installed = bool(resolution.found)
+        cli_meta = legacy_runtime.public_metadata()
+        warning = resolution.warning
+    except Exception:
+        binary_path = str(configured) if configured else (shutil.which(spec.binary) or spec.binary)
+        installed = bool(shutil.which(binary_path) or os.path.exists(binary_path))
+        cli_meta = {"executable": spec.binary}
+        warning = None
+
+    agent_id = cfg.get("agent_id")
+    env_map = dict(cfg.get("env") or {})
+    account_key = str(cfg.get("account_key") or "default")
+    account_dir = cfg.get("account_dir")
+    model = cfg.get("model")
+
+    if spec.transport is TransportKind.ACP:
+        transport = AcpTransport(
+            spec=spec,
+            binary_path=str(binary_path),
+            agent_id=str(agent_id or name or spec.runtime_id),
+            cwd=cwd,
+            env=env_map,
+            account_key=account_key,
+            account_dir=account_dir,
+        )
+    elif spec.transport is TransportKind.CLAUDE_STREAM:
+        transport = ClaudeStreamTransport(
+            spec=spec,
+            binary_path=str(binary_path),
+            agent_id=str(agent_id or name or spec.runtime_id),
+            cwd=cwd,
+            env=env_map,
+            model=str(model) if model else None,
+            account_dir=account_dir,
+        )
+    elif spec.transport is TransportKind.CODEX_APP_SERVER:
+        transport = CodexAppServerTransport(
+            spec=spec,
+            binary_path=str(binary_path),
+            agent_id=str(agent_id or name or spec.runtime_id),
+            cwd=cwd,
+            env=env_map,
+            model=str(model) if model else None,
+            account_key=account_key,
+            account_dir=account_dir,
+        )
+    else:
+        return None
+
+    agent = LocalRuntimeAgent(
+        name=name,
+        spec=spec,
+        transport=transport,
+        binary_path=str(binary_path),
+        agent_id=agent_id,
+        cwd=cwd,
+        avatar=avatar,
+        description=description,
+        installed=installed,
+    )
+    agent.metadata["cliRuntime"] = {
+        **(agent.metadata.get("cliRuntime") or {}),
+        **(cli_meta if isinstance(cli_meta, dict) else {}),
+        "transcriptSync": True,
+    }
+    if warning:
+        agent.metadata["runtimeWarning"] = warning
+    return agent
+
+
 def _build_acp_connector(
     cfg: Dict[str, Any],
     *,
@@ -324,8 +433,27 @@ def _build_acp_connector(
             provider = "deepseek-harness"
         elif "qwen" in name.lower() or str(cfg.get("command") or "").lower() in ("qwen", "qwen-code"):
             provider = "qwen"
+        elif (
+            cfg.get("type") in ("minimax-code", "minimax_code", "mcode")
+            or "minimax-code" in name.lower()
+            or name.lower() in ("minimax code", "mcode")
+            or str(cfg.get("command") or "").lower() in ("mcode", "minimax-code")
+        ):
+            provider = "minimax-code"
         else:
             provider = name.lower()
+
+    if _use_local_runtime_v2(cfg):
+        v2_agent = _build_local_runtime_agent(
+            cfg,
+            provider=provider,
+            name=name,
+            avatar=avatar,
+            description=description,
+            cwd=cwd,
+        )
+        if v2_agent is not None:
+            return v2_agent
 
     if provider == "hermes":
         return _build_hermes_acp_connector(cfg, name=name, avatar=avatar, description=description, cwd=cwd)
@@ -345,6 +473,17 @@ def _build_acp_connector(
         return _build_registered_acp_connector(
             cfg,
             runtime_id="antigravity",
+            name=name,
+            avatar=avatar,
+            description=description,
+            cwd=cwd,
+            configured_override=str(configured) if configured else None,
+        )
+    if provider in ("minimax-code", "minimax_code", "mcode"):
+        configured = cfg.get("mcode_path") or cfg.get("minimax_code_path") or cfg.get("command")
+        return _build_registered_acp_connector(
+            cfg,
+            runtime_id="minimax-code",
             name=name,
             avatar=avatar,
             description=description,
@@ -666,11 +805,8 @@ def build_agent(
             chat_style = eden_chat_style_section()
         except Exception:
             chat_style = ""
-        is_sec = (
-            cfg.get("agent_id") == "secretary@suhe.ai"
-            or name == "秘书"
-            or (cfg.get("metadata") or {}).get("is_secretary")
-        )
+        from .builtin_agents import is_primary_agent
+        is_sec = is_primary_agent(cfg)
         roster_prompt = ""
         if is_sec:
             try:
@@ -678,8 +814,15 @@ def build_agent(
                 roster_prompt = format_agent_roster_context()
             except Exception:
                 pass
+        eden_global_prompt = ""
+        try:
+            from ahub.eden_instructions import format_eden_instructions_prompt
+            eden_global_prompt = format_eden_instructions_prompt()
+        except Exception:
+            eden_global_prompt = ""
+
         pi_system_prompt = "\n\n".join(
-            part for part in (raw_pi_system_prompt, roster_prompt, chat_style) if part
+            part for part in (raw_pi_system_prompt, eden_global_prompt, roster_prompt, chat_style) if part
         )
 
         import json as _json
@@ -731,7 +874,11 @@ def build_agent(
                 ensure_ascii=False,
                 separators=(",", ":"),
             )
-        pi_skills = build_pi_skill_manifest(cfg.get("skill_paths"), strict=False)
+        pi_skills = build_pi_skill_manifest(
+            cfg.get("skill_paths"),
+            strict=False,
+            include_instructions=False,
+        )
         if pi_skills:
             import json
             runtime_env["PI_SKILLS_JSON"] = json.dumps(
@@ -817,7 +964,11 @@ def build_agent(
                 llm_config.get("api_key"),
             )
         )
-        pi_skills = build_pi_skill_manifest(cfg.get("skill_paths"), strict=False)
+        pi_skills = build_pi_skill_manifest(
+            cfg.get("skill_paths"),
+            strict=False,
+            include_instructions=False,
+        )
         if pi_skills:
             import json
             runtime_env["PI_CODING_SKILLS_JSON"] = json.dumps(
@@ -909,6 +1060,36 @@ def build_agent(
         return agent
 
     if kind == "socket":
+        if _use_local_runtime_v2(cfg):
+            connector_meta = cfg.get("connector") if isinstance(cfg.get("connector"), dict) else {}
+            channel_meta = (
+                (cfg.get("metadata") or {}).get("channelRuntime")
+                if isinstance(cfg.get("metadata"), dict)
+                else {}
+            )
+            channel_meta = channel_meta if isinstance(channel_meta, dict) else {}
+            v2_provider = (
+                connector_meta.get("provider")
+                or channel_meta.get("kind")
+                or ""
+            )
+            if (
+                connector_meta.get("codec") == "acp"
+                or channel_meta.get("adapter") == "acp_bridge"
+                or str(cfg.get("agent_id") or "").startswith("deepseek-harness@")
+            ):
+                if not v2_provider and str(cfg.get("agent_id") or "").startswith("deepseek-harness@"):
+                    v2_provider = "deepseek-harness"
+                v2_agent = _build_local_runtime_agent(
+                    cfg,
+                    provider=str(v2_provider or name),
+                    name=name,
+                    avatar=avatar,
+                    description=description,
+                    cwd=cwd,
+                )
+                if v2_agent is not None:
+                    return v2_agent
         if cfg.get("agent_id") == "deepseek-harness@local":
             from .builtin_agents import _get_deepseek_harness_config
             dynamic_dsh = _get_deepseek_harness_config()
@@ -947,6 +1128,17 @@ def build_agent(
 
     if kind == "claude_wrapper":
         working_dir = cfg.get("working_dir") or cfg.get("install_path") or get_default_workspace_dir()
+        if _use_local_runtime_v2(cfg):
+            v2_agent = _build_local_runtime_agent(
+                cfg,
+                provider="claude",
+                name=name,
+                avatar=avatar,
+                description=description,
+                cwd=working_dir,
+            )
+            if v2_agent is not None:
+                return v2_agent
         agent = ClaudeWrapperAgent(
             name=name,
             working_dir=working_dir,
@@ -958,6 +1150,17 @@ def build_agent(
         return agent
 
     if kind == "opencode":
+        if _use_local_runtime_v2(cfg):
+            v2_agent = _build_local_runtime_agent(
+                cfg,
+                provider="opencode",
+                name=name,
+                avatar=avatar,
+                description=description,
+                cwd=cwd,
+            )
+            if v2_agent is not None:
+                return v2_agent
         api_base_url = cfg.get("api_base_url")
         if not api_base_url:
             print(f"[Factory] OpenCode agent '{name}' missing 'api_base_url'.")
@@ -998,6 +1201,17 @@ def build_agent(
         )
 
     if kind == "codex":
+        if _use_local_runtime_v2(cfg):
+            v2_agent = _build_local_runtime_agent(
+                cfg,
+                provider="codex",
+                name=name,
+                avatar=avatar,
+                description=description,
+                cwd=cwd,
+            )
+            if v2_agent is not None:
+                return v2_agent
         return CodexAdapter(
             name=name,
             agent_id=cfg.get("agent_id"),
@@ -1007,12 +1221,13 @@ def build_agent(
             description=description,
         )
 
-    if kind in ("adam", "alice"):
-        is_adam = kind == "adam" or name.lower() == "adam"
+    if kind in ("eden", "alice"):
+        is_eden_primary = kind == "eden" or name.lower() == "eden"
         bound_llm = cfg.get("llm_config")
         is_eden = not bound_llm or bound_llm in ("Eden 官方内置大模型", "eden") or str(cfg.get("model", "")).startswith("eden-")
+        default_tier = "eden-code" if is_eden_primary else "eden-flash"
         if is_eden:
-            llm_config = {"model": cfg.get("model") or ("eden-code" if is_adam else "eden-flash"), "api_key": None, "base_url": None}
+            llm_config = {"model": cfg.get("model") or default_tier, "api_key": None, "base_url": None}
             coding_provider = "deepseek"
         else:
             llm_config = llm_manager.get_for_agent(cfg)
@@ -1029,19 +1244,22 @@ def build_agent(
                         llm_config["base_url"] = default_config.base_url
 
         domain = default_agent_domain()
-        default_id = f"adam@{domain}" if is_adam else f"alice@{domain}"
-        default_avatar = "/avatars/adam.png" if is_adam else "/avatars/alice.png"
-        default_desc = (
-            "👨‍💻 Adam 全栈工程师 | 探索全网一手情报，开辟本地工程沙盒，研操自闭环。"
-            if is_adam
-            else "👩‍🦰 Alice 全栈自驱研发工程师 | 整合全网深度情报调研与本地工程沙盒实操，知性从容、研操闭环。"
-        )
+        if is_eden_primary:
+            default_id = f"eden@{domain}"
+            default_avatar = "/avatars/eden.png"
+            default_desc = "✨ Eden | 工作台常驻主 AI：日常思考交流、日程与 Tree 个人上下文打理、工程沙盒实操与多专家协作。"
+            default_name = "Eden"
+        else:
+            default_id = f"alice@{domain}"
+            default_avatar = "/avatars/alice.png"
+            default_desc = "👩‍🦰 Alice 全栈自驱研发工程师 | 整合全网深度情报调研与本地工程沙盒实操，知性从容、研操闭环。"
+            default_name = "alice"
 
-        return AdamAdapter(
-            name=name or ("Adam" if is_adam else "alice"),
+        return EdenAdapter(
+            name=name or default_name,
             agent_id=cfg.get("agent_id") or default_id,
             llm_config="Eden 官方内置大模型" if is_eden else bound_llm,
-            model=cfg.get("model") or llm_config.get("model") or ("eden-code" if is_adam else "eden-flash"),
+            model=cfg.get("model") or llm_config.get("model") or default_tier,
             api_key=llm_config.get("api_key"),
             base_url=llm_config.get("base_url"),
             coding_provider=coding_provider,
@@ -1114,17 +1332,18 @@ def build_agent(
         )
 
     if kind == "grok":
+        if _use_local_runtime_v2(cfg):
+            v2_agent = _build_local_runtime_agent(
+                cfg,
+                provider="grok",
+                name=name,
+                avatar=avatar,
+                description=description,
+                cwd=cwd,
+            )
+            if v2_agent is not None:
+                return v2_agent
         return GrokAdapter(
-            name=name,
-            agent_id=cfg.get("agent_id"),
-            llm_config=cfg.get("llm_config"),
-            cwd=cwd,
-            avatar=avatar,
-            description=description,
-        )
-
-    if kind == "gemini_cli":
-        return GeminiCLIAdapter(
             name=name,
             agent_id=cfg.get("agent_id"),
             llm_config=cfg.get("llm_config"),

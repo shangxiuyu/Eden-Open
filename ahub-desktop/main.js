@@ -502,6 +502,7 @@ let pendingChatGPTShadowWindow = null;
 let linkPreviewView = null;
 let linkPreviewUrl = null;
 let linkPreviewBounds = null;
+let linkPreviewSessionReadyPromise = null;
 let googleAuthWindow = null;
 let googleAuthPartition = null;
 // 「设置页 - 连接 Google 账号」发起的登录：与具体某个 web agent 无关，登录完成后
@@ -3480,15 +3481,21 @@ function isSafePreviewUrl(rawUrl) {
   }
 }
 
+function isCurrentLinkPreviewView(view) {
+  return Boolean(view && linkPreviewView === view && view.webContents && !view.webContents.isDestroyed());
+}
+
 function emitLinkPreviewEvent(type, extra = {}) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const wc = linkPreviewView && linkPreviewView.webContents;
+  const alive = Boolean(wc && !wc.isDestroyed());
+  const navHistory = alive && wc.navigationHistory ? wc.navigationHistory : null;
   const payload = {
     type,
-    url: extra.url || (wc && !wc.isDestroyed() ? wc.getURL() : linkPreviewUrl) || '',
-    title: extra.title || (wc && !wc.isDestroyed() ? wc.getTitle() : '') || '',
-    canGoBack: !!(wc && !wc.isDestroyed() && wc.canGoBack()),
-    canGoForward: !!(wc && !wc.isDestroyed() && wc.canGoForward()),
+    url: extra.url || (alive ? wc.getURL() : linkPreviewUrl) || '',
+    title: extra.title || (alive ? wc.getTitle() : '') || '',
+    canGoBack: !!(alive && (navHistory ? navHistory.canGoBack() : wc.canGoBack())),
+    canGoForward: !!(alive && (navHistory ? navHistory.canGoForward() : wc.canGoForward())),
     ...extra,
   };
   mainWindow.webContents.send('link-preview:event', payload);
@@ -3500,7 +3507,7 @@ function shouldUseMobileLinkPreview(bounds) {
 }
 
 function applyLinkPreviewViewport(view, bounds, { reloadOnModeChange = true } = {}) {
-  if (!view || view.webContents.isDestroyed()) return;
+  if (!view || !view.webContents || view.webContents.isDestroyed()) return;
   const wc = view.webContents;
   const useMobile = shouldUseMobileLinkPreview(bounds);
   const nextMode = useMobile ? 'mobile' : 'desktop';
@@ -3534,22 +3541,28 @@ function applyLinkPreviewViewport(view, bounds, { reloadOnModeChange = true } = 
   }
 }
 
+function prepareLinkPreviewSession(previewSession) {
+  if (!linkPreviewSessionReadyPromise) {
+    linkPreviewSessionReadyPromise = Promise.allSettled([
+      previewSession.clearCache(),
+      previewSession.clearStorageData({
+        storages: ['serviceworkers', 'cachestorage'],
+      }),
+    ]).catch(() => { });
+  }
+  return linkPreviewSessionReadyPromise;
+}
+
 function ensureLinkPreviewView() {
-  if (linkPreviewView && !linkPreviewView.webContents.isDestroyed()) return linkPreviewView;
+  if (isCurrentLinkPreviewView(linkPreviewView)) return linkPreviewView;
 
   const previewPartition = 'persist:link-preview-native';
   const previewSession = session.fromPartition(previewPartition);
   ensureLocalStorageSeedPreload(previewSession, previewPartition);
   try { previewSession.setUserAgent(CHATBOT_UA, 'zh-CN,zh,en'); } catch (_) { }
-  try { previewSession.clearCache().catch(() => { }); } catch (_) { }
-  try {
-    previewSession.clearStorageData({
-      storages: ['serviceworkers', 'cachestorage'],
-    }).catch(() => { });
-  } catch (_) { }
   lifestyleCookieSync.setupLifestyleCookieListener(previewSession);
 
-  linkPreviewView = new BrowserView({
+  const view = new BrowserView({
     webPreferences: {
       partition: previewPartition,
       contextIsolation: true,
@@ -3557,21 +3570,35 @@ function ensureLinkPreviewView() {
       sandbox: true,
     },
   });
-  linkPreviewView.setBackgroundColor('#ffffff');
-  try { linkPreviewView.webContents.setUserAgent(CHATBOT_UA); } catch (_) { }
+  linkPreviewView = view;
+  view.setBackgroundColor('#ffffff');
+  try { view.webContents.setUserAgent(CHATBOT_UA); } catch (_) { }
 
-  linkPreviewView.webContents.setWindowOpenHandler(({ url: targetUrl }) => {
+  view.webContents.setWindowOpenHandler(({ url: targetUrl }) => {
     if (/^https?:\/\//i.test(targetUrl)) {
       shell.openExternal(targetUrl);
       return { action: 'deny' };
     }
     return { action: 'allow' };
   });
-  linkPreviewView.webContents.on('did-start-loading', () => emitLinkPreviewEvent('loading'));
-  linkPreviewView.webContents.on('did-stop-loading', () => emitLinkPreviewEvent('loaded'));
-  linkPreviewView.webContents.on('did-navigate', (_event, targetUrl) => emitLinkPreviewEvent('navigate', { url: targetUrl }));
-  linkPreviewView.webContents.on('did-navigate-in-page', (_event, targetUrl) => emitLinkPreviewEvent('navigate', { url: targetUrl }));
-  linkPreviewView.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+  view.webContents.on('did-start-loading', () => {
+    if (!isCurrentLinkPreviewView(view)) return;
+    emitLinkPreviewEvent('loading');
+  });
+  view.webContents.on('did-stop-loading', () => {
+    if (!isCurrentLinkPreviewView(view)) return;
+    emitLinkPreviewEvent('loaded');
+  });
+  view.webContents.on('did-navigate', (_event, targetUrl) => {
+    if (!isCurrentLinkPreviewView(view)) return;
+    emitLinkPreviewEvent('navigate', { url: targetUrl });
+  });
+  view.webContents.on('did-navigate-in-page', (_event, targetUrl) => {
+    if (!isCurrentLinkPreviewView(view)) return;
+    emitLinkPreviewEvent('navigate', { url: targetUrl });
+  });
+  view.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (!isCurrentLinkPreviewView(view)) return;
     if (isMainFrame === false || errorCode === -3) return;
     emitLinkPreviewEvent('error', {
       url: validatedURL || linkPreviewUrl || '',
@@ -3579,25 +3606,30 @@ function ensureLinkPreviewView() {
       errorDescription,
     });
   });
-  linkPreviewView.webContents.on('render-process-gone', (_event, details) => {
+  view.webContents.on('render-process-gone', (_event, details) => {
+    if (!isCurrentLinkPreviewView(view)) return;
     emitLinkPreviewEvent('gone', { reason: details && details.reason });
   });
-  linkPreviewView.webContents.on('page-title-updated', (_event, pageTitle) => {
+  view.webContents.on('page-title-updated', (_event, pageTitle) => {
+    if (!isCurrentLinkPreviewView(view)) return;
     emitLinkPreviewEvent('title', { title: pageTitle || '' });
   });
-  linkPreviewView.webContents.on('context-menu', (_event, params) => {
+  view.webContents.on('context-menu', (_event, params) => {
+    if (!isCurrentLinkPreviewView(view)) return;
     const text = (params.selectionText || '').trim();
     if (!text) return;
     _event.preventDefault();
     const payload = {
       text,
       url: params.pageURL || linkPreviewUrl || '',
-      title: linkPreviewView.webContents.getTitle() || '',
+      title: view.webContents.getTitle() || '',
     };
     const menu = Menu.buildFromTemplate([
       {
         label: '复制',
-        click: () => linkPreviewView?.webContents.copy(),
+        click: () => {
+          if (isCurrentLinkPreviewView(view)) view.webContents.copy();
+        },
       },
       {
         label: '引用',
@@ -3611,18 +3643,23 @@ function ensureLinkPreviewView() {
     menu.popup({ window: mainWindow });
   });
 
-  return linkPreviewView;
+  return view;
 }
 
 function detachLinkPreviewView() {
   if (!linkPreviewView) return;
-  try {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.removeBrowserView(linkPreviewView);
-  } catch (_) { }
-  try { linkPreviewView.webContents.destroy(); } catch (_) { }
+  const viewToDestroy = linkPreviewView;
   linkPreviewView = null;
   linkPreviewUrl = null;
   linkPreviewBounds = null;
+  try {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.removeBrowserView(viewToDestroy);
+  } catch (_) { }
+  try {
+    if (viewToDestroy.webContents && !viewToDestroy.webContents.isDestroyed()) {
+      viewToDestroy.webContents.destroy();
+    }
+  } catch (_) { }
 }
 
 const MACOS_SELECTED_TEXT_SCRIPT = `
@@ -4201,12 +4238,17 @@ function registerNativeViewIPC() {
     if (url && url !== linkPreviewUrl) {
       linkPreviewUrl = url;
       const previewSession = session.fromPartition('persist:link-preview-native');
+      await prepareLinkPreviewSession(previewSession);
+      if (!isCurrentLinkPreviewView(view) || linkPreviewUrl !== url) return;
       try {
         await lifestyleCookieSync.syncLifestyleCookiesForUrl(previewSession, url, view.webContents);
       } catch (err) {
         console.warn('[Desktop] syncLifestyleCookiesForUrl failed:', err && err.message ? err.message : err);
       }
+      if (!isCurrentLinkPreviewView(view) || linkPreviewUrl !== url) return;
       view.webContents.loadURL(url).catch((err) => {
+        if (!isCurrentLinkPreviewView(view) || linkPreviewUrl !== url) return;
+        if (err && (err.code === 'ERR_ABORTED' || err.errno === -3)) return;
         emitLinkPreviewEvent('error', {
           url,
           errorDescription: err && err.message ? err.message : String(err),

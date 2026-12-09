@@ -309,7 +309,7 @@ export const QuestionStickyCard: React.FC<QuestionStickyCardProps> = ({
   className,
   style,
 }) => {
-  // 自动从 memoStore 订阅持久化便签
+  // 自动从 memoStore 订阅持久化插件
   const persistedMemo = useMemoStore((state) =>
     sessionId ? state.getMemo(sessionId, "eden.builtin.question") : undefined
   );
@@ -337,7 +337,7 @@ export const QuestionStickyCard: React.FC<QuestionStickyCardProps> = ({
     return null;
   }, [propAwaitingQuestion, effectiveMessages]);
 
-  // 合成当前有效的数据源：优先使用正在阻塞的动态提问，其次使用持久化便签数据
+  // 合成当前有效的数据源：优先使用正在阻塞的动态提问，其次使用持久化插件数据
   const activeSource = useMemo(() => {
     if (currentAwaitingQuestion) {
       return currentAwaitingQuestion;
@@ -355,6 +355,7 @@ export const QuestionStickyCard: React.FC<QuestionStickyCardProps> = ({
               decidedOption: parsed.decidedOption,
               approvedBy: parsed.approvedBy,
               feedback: parsed.feedback,
+              localRuntimeApprovalRequestId: parsed.localRuntimeApprovalRequestId,
               updatedAt: parsed.updatedAt || (persistedMemo.updatedAt ? persistedMemo.updatedAt * 1000 : undefined),
             };
           } catch {}
@@ -374,28 +375,50 @@ export const QuestionStickyCard: React.FC<QuestionStickyCardProps> = ({
   const [selectedOptions, setSelectedOptions] = useState<Set<string>>(new Set());
   const [submittedAnswer, setSubmittedAnswer] = useState<string | null>(null);
 
-  const handleSubmitAnswer = (answerText: string) => {
+  const handleSubmitAnswer = async (answerText: string) => {
     if (submittedAnswer) return;
     setSubmittedAnswer(answerText);
 
-    // 1. 触发全局提交事件通知当前活跃对话中的 AI
-    window.dispatchEvent(
-      new CustomEvent("eden:submit-answer", {
-        detail: {
-          answer: answerText,
-          toolCallId: currentAwaitingQuestion?.toolCallId,
-        },
-      })
-    );
+    const localRuntimeReqId: string | undefined = (activeSource as any)?.localRuntimeApprovalRequestId;
+    const isDenied =
+      answerText.includes("拒绝") ||
+      answerText.includes("❌") ||
+      answerText.toLowerCase().includes("deny");
+    const isApproved = !isDenied;
+    const allowAllForRoom = answerText.includes("全放行");
 
-    // 2. 如果存在 sessionId，同时将审批结果持久化写入后端便签
+    if (localRuntimeReqId) {
+      // Directly resolve the blocking backend InteractionGate instead of sending a chat message.
+      try {
+        await fetch(
+          `/api/local-runtime/approvals/${encodeURIComponent(localRuntimeReqId)}/resolve`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              approve: isApproved,
+              allow_all_for_room: allowAllForRoom,
+              reason: answerText,
+            }),
+          }
+        );
+      } catch (err) {
+        console.error("[QuestionStickyCard] Failed to resolve local runtime approval:", err);
+      }
+    } else {
+      // 1. 触发全局提交事件通知当前活跃对话中的 AI
+      window.dispatchEvent(
+        new CustomEvent("eden:submit-answer", {
+          detail: {
+            answer: answerText,
+            toolCallId: currentAwaitingQuestion?.toolCallId,
+          },
+        })
+      );
+    }
+
+    // 2. 如果存在 sessionId，同时将审批结果持久化写入后端插件
     if (sessionId) {
-      const isApproved =
-        answerText.includes("同意") ||
-        answerText.includes("批准") ||
-        answerText.includes("方案") ||
-        answerText.includes("✅") ||
-        !answerText.includes("❌");
       const updatedMemoObj = {
         question: parsed.title,
         detail: parsed.detail,
@@ -802,7 +825,7 @@ export const QuestionStickyCard: React.FC<QuestionStickyCardProps> = ({
             </div>
             <div className="text-sm font-semibold text-foreground">暂无待审批或确认项</div>
             <p className="text-xs text-muted-foreground/80 leading-relaxed max-w-[260px]">
-              当 AI 执行敏感操作、高危工具调用或需要向你请示裁决时，此便签将实时挂起并引导你一键决断。
+              当 AI 执行敏感操作、高危工具调用或需要向你请示裁决时，此插件将实时挂起并引导你一键决断。
             </p>
           </div>
         )}

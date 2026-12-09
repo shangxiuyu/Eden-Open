@@ -350,15 +350,6 @@ def _build_opencode(context: LaunchContext) -> tuple[str, ...]:
     return tuple(command)
 
 
-def _build_gemini(context: LaunchContext) -> tuple[str, ...]:
-    command = [context.binary, "-y"]
-    if context.model:
-        command.extend(("-m", context.model))
-    command.extend(("-p", context.prompt))
-    command.extend(context.extra_args)
-    return tuple(command)
-
-
 def _build_pi_coding(context: LaunchContext) -> tuple[str, ...]:
     """Pi uses a persistent Node RPC sidecar, not a one-shot prompt flag."""
     return (context.binary, *context.extra_args)
@@ -386,6 +377,32 @@ def _build_qwen(context: LaunchContext) -> tuple[str, ...]:
 
 def _build_qwen_terminal(context: LaunchContext) -> tuple[str, ...]:
     return (context.binary,)
+
+
+def _build_minimax_code(context: LaunchContext) -> tuple[str, ...]:
+    command = [
+        context.binary,
+        "exec",
+        "--output-format", "stream-json",
+        "--permission", "smart",
+    ]
+    if context.cwd:
+        command.extend(("--cwd", context.cwd))
+    if context.session_id:
+        command.extend(("--session", context.session_id))
+    if context.model:
+        command.extend(("--model", context.model))
+    command.extend(context.extra_args)
+    if context.prompt:
+        command.append(context.prompt)
+    return tuple(command)
+
+
+def _build_minimax_code_terminal(context: LaunchContext) -> tuple[str, ...]:
+    command = [context.binary]
+    if context.session_id:
+        command.extend(("--session", context.session_id))
+    return tuple(command)
 
 
 def _build_kimi_terminal(context: LaunchContext) -> tuple[str, ...]:
@@ -420,10 +437,6 @@ def _build_claude_terminal(context: LaunchContext) -> tuple[str, ...]:
     if context.session_id:
         command.extend(("--resume", context.session_id))
     return tuple(command)
-
-
-def _build_gemini_terminal(context: LaunchContext) -> tuple[str, ...]:
-    return (context.binary,)
 
 
 def _build_pi_coding_terminal(context: LaunchContext) -> tuple[str, ...]:
@@ -644,6 +657,31 @@ _RUNTIME_DEFS: tuple[CliRuntimeDef, ...] = (
         profile_compatible=False,
     ),
     CliRuntimeDef(
+        id="minimax-code",
+        display_name="MiniMax Code",
+        bin="mcode",
+        env_var="AHUB_MCODE_BIN",
+        fallback_paths=(
+            "~/.minimax-code/bin/mcode",
+            "~/.local/bin/mcode",
+            "~/.eden/runtime/node/bin/mcode",
+            "/opt/homebrew/bin/mcode",
+            "/usr/local/bin/mcode",
+        ),
+        version_args=("--version",),
+        build_args=_build_minimax_code,
+        stream_format="plain",
+        prompt_mode=PromptMode.ARGUMENT,
+        session_strategy="minimax-acp-session",
+        capabilities=frozenset({"native_resume", "terminal_handoff", "structured_events"}),
+        session_policy=SessionPolicy("minimax-acp-session", "acp", "acp_load"),
+        terminal=TerminalPolicy(_build_minimax_code_terminal, "minimax-native-session", None),
+        acp=AcpPolicy(enabled=True, launch_args=("acp",), session_strategy="new", supports_load=True),
+        mcp_policy=McpPolicy("project", "acp-session"),
+        event_parser="acp",
+        profile_compatible=False,
+    ),
+    CliRuntimeDef(
         id="kimi",
         display_name="Kimi Code",
         bin="kimi",
@@ -720,22 +758,6 @@ _RUNTIME_DEFS: tuple[CliRuntimeDef, ...] = (
         terminal=TerminalPolicy(_build_opencode_terminal, "opencode-native-session", "opencode-session"),
         mcp_policy=McpPolicy("provider", "opencode"),
         profile_compatible=False,
-    ),
-    CliRuntimeDef(
-        id="gemini-cli",
-        display_name="Gemini CLI",
-        bin="gemini",
-        env_var="AHUB_GEMINI_BIN",
-        fallback_paths=("/opt/homebrew/bin/gemini",),
-        version_args=("--version",),
-        build_args=_build_gemini,
-        stream_format="gemini-text",
-        prompt_mode=PromptMode.ARGUMENT,
-        session_strategy="stateless-terminal",
-        capabilities=frozenset({"terminal_handoff"}),
-        event_parser="plain",
-        terminal=TerminalPolicy(_build_gemini_terminal, "stateless-terminal", None),
-        mcp_policy=McpPolicy("provider", "gemini"),
     ),
     CliRuntimeDef(
         id="pi-coding",
@@ -864,7 +886,6 @@ _KIND_TO_RUNTIME_ID = {
     "grok": "grok",
     "claude_wrapper": "claude-code",
     "opencode": "opencode",
-    "gemini_cli": "gemini-cli",
     "pi_coding_agent": "pi-coding",
     "antigravity": "antigravity",
     "kratos": "kratos",
@@ -872,6 +893,9 @@ _KIND_TO_RUNTIME_ID = {
     "genericagent": "generic_agent",
     "qwen": "qwen-code",
     "qwen-code": "qwen-code",
+    "minimax-code": "minimax-code",
+    "minimax_code": "minimax-code",
+    "mcode": "minimax-code",
 }
 
 

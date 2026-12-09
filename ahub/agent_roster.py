@@ -36,11 +36,13 @@ def get_available_agents_roster(
         except Exception:
             pass
 
+    from ahub.builtin_agents import is_primary_agent
+
     if active_hub and hasattr(active_hub, "registered_agents") and active_hub.registered_agents:
         for aid, ag in active_hub.registered_agents.items():
             if aid in ("ws-bridge", "ws_bridge") or getattr(ag, "__class__", None).__name__ == "WebSocketBridgeAgent":
                 continue
-            if ag.id == "secretary@suhe.ai" or getattr(ag, "name", "") == "秘书":
+            if is_primary_agent(ag):
                 continue
             agents_map[ag.id] = {
                 "id": ag.id,
@@ -57,7 +59,7 @@ def get_available_agents_roster(
             for b in BUILTIN_AGENTS:
                 cfg = b.get("config", {})
                 aid = cfg.get("agent_id") or b.get("key")
-                if not aid or aid in ("secretary@suhe.ai", "secretary"):
+                if not aid or is_primary_agent(cfg):
                     continue
                 agents_map[aid] = {
                     "id": aid,

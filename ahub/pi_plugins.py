@@ -29,7 +29,7 @@ PI_PACKAGE_JSON = PI_RUNTIME_DIR / PI_PACKAGE_RELATIVE
 PI_RUNTIME_SCRIPT_FILES = (
     "pi_agent.mjs",
     "pi_coding_bridge.mjs",
-    "adam_terminal_bridge.mjs",
+    "eden_terminal_bridge.mjs",
     "turn_failure.mjs",
     "turn_budget.mjs",
     "package.json",
@@ -399,150 +399,6 @@ CATALOG: tuple[PiPackage, ...] = (
         "无缝识别并继承工作区中的 .claude/ 目录、CLAUDE.md 规范与自定义 Skill，老项目直接开箱即用。",
         "读取当前项目根目录下的 .claude 配置文件。",
         downloads="11.2K/月", downloads_count=11156
-    ),
-
-    # 21. 9.8K/月 - AI 深度联网研究
-    PiPackage(
-        "search-pro", "AI 深度联网研究", "npm:pi-search-pro",
-        "https://www.npmjs.com/package/pi-search-pro", "联网检索",
-        "多源智能学术与新闻深度搜索，自动整理引用来源与深度行业分析简报。",
-        "会发起外部网络检索，并调用 AI 摘要模型。",
-        downloads="9.8K/月", downloads_count=9800
-    ),
-
-    # 22. 8.6K/月 - 飞书协同
-    PiPackage(
-        "feishu-office", "飞书协同办公助手", "npm:pi-feishu-office",
-        "https://www.npmjs.com/package/pi-feishu-office", "办公协同",
-        "直连飞书多维表格、发送群聊提醒通知、管理待办日程与同步云端文档。",
-        "会使用配置的飞书应用凭证访问飞书开放平台接口。",
-        downloads="8.6K/月", downloads_count=8600
-    ),
-
-    # 23. 8.2K/月 - Notion 同步
-    PiPackage(
-        "notion-sync", "Notion 知识库同步", "npm:pi-notion-sync",
-        "https://www.npmjs.com/package/pi-notion-sync", "办公协同",
-        "与 Notion 笔记双向同步，自动创建页面、管理任务看板并沉淀对话知识。",
-        "需要配置 Notion API 访问令牌 (Integration Token)。",
-        downloads="8.2K/月", downloads_count=8200
-    ),
-
-    # 24. 7.9K/月 - PDF 长文解析
-    PiPackage(
-        "pdf-reader", "PDF 长文解析与问答", "npm:pi-pdf-reader",
-        "https://www.npmjs.com/package/pi-pdf-reader", "办公协同",
-        "本地长篇 PDF 文档解析、论文研读、表格结构化抽取与多模态 OCR 识别。",
-        "在本地读取 PDF 文档，无外部隐私泄露风险。",
-        downloads="7.9K/月", downloads_count=7900
-    ),
-
-    # 25. 7.5K/月 - Excel 数据分析
-    PiPackage(
-        "excel-toolkit", "Excel/CSV 表格数据分析", "npm:pi-excel-toolkit",
-        "https://www.npmjs.com/package/pi-excel-toolkit", "办公协同",
-        "智能解析 Excel 及 CSV 表格，自动执行复杂统计计算、透视汇总与公式生成。",
-        "在本地环境处理表格数据，保障数据隐私。",
-        downloads="7.5K/月", downloads_count=7500
-    ),
-
-    # 26. 6.8K/月 - Mermaid 流程图
-    PiPackage(
-        "mermaid-charts", "Mermaid 流程与架构图", "npm:pi-mermaid-charts",
-        "https://www.npmjs.com/package/pi-mermaid-charts", "创意多媒体",
-        "在对话中自动生成并交互式渲染流程图、时序图、思维导图与甘特图。",
-        "纯前端/本地渲染，无外部网络依赖。",
-        downloads="6.8K/月", downloads_count=6800
-    ),
-
-    # 27. 6.2K/月 - 智演 PPT
-    PiPackage(
-        "slide-deck", "智演幻灯片 PPT 生成器", "npm:pi-slide-deck",
-        "https://www.npmjs.com/package/pi-slide-deck", "前端与UI",
-        "根据对话大纲或 Markdown 智能排版生成精美交互式 PPT 演示文稿，支持全屏放映与导出。",
-        "使用本地前端渲染引擎，无需上传云端。",
-        downloads="6.2K/月", downloads_count=6200
-    ),
-
-    # 28. 5.9K/月 - ECharts 大屏看板
-    PiPackage(
-        "echarts-dashboard", "ECharts 交互式大屏图表", "npm:pi-echarts-dashboard",
-        "https://www.npmjs.com/package/pi-echarts-dashboard", "前端与UI",
-        "自然语言生成高颜值 ECharts 统计图表、雷达图、地理热力图与响应式大屏数据看板。",
-        "在本地动态渲染交互式 Canvas/SVG 数据看板。",
-        downloads="5.9K/月", downloads_count=5900
-    ),
-
-    # 29. 5.4K/月 - Web UI 实时沙箱
-    PiPackage(
-        "ui-preview", "Web UI 实时沙箱与预览", "npm:pi-ui-preview",
-        "https://www.npmjs.com/package/pi-ui-preview", "前端与UI",
-        "在侧边栏或独立窗口实时渲染并热重载 HTML / React / Vue / Tailwind UI 组件与网页原型。",
-        "启动本地轻量静态 HTTP 服务进行实时沙箱预览。",
-        downloads="5.4K/月", downloads_count=5400
-    ),
-
-    # 30. 5.1K/月 - Figma 转代码
-    PiPackage(
-        "figma-to-code", "Figma 设计稿转前端代码", "npm:pi-figma-to-code",
-        "https://www.npmjs.com/package/pi-figma-to-code", "前端与UI",
-        "智能解析 Figma 设计稿、UI 标注与组件截图，一键生成像素级还原的 React/Tailwind 响应式代码。",
-        "需要配置 Figma 访问令牌以读取设计文件元数据。",
-        downloads="5.1K/月", downloads_count=5100
-    ),
-
-    # 31. 4.8K/月 - Shadcn 组件库
-    PiPackage(
-        "shadcn-catalog", "Shadcn & Tailwind 组件库", "npm:pi-shadcn-catalog",
-        "https://www.npmjs.com/package/pi-shadcn-catalog", "前端与UI",
-        "快速检索、组合并生成 50+ 种现代化 Shadcn UI / Radix / Lucide 组件与微交互动效模板。",
-        "提供本地组件代码片段与样式规范指导。",
-        downloads="4.8K/月", downloads_count=4800
-    ),
-
-    # 32. 4.6K/月 - 实时天气与出行
-    PiPackage(
-        "weather-travel", "实时天气与出行向导", "npm:pi-weather-travel",
-        "https://www.npmjs.com/package/pi-weather-travel", "生活效率",
-        "全球城市实时天气、多日气象预测、空气质量指数与出行着装指南。",
-        "需要网络连接以获取公开气象 API 数据。",
-        downloads="4.6K/月", downloads_count=4600
-    ),
-
-    # 33. 4.5K/月 - AI 创意绘图
-    PiPackage(
-        "image-gen", "AI 创意绘图与视觉设计", "npm:pi-image-gen",
-        "https://www.npmjs.com/package/pi-image-gen", "创意多媒体",
-        "根据自然语言提示词生成精美海报、配图、UI 概念草图与照片风格图像。",
-        "会调用云端图像生成 API 生成图片并保存至本地。",
-        downloads="4.5K/月", downloads_count=4500
-    ),
-
-    # 34. 4.3K/月 - 语音会议速记
-    PiPackage(
-        "audio-transcribe", "语音转文字与会议速记", "npm:pi-audio-transcribe",
-        "https://www.npmjs.com/package/pi-audio-transcribe", "创意多媒体",
-        "本地音频/录音文件快速转写、声纹区分与多发言人会议纪要提炼。",
-        "可能调用本地或云端 Whisper 语音模型处理音频。",
-        downloads="4.3K/月", downloads_count=4300
-    ),
-
-    # 35. 4.2K/月 - 专业多语翻译
-    PiPackage(
-        "translator-pro", "多语言专业级同传翻译", "npm:pi-translator-pro",
-        "https://www.npmjs.com/package/pi-translator-pro", "生活效率",
-        "支持 100+ 语言的高准确度母语级润色、专业术语对照与跨语种互译。",
-        "使用内置翻译模型处理文本，快速高效。",
-        downloads="4.2K/月", downloads_count=4200
-    ),
-
-    # 36. 4.0K/月 - 日程待办规划
-    PiPackage(
-        "calendar-tasks", "日程规划与待办闹钟", "npm:pi-calendar-tasks",
-        "https://www.npmjs.com/package/pi-calendar-tasks", "生活效率",
-        "智能提取对话中的时间节点，自动创建每日待办事项、事件提醒与时间表。",
-        "在本地存储日程清单，可与系统日历同步。",
-        downloads="4.0K/月", downloads_count=4000
     ),
 )
 
@@ -938,7 +794,7 @@ def resolve_pi_node_binary() -> str | None:
 
 
 def resolve_pi_coding_runtime(*, require_node_modules: bool = True) -> tuple[str, Path]:
-    """Resolve a complete Adam/Pi runtime or raise a user-actionable error."""
+    """Resolve a complete Eden/Pi runtime or raise a user-actionable error."""
     node_binary = resolve_pi_node_binary()
     if not node_binary:
         raise RuntimeError("未检测到兼容的本地执行引擎。")

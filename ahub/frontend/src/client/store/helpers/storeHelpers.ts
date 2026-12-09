@@ -35,7 +35,6 @@ const BUILTIN_AGENT_ID_ADDRESSES: Record<string, string> = {
   "alice-id": "alice@eden.ai",
   "antigravity-id": "antigravity@eden.ai",
   "kratos-id": "kratos@eden.ai",
-  "gemini-cli-id": "gemini@eden.ai",
   "web-claude-id": "claude@eden.ai",
   "web-qwen-id": "qwen@eden.ai",
   "gpt-researcher-agent-id": "gpt-researcher@eden.ai",

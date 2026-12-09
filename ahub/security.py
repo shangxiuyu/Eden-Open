@@ -207,7 +207,7 @@ def local_agent_capability(kind: str | None, cfg: Mapping[str, object]) -> str |
         "stdio", "terminal", "bridge", "hermes", "claude_wrapper", "opencode",
         "codex", "alice", "antigravity", "kratos", "kimi", "grok", "workbuddy",
         "deepseek_harness",
-        "gemini_cli", "pi_agent", "pi_coding_agent", "cli_runtime",
+        "pi_agent", "pi_coding_agent", "cli_runtime",
         "generic_agent", "genericagent",
     }
     if normalized in local_kinds or cfg.get("command"):

@@ -14,6 +14,7 @@ type TimerCallback = () => void;
 class WorkerTimerManager {
   private worker: Worker | null = null;
   private callbacks = new Map<number, TimerCallback>();
+  private oneShotIds = new Set<number>();
   private nextId = 1;
   private fallbackTimers = new Map<number, any>();
 
@@ -28,7 +29,8 @@ class WorkerTimerManager {
 
     try {
       const workerCode = `
-        var activeTimers = new Map();
+        var activeIntervals = new Map();
+        var activeTimeouts = new Map();
         self.onmessage = function(e) {
           var data = e.data || {};
           var action = data.action;
@@ -36,17 +38,31 @@ class WorkerTimerManager {
           var interval = data.interval;
 
           if (action === "setInterval") {
-            if (activeTimers.has(id)) {
-              clearInterval(activeTimers.get(id));
+            if (activeIntervals.has(id)) {
+              clearInterval(activeIntervals.get(id));
             }
             var t = setInterval(function() {
-              self.postMessage({ id: id });
+              self.postMessage({ id: id, kind: "interval" });
             }, interval);
-            activeTimers.set(id, t);
+            activeIntervals.set(id, t);
           } else if (action === "clearInterval") {
-            if (activeTimers.has(id)) {
-              clearInterval(activeTimers.get(id));
-              activeTimers.delete(id);
+            if (activeIntervals.has(id)) {
+              clearInterval(activeIntervals.get(id));
+              activeIntervals.delete(id);
+            }
+          } else if (action === "setTimeout") {
+            if (activeTimeouts.has(id)) {
+              clearTimeout(activeTimeouts.get(id));
+            }
+            var st = setTimeout(function() {
+              activeTimeouts.delete(id);
+              self.postMessage({ id: id, kind: "timeout" });
+            }, interval);
+            activeTimeouts.set(id, st);
+          } else if (action === "clearTimeout") {
+            if (activeTimeouts.has(id)) {
+              clearTimeout(activeTimeouts.get(id));
+              activeTimeouts.delete(id);
             }
           }
         };
@@ -58,6 +74,10 @@ class WorkerTimerManager {
         const id = e.data?.id;
         if (typeof id === "number") {
           const cb = this.callbacks.get(id);
+          if (this.oneShotIds.has(id)) {
+            this.oneShotIds.delete(id);
+            this.callbacks.delete(id);
+          }
           if (cb) {
             try {
               cb();
@@ -92,6 +112,7 @@ class WorkerTimerManager {
 
   clearInterval(id: number): void {
     this.callbacks.delete(id);
+    this.oneShotIds.delete(id);
     if (this.worker) {
       this.worker.postMessage({
         action: "clearInterval",
@@ -101,6 +122,49 @@ class WorkerTimerManager {
     if (this.fallbackTimers.has(id)) {
       if (typeof window !== "undefined") {
         window.clearInterval(this.fallbackTimers.get(id));
+      }
+      this.fallbackTimers.delete(id);
+    }
+  }
+
+  setTimeout(callback: TimerCallback, delayMs: number): number {
+    const id = this.nextId++;
+    this.callbacks.set(id, callback);
+    this.oneShotIds.add(id);
+
+    if (this.worker) {
+      this.worker.postMessage({
+        action: "setTimeout",
+        id,
+        interval: delayMs,
+      });
+    } else if (typeof window !== "undefined") {
+      const timer = window.setTimeout(() => {
+        this.fallbackTimers.delete(id);
+        this.oneShotIds.delete(id);
+        const cb = this.callbacks.get(id);
+        this.callbacks.delete(id);
+        if (cb) {
+          cb();
+        }
+      }, delayMs);
+      this.fallbackTimers.set(id, timer);
+    }
+    return id;
+  }
+
+  clearTimeout(id: number): void {
+    this.callbacks.delete(id);
+    this.oneShotIds.delete(id);
+    if (this.worker) {
+      this.worker.postMessage({
+        action: "clearTimeout",
+        id,
+      });
+    }
+    if (this.fallbackTimers.has(id)) {
+      if (typeof window !== "undefined") {
+        window.clearTimeout(this.fallbackTimers.get(id));
       }
       this.fallbackTimers.delete(id);
     }

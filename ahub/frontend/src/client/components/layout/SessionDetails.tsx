@@ -151,7 +151,7 @@ export function SessionDetails({
     const [showPiPluginWorkspace, setShowPiPluginWorkspace] = useState(false);
     const [showExtensionsOptions, setShowExtensionsOptions] = useState(false);
 
-    // 会话级便签配置
+    // 会话级插件配置
     const extensions = useExtensionStore((state) => state.extensions);
     const sessionExtensionVisibility = useExtensionStore((state) => state.sessionExtensionVisibility);
     const toggleSessionExtension = useExtensionStore((state) => state.toggleSessionExtension);
@@ -196,8 +196,8 @@ export function SessionDetails({
         );
     const supportsCloudMode =
         !!(directAgent?.metadata as any)?.supportsCloudMode ||
-        directAgent?.type === "adam" ||
-        directAgent?.id?.toLowerCase().includes("adam");
+        directAgent?.type === "eden" ||
+        directAgent?.id?.toLowerCase().startsWith("eden@");
 
     // 运行模式（云端模式 vs 本地沙盒）状态检测：支持乐观即时响应与多字段自适应
     const [localModeOverride, setLocalModeOverride] = useState<string | null>(null);
@@ -217,7 +217,7 @@ export function SessionDetails({
         if (targetMode === "cloud" && terminalMode) {
             onToggleTerminalMode?.(false);
         }
-        const defaultCloudDir = `~/.eden/cloud-sandboxes/Adam的云端工作空间/${sessionId}`;
+        const defaultCloudDir = `~/.eden/cloud-sandboxes/Eden的云端工作空间/${sessionId}`;
 
         // 1. 本地组件状态即刻更新（0ms 交互响应，高亮即时翻转）
         setLocalModeOverride(targetMode);
@@ -623,7 +623,7 @@ export function SessionDetails({
     const cloudWorkspaceDir =
         sessionMetadata.cloud_workspace_dir ||
         sessionMetadata.cloudWorkspaceDir ||
-        `~/.eden/cloud-sandboxes/Adam的云端工作空间/${sessionId}`;
+        `~/.eden/cloud-sandboxes/Eden的云端工作空间/${sessionId}`;
     const resolveWorkingDir = isCloudMode ? cloudWorkspaceDir : currentWorkingDir;
     const isDeepSeekHarnessSession =
         session.type === "direct" && session.agentId === "deepseek-harness@local";
@@ -1987,7 +1987,8 @@ export function SessionDetails({
                 minWidth={drawerMinWidth}
                 className={!embedded && !panelIsLeftDock ? "!shadow-xl" : undefined}
             >
-                        {/* Header */}
+                        {/* Header（内嵌到统一右侧工作区时隐藏，避免与外层标签栏形成双行 Header） */}
+                        {!embedded && (
                         <div className={`px-4 flex items-center justify-between bg-premium-bg-main border-b border-premium-border/60 sticky top-0 z-10 [-webkit-app-region:no-drag] ${
                             !embedded && panelIsLeftDock ? "h-[70px] pt-4 pb-2" : "h-14"
                         }`}>
@@ -2080,7 +2081,7 @@ export function SessionDetails({
                                         {view === "main"
                                             ? "聊天详情"
                                             : view === "tree"
-                                            ? (treePath.includes("Adam的云端工作空间") ? "Adam的云端工作空间" : basename(treePath))
+                                            ? (treePath.includes("Eden的云端工作空间") ? "Eden的云端工作空间" : basename(treePath))
                                             : view === "miniProgram"
                                             ? (miniPrograms.find((p) => p.id === activeAppId)?.name || activeAppId || "小程序")
                                             : basename(filePath)}
@@ -2133,6 +2134,39 @@ export function SessionDetails({
                                 </button>
                             </div>
                         </div>
+                        )}
+
+                        {/* 内嵌模式下进入文件预览时的轻量悬浮返回/源码切换按钮 */}
+                        {embedded && view === "file" && (fileOpenedFromTree || ((isMd || isHtml) && fileData && !fileData.error && !fileData.is_binary)) && (
+                            <div className="absolute right-3 top-2 z-20 flex items-center gap-1 rounded-lg bg-background/85 backdrop-blur-md border border-premium-border/60 px-1 py-0.5 shadow-sm">
+                                {fileOpenedFromTree && (
+                                    <button
+                                        type="button"
+                                        onClick={goBack}
+                                        title="返回文件列表"
+                                        className="h-7 px-2 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                                    >
+                                        返回列表
+                                    </button>
+                                )}
+                                {(isMd || isHtml) && fileData && !fileData.error && !fileData.is_binary && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (showSource && editContent !== lastSavedContentRef.current) {
+                                                if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+                                                triggerAutoSave(editContent);
+                                            }
+                                            setShowSource((s) => !s);
+                                        }}
+                                        title={showSource ? "预览渲染效果" : "查看源码并编辑"}
+                                        className="w-7 h-7 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                                    >
+                                        {showSource ? <Eye size={15} /> : <Code2 size={15} />}
+                                    </button>
+                                )}
+                            </div>
+                        )}
 
                         {/* Content */}
                         <div
@@ -2191,10 +2225,10 @@ export function SessionDetails({
                                         }}
                                     >
                                         <FolderOpen size={32} className="opacity-40" />
-                                        <span className="text-[13px]">{treePath.includes("Adam的云端工作空间") ? "云端工作空间暂无文件" : "空文件夹"}</span>
-                                        {treePath.includes("Adam的云端工作空间") ? (
+                                        <span className="text-[13px]">{treePath.includes("Eden的云端工作空间") ? "云端工作空间暂无文件" : "空文件夹"}</span>
+                                        {treePath.includes("Eden的云端工作空间") ? (
                                             <span className="text-xs text-premium-text-tertiary/80 max-w-[220px] text-center px-4">
-                                                让 Adam 编写代码或生成文件后，将实时在此展示
+                                                让 Eden 编写代码或生成文件后，将实时在此展示
                                             </span>
                                         ) : (
                                             <span className="text-xs text-premium-text-tertiary/80 max-w-[220px] text-center px-4">
@@ -2556,9 +2590,9 @@ export function SessionDetails({
                                         <span className="text-[11px] text-premium-text-secondary truncate w-full text-center px-1 flex items-center justify-center gap-0.5">
                                             <span className="truncate">{agent.displayName || agent.name}</span>
                                             {isCloudMode && (
-                                                agent.type === "adam" ||
-                                                agent.id?.toLowerCase().includes("adam") ||
-                                                agent.name?.toLowerCase().includes("adam") ||
+                                                agent.type === "eden" ||
+                                                agent.id?.toLowerCase().startsWith("eden@") ||
+                                                agent.name?.toLowerCase() === "eden" ||
                                                 supportsCloudMode
                                             ) && (
                                                 <Cloud size={11} className="text-sky-400 shrink-0 fill-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.1)]" title="云端模式" />
@@ -2678,7 +2712,7 @@ export function SessionDetails({
                                             >
                                                 <Folder size={15} className="shrink-0" />
                                                 <span className="text-xs text-premium-text-secondary truncate max-w-[180px]">
-                                                    Adam的云端工作空间
+                                                    Eden的云端工作空间
                                                 </span>
                                                 <ChevronRight size={15} className="shrink-0 group-hover:translate-x-0.5 transition-transform" />
                                             </button>
@@ -2795,7 +2829,7 @@ export function SessionDetails({
                                         onClick={() => setShowPiPluginWorkspace(true)}
                                         className="w-full px-4 py-3 flex min-h-12 justify-between items-center text-left group cursor-pointer hover:bg-premium-bg-hover transition-colors"
                                     >
-                                        <span className="text-sm font-medium text-premium-text-primary">插件</span>
+                                        <span className="text-sm font-medium text-premium-text-primary">pi扩展生态</span>
                                         <div className="flex items-center gap-2 text-premium-text-tertiary">
                                             <ChevronRight size={15} />
                                         </div>
@@ -2807,7 +2841,7 @@ export function SessionDetails({
                 <PiPluginWorkspace onClose={() => setShowPiPluginWorkspace(false)} />
             )}
 
-            {/* 便签配置 (按聊天室隔离，默认折叠，默认都不展示) */}
+            {/* 插件配置 (按聊天室隔离，默认折叠，默认都不展示) */}
             <div className="mt-2 bg-premium-bg-main border-t border-premium-border/60">
                 <button
                     type="button"
@@ -2815,7 +2849,7 @@ export function SessionDetails({
                     aria-expanded={showExtensionsOptions}
                     className="w-full px-4 py-3 flex min-h-12 justify-between items-center text-left group cursor-pointer hover:bg-premium-bg-hover transition-colors"
                 >
-                    <span className="text-sm font-medium text-premium-text-primary">便签</span>
+                    <span className="text-sm font-medium text-premium-text-primary">插件</span>
                     <div className="flex items-center gap-2 text-premium-text-tertiary">
                         <span className="text-xs text-premium-text-secondary">
                             {enabledExtensionsCount > 0 ? `已启用 ${enabledExtensionsCount} 个` : "未开启"}
@@ -2839,7 +2873,7 @@ export function SessionDetails({
                         >
                             <div className="px-4 pb-3 pt-1 space-y-2">
                                 <p className="text-[11px] text-premium-text-tertiary mb-2">
-                                    开启后将在当前聊天室右侧贴边展示书签把手，支持人机活文档与工具协同。
+                                    开启后将在当前聊天室右侧贴边展示插件把手，支持人机活文档与工具协同。
                                 </p>
                                 {extensions
                                     .filter((ext) => ext.enabled)
@@ -3004,20 +3038,47 @@ export function SessionDetails({
                             )}
 
                             {/* Danger Zone */}
-                            <div className="mt-5 border-t border-premium-border/60 px-4 py-4">
+                            <div className="mt-5 border-t border-premium-border/60 px-4 py-4 space-y-2">
                                 <Button
                                     variant="ghost"
                                     className="w-full h-9 rounded-md text-destructive hover:bg-destructive/10 hover:text-destructive font-medium gap-2"
-                                    onClick={() => {
-                                        if (confirm("确定要退出群聊吗？")) {
-                                            useEdenStore.getState().deleteSession(sessionId);
-                                            onClose();
+                                    onClick={async () => {
+                                        if (!confirm("确定要退出群聊吗？")) return;
+                                        if (isCloudGroup) {
+                                            try {
+                                                await groupsAPI.leaveGroup(sessionId);
+                                            } catch (err: any) {
+                                                alert(err?.message || "退出群聊失败，请稍后重试");
+                                                return;
+                                            }
                                         }
+                                        useEdenStore.getState().deleteSession(sessionId);
+                                        onClose();
                                     }}
                                 >
                                     <Trash2 size={15} />
                                     退出并删除
                                 </Button>
+                                {isCloudGroup && Boolean((session?.metadata as any)?.isOwner) && (
+                                    <Button
+                                        variant="ghost"
+                                        className="w-full h-9 rounded-md text-destructive/85 hover:bg-destructive/15 hover:text-destructive font-medium gap-2"
+                                        onClick={async () => {
+                                            if (!confirm("确定要解散该群聊吗？解散后所有成员的群记录将被清除，且不可恢复。")) return;
+                                            try {
+                                                await groupsAPI.deleteGroup(sessionId);
+                                            } catch (err: any) {
+                                                alert(err?.message || "解散群聊失败，请稍后重试");
+                                                return;
+                                            }
+                                            useEdenStore.getState().deleteSession(sessionId);
+                                            onClose();
+                                        }}
+                                    >
+                                        <Trash2 size={15} />
+                                        解散群聊
+                                    </Button>
+                                )}
                             </div>
                             </>
                           )}

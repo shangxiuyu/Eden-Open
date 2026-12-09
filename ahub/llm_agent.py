@@ -263,7 +263,7 @@ class LLMAgent(Agent):
         return _call
 
     def get_tools(self) -> List[Dict[str, Any]]:
-        # 会话便签属于 Eden 核心原生功能，由 eden-system 技能的 DEFINED_TOOLS 静态提供
+        # 会话插件属于 Eden 核心原生功能，由 eden-system 技能的 DEFINED_TOOLS 静态提供
         # 给所有 Agent 类型（见 ahub/skills/eden_system/tools.py），此处无需重复挂载。
         raw_tools = super().get_tools() + (self._mcp_tools or [])
         seen = set()
@@ -585,32 +585,25 @@ class LLMAgent(Agent):
                     ),
                 )
 
-                # Collect ephemeral contexts (mail, active memos, tool budget)
+                # Collect ephemeral contexts (active memos, tool budget)
                 # Appended at the end of the context window rather than dirtying base_system,
                 # ensuring the entire system prompt + past history prefix hits KV cache.
                 ephemeral_blocks = []
-                try:
-                    from ahub.skills.eden_system.tools import agent_mail_reminder
-                    mail_hint = await agent_mail_reminder(self)
-                    if mail_hint:
-                        ephemeral_blocks.append(mail_hint)
-                except Exception as e:
-                    print(f"[{self.name}] Mail reminder failed: {e}", flush=True)
 
                 if self.current_room:
                     try:
                         from ahub.memo_manager import memo_manager
                         memos = await memo_manager.list_memos(self.current_room.id)
                         memo_lines = [
-                            "[Session Memos / 会话便签系统（渐进能力）]",
-                            "聊天室右侧提供人机协同案头便签，你拥有原生读写权限（不受用户前端开关限制；一旦你写入有效数据，用户侧边把手自动开启呈现）：",
+                            "[Session Memos / 会话插件系统（渐进能力）]",
+                            "聊天室右侧提供人机协同案头插件，你拥有原生读写权限（不受用户前端开关限制；一旦你写入有效数据，用户侧边把手自动开启呈现）：",
                             "- 📌【黑板】(`blackboard`): 会话纪要、结论拍板与 Action Items 看板。",
                             "  👉 何时使用：讨论产生阶段性方案共识、分工排期、待办清单或决策要点时，主动调用 `save_session_memo(memo_id='blackboard', content=...)` 写入黑板，免去用户回翻滚屏。",
                             "- 📋【支线】(`task`): 专项任务规约与进度追踪底稿。",
                             "  👉 何时使用：议题派生出独立长任务，或需维护一份专用的技术需求规格说明(Spec)与追踪底稿时使用。",
                             "- 🌳【Tree 维基】(`tree`): 本地长效知识树与个人/项目 Wiki。",
                             "  👉 何时使用：沉淀跨会话可长期复用的通用 SOP、开发规范、设计模式时使用。",
-                            "- 🛡️【审批】(`approval`): 权限审批与 Ask User 决策案头便签。",
+                            "- 🛡️【审批】(`approval`): 权限审批与 Ask User 决策案头插件。",
                             "  👉 何时使用：遇到敏感操作（如执行高危命令/修改关键文件）、关键技术方案二选一/多选一、或需要向用户发起 Ask User 询问/权限审批时使用。",
                         ]
                         if memos:
@@ -622,8 +615,8 @@ class LLMAgent(Agent):
                                 elif "task" in m_id and content and not content.startswith("（已挂载"):
                                     memo_lines.append(f"当前支线任务快照:\n```markdown\n{content}\n```")
                         memo_lines.append(
-                            "读写工具：查阅便签调用 `read_session_memo(memo_id=...)`；写入修改调用 `save_session_memo(memo_id=..., content=..., mode='overwrite'|'append'|'patch')`。"
-                            "（如需便签体系的完整能力规格与进阶合并指引，可调用 `eden_load_capability(\"session_memo\")` 查看）"
+                            "读写工具：查阅插件调用 `read_session_memo(memo_id=...)`；写入修改调用 `save_session_memo(memo_id=..., content=..., mode='overwrite'|'append'|'patch')`。"
+                            "（如需插件体系的完整能力规格与进阶合并指引，可调用 `eden_load_capability(\"session_memo\")` 查看）"
                         )
                         ephemeral_blocks.append("\n".join(memo_lines))
                     except Exception as e:

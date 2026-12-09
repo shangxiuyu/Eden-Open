@@ -221,7 +221,7 @@ export function ChatList({
     const groups = new Map<string, Session[]>();
 
     sessions.forEach((s) => {
-      // 支线子任务会话是秘书在后台派发的专属执行房间，只在右侧栏【支线】便签中呈现，不出现在左侧主会话列表
+      // 支线子任务会话是秘书在后台派发的专属执行房间，只在右侧栏【支线】插件中呈现，不出现在左侧主会话列表
       if ((s as any).metadata?.is_task_session || (s as any).metadata?.parent_session_id) {
         return;
       }

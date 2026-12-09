@@ -377,7 +377,7 @@ export function PiPluginWorkspace({ onClose }: PiPluginWorkspaceProps) {
             </div>
             <div className="flex items-center gap-2 min-w-0">
               <h3 className="truncate text-base font-medium text-foreground">
-                Pi 插件中心
+                pi扩展生态
               </h3>
               <Badge
                 variant="outline"

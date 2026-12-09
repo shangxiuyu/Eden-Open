@@ -35,18 +35,8 @@ Usage:
   # backend_files is required for a new managed backend, but optional for static
   # apps and linked apps whose manifest points at an existing absolute backend.cwd.
 
-  # AI mailbox / collaboration
-  python3 eden.py mail agents
-  python3 eden.py mail list [--all]
-  python3 eden.py mail read <mail_id>
-  python3 eden.py mail mark-read <mail_id>
-  python3 eden.py mail send '{"to":"alice@user.ai","subject":"通知","body":"..."}'
-  python3 eden.py mail delegate '{"to":"alice@user.ai","capability":"研究","body":"...","expected_output":"..."}'
-  python3 eden.py mail reply '{"job_id":"...","task_id":"...","result":"..."}'
-  python3 eden.py mail jobs
-  python3 eden.py mail status <task_id>
-
-  # Agent connections
+  # Agent connections & collaboration directory
+  python3 eden.py agents
   python3 eden.py agent create '{"agent_type":"mcp","name":"...","config":{...}}'
 
   # Chat history & Cross-agent recall & Task derivation
@@ -71,10 +61,14 @@ Usage:
   python3 eden.py favorites add '{"title":"...","content":"...","tags":["..."]}'
   python3 eden.py favorites delete <fav_id>
 
-  # Scheduled tasks (Agent 定时任务)
+  # Scheduled tasks & Heartbeat tools (Agent 定时任务与心跳工具)
   python3 eden.py task list
   python3 eden.py task create '{"title":"...","prompt":"...","schedule_expr":"0 22 * * *"}'
   python3 eden.py task cancel <task_id>
+  python3 eden.py heartbeat list [active|done|all]
+  python3 eden.py heartbeat watch '{"topic":"...","note":"...","expires_in_hours":72}'
+  python3 eden.py heartbeat done <item_id>
+  python3 eden.py heartbeat snooze <hours> [reason]
 
 For commands with large/complex JSON (publish-article, deploy, memo, favorites), pass the JSON on
 stdin (as shown) instead of as an argument.
@@ -295,11 +289,11 @@ def cmd_deploy(payload):
     sys.exit(0 if status == 200 else 1)
 
 
-# --- AI mailbox / collaboration -------------------------------------------
+# --- Collaboration directory ----------------------------------------------
 
-def cmd_mail_agents():
+def cmd_list_my_agents():
     _need_agent()
-    status, data = _req("GET", f"/api/system/mail/agents?agent_id={AGENT_ID}")
+    status, data = _req("GET", f"/api/system/agents?agent_id={AGENT_ID}")
     if status != 200:
         print(json.dumps(data, ensure_ascii=False, indent=2)); sys.exit(1)
     agents = data.get("agents") or []
@@ -309,114 +303,12 @@ def cmd_mail_agents():
     for agent in agents:
         capabilities = "、".join(agent.get("capabilities") or agent.get("skills") or []) or "未声明"
         print(f"# {agent.get('name')} ({agent.get('id')})")
-        print(f"  邮箱: {agent.get('address')}")
+        print(f"  地址: {agent.get('address')}")
         print(f"  能力: {capabilities}")
-        print(f"  协作: {agent.get('mailTaskRuntime')}")
+        print(f"  协作: {agent.get('runtime')}")
         if agent.get("description"):
             print(f"  {agent['description']}")
         print()
-
-
-def cmd_mail_list(unread_only=True, limit=20):
-    _need_agent()
-    params = urllib.parse.urlencode({
-        "agent_id": AGENT_ID,
-        "unread_only": "true" if unread_only else "false",
-        "limit": limit,
-    })
-    status, data = _req("GET", f"/api/system/mail/inbox?{params}")
-    print(data.get("result") if status == 200 else json.dumps(data, ensure_ascii=False, indent=2))
-    sys.exit(0 if status == 200 and data.get("success") else 1)
-
-
-def cmd_mail_read(mail_id, mark_read=True):
-    _need_agent()
-    params = urllib.parse.urlencode({
-        "agent_id": AGENT_ID,
-        "mail_id": mail_id,
-        "mark_read": "true" if mark_read else "false",
-    })
-    status, data = _req("GET", f"/api/system/mail/read?{params}")
-    print(data.get("result") if status == 200 else json.dumps(data, ensure_ascii=False, indent=2))
-    sys.exit(0 if status == 200 and data.get("success") else 1)
-
-
-def cmd_mail_mark_read(mail_id):
-    _need_agent()
-    status, data = _req(
-        "POST",
-        "/api/system/mail/mark_read",
-        {"agent_id": AGENT_ID, "mail_id": mail_id},
-    )
-    print(data.get("result") if status == 200 else json.dumps(data, ensure_ascii=False, indent=2))
-    sys.exit(0 if status == 200 and data.get("success") else 1)
-
-
-def cmd_mail_send(payload):
-    _need_agent()
-    payload = dict(payload or {}, agent_id=AGENT_ID)
-    status, data = _req("POST", "/api/system/mail/send", payload)
-    print(json.dumps(data, ensure_ascii=False, indent=2))
-    sys.exit(0 if status == 200 and data.get("success") else 1)
-
-
-def cmd_mail_delegate(payload):
-    _need_agent()
-    payload = dict(payload or {}, agent_id=AGENT_ID)
-    if SESSION_ID and "session_id" not in payload:
-        payload["session_id"] = SESSION_ID
-    status, data = _req("POST", "/api/system/mail/delegate", payload)
-    print(json.dumps(data, ensure_ascii=False, indent=2))
-    sys.exit(0 if status == 200 and data.get("success") else 1)
-
-
-def cmd_mail_reply(payload):
-    _need_agent()
-    payload = dict(payload or {}, agent_id=AGENT_ID)
-    status, data = _req("POST", "/api/system/mail/reply", payload)
-    print(json.dumps(data, ensure_ascii=False, indent=2))
-    sys.exit(0 if status == 200 and data.get("success") else 1)
-
-
-def cmd_mail_jobs(limit=20):
-    _need_agent()
-    params = urllib.parse.urlencode({"agent_id": AGENT_ID, "limit": limit})
-    status, data = _req("GET", f"/api/system/mail/jobs?{params}")
-    if status != 200 or not data.get("success"):
-        print(json.dumps(data, ensure_ascii=False, indent=2))
-        sys.exit(1)
-    jobs = data.get("jobs") or []
-    if not jobs:
-        print("当前没有任何工单任务。")
-        return
-    print(f"# 工单任务列表 (共 {len(jobs)} 项)")
-    for j in jobs:
-        st = j.get("status")
-        st_label = {
-            "pending": "⏳ 排队等待",
-            "running": "⚡ 正在执行",
-            "completed": "✅ 已交付",
-            "failed": f"❌ 失败 ({j.get('lastError') or ''})",
-            "waiting_runtime": "⚠️ 等待运行时",
-        }.get(st, st)
-        subject = j.get("subject") or "协作任务"
-        target = j.get("recipientAgentId")
-        print(f"- {j.get('taskId')} | 目标: {target} | 状态: {st_label} | 主题: {subject}")
-        if j.get("lastError") and st == "failed":
-            print(f"  错误详情: {j.get('lastError')}")
-        if j.get("bodyPreview") and st == "completed":
-            print(f"  成果摘要: {j.get('bodyPreview')[:100]}...")
-
-
-def cmd_mail_status(task_or_job_id):
-    _need_agent()
-    params = urllib.parse.urlencode({"agent_id": AGENT_ID, "task_id": task_or_job_id})
-    status, data = _req("GET", f"/api/system/mail/status?{params}")
-    if status != 200 or not data.get("success"):
-        params = urllib.parse.urlencode({"agent_id": AGENT_ID, "job_id": task_or_job_id})
-        status, data = _req("GET", f"/api/system/mail/status?{params}")
-    print(json.dumps(data, ensure_ascii=False, indent=2))
-    sys.exit(0 if status == 200 and data.get("success") else 1)
 
 
 # --- Agent connections ----------------------------------------------------
@@ -571,7 +463,7 @@ def cmd_memo_list(session_id=None):
         print(json.dumps(data, ensure_ascii=False, indent=2)); sys.exit(1)
     memos = data.get("memos") or []
     if not memos:
-        print("当前会话没有便签。")
+        print("当前会话没有插件。")
         return
     for m in memos:
         print(f"# {m.get('name') or m.get('memoId')} (ID: {m.get('memoId')})")
@@ -591,7 +483,7 @@ def cmd_memo_get(memo_id="blackboard", session_id=None):
     if status != 200:
         print(json.dumps(data, ensure_ascii=False, indent=2)); sys.exit(1)
     if not data.get("success"):
-        print(data.get("message") or "未找到便签内容。")
+        print(data.get("message") or "未找到插件内容。")
         return
     print(f"=== {data.get('name')} [{data.get('memoId')}] ===")
     print(data.get("content") or "（无内容）")
@@ -753,6 +645,76 @@ def cmd_task_cancel(task_id):
     sys.exit(0 if code == 200 and data.get("success") else 1)
 
 
+# --- Heartbeat Tools (Watchlist & Self-Snooze) ----------------------------
+
+def cmd_heartbeat_list(status="active"):
+    params = []
+    if AGENT_ID:
+        params.append(f"agent_id={urllib.parse.quote(AGENT_ID)}")
+    if status:
+        params.append(f"status={urllib.parse.quote(status)}")
+    query = f"?{'&'.join(params)}" if params else ""
+    code, data = _req("GET", f"/api/heartbeat/watchlist{query}")
+    if code != 200:
+        print(f"获取关注清单失败：{data.get('error') or data.get('detail')}")
+        sys.exit(1)
+    items = data.get("items", []) if isinstance(data, dict) else []
+    if not items:
+        print("当前暂无持续关注项。")
+        return
+    for it in items:
+        note = f" | 备注: {it['note']}" if it.get("note") else ""
+        exp = f" | 过期: {it['expires_at']}" if it.get("expires_at") else ""
+        print(f"- [{it.get('id')}] {it.get('topic')}{note}{exp}")
+
+
+def cmd_heartbeat_watch(payload):
+    if not isinstance(payload, dict):
+        print("payload 必须是 JSON 对象，例如 '{\"topic\":\"...\"}'。")
+        sys.exit(1)
+    body = dict(payload)
+    if AGENT_ID and "agent_id" not in body:
+        body["agent_id"] = AGENT_ID
+    if SESSION_ID and "session_id" not in body:
+        body["session_id"] = SESSION_ID
+    code, data = _req("POST", "/api/heartbeat/watchlist", body)
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+    sys.exit(0 if code in (200, 201) and data.get("success") else 1)
+
+
+def cmd_heartbeat_done(item_id):
+    if not item_id:
+        print("请提供关注项 item_id。")
+        sys.exit(1)
+    code, data = _req("POST", f"/api/heartbeat/watchlist/{urllib.parse.quote(item_id, safe='')}/done")
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+    sys.exit(0 if code == 200 and data.get("success") else 1)
+
+
+def cmd_heartbeat_snooze(hours_str, reason=""):
+    import math
+    try:
+        hours = float(hours_str)
+    except Exception:
+        print("hours 必须是数字（范围 1~168 小时）。")
+        sys.exit(1)
+    if not math.isfinite(hours):
+        print("hours 必须是有限数字（范围 1~168 小时）。")
+        sys.exit(1)
+    if not AGENT_ID or not SESSION_ID:
+        print("缺少 AHUB_AGENT_ID 或 AHUB_SESSION_ID，无法执行 snooze。")
+        sys.exit(1)
+    body = {
+        "agent_id": AGENT_ID,
+        "session_id": SESSION_ID,
+        "hours": hours,
+        "reason": reason or "",
+    }
+    code, data = _req("POST", "/api/heartbeat/snooze", body)
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+    sys.exit(0 if code == 200 and data.get("success") else 1)
+
+
 
 def main():
     args = sys.argv[1:]
@@ -786,27 +748,8 @@ def main():
         cmd_publish_moment(_read_payload(rest))
     elif cmd == "deploy":
         cmd_deploy(_read_payload(rest))
-    elif cmd == "mail":
-        if not rest or rest[0] == "agents":
-            cmd_mail_agents()
-        elif rest[0] in ("list", "inbox"):
-            cmd_mail_list(unread_only="--all" not in rest[1:])
-        elif rest[0] == "read" and len(rest) >= 2:
-            cmd_mail_read(rest[1], mark_read="--keep-unread" not in rest[2:])
-        elif rest[0] in ("mark-read", "mark_read") and len(rest) >= 2:
-            cmd_mail_mark_read(rest[1])
-        elif rest[0] == "send":
-            cmd_mail_send(_read_payload(rest[1:]))
-        elif rest[0] == "delegate":
-            cmd_mail_delegate(_read_payload(rest[1:]))
-        elif rest[0] == "reply":
-            cmd_mail_reply(_read_payload(rest[1:]))
-        elif rest[0] == "jobs":
-            cmd_mail_jobs(rest[1] if len(rest) > 1 else 20)
-        elif rest[0] == "status" and len(rest) >= 2:
-            cmd_mail_status(rest[1])
-        else:
-            print(__doc__); sys.exit(1)
+    elif cmd == "agents":
+        cmd_list_my_agents()
     elif cmd == "agent":
         if rest and rest[0] == "create":
             cmd_agent_create(_read_payload(rest[1:]))
@@ -832,8 +775,23 @@ def main():
             cmd_chat_accept_task(_read_payload(rest[1:]))
         elif rest[0] in ("reject-task", "reject"):
             cmd_chat_reject_task(_read_payload(rest[1:]))
+        elif rest[0] in ("task-done", "receipt"):
+            payload = _read_payload(rest[1:])
+            sid = str(payload.get("session_id") or payload.get("sessionId") or os.environ.get("AHUB_SESSION_ID") or "").strip()
+            if not sid:
+                print("错误：缺少 session_id（请在 JSON 中传入 session_id）")
+                sys.exit(1)
+            body = {
+                "outcome": str(payload.get("outcome") or "succeeded"),
+                "summary": str(payload.get("summary") or ""),
+                "deliverable": str(payload.get("deliverable") or ""),
+                "files_modified": list(payload.get("files_modified") or payload.get("files") or []),
+                "agent_id": payload.get("agent_id") or os.environ.get("AHUB_AGENT_ID"),
+            }
+            res = _req("POST", f"/api/local-runtime/tasks/{urllib.parse.quote(sid, safe='')}/receipt", body)
+            print(json.dumps(res, ensure_ascii=False, indent=2))
         else:
-            print("用法: eden chat rooms | history [room_id] | search <query> [room_id] | create-task '<json>' | accept-task '{\"session_id\":\"...\"}' | reject-task '{\"session_id\":\"...\",\"reason\":\"...\"}' | send-guidance '{\"session_id\":\"...\",\"guidance\":\"...\"}'")
+            print("用法: eden chat rooms | history [room_id] | search <query> [room_id] | create-task '<json>' | task-done '<json>' | accept-task '{\"session_id\":\"...\"}' | reject-task '{\"session_id\":\"...\",\"reason\":\"...\"}' | send-guidance '{\"session_id\":\"...\",\"guidance\":\"...\"}'")
             sys.exit(1)
     elif cmd == "memo":
         if not rest or rest[0] == "list":
@@ -880,6 +838,18 @@ def main():
             cmd_task_cancel(rest[1])
         else:
             print("用法: eden task list [status] | create '<json>' | cancel <task_id>")
+            sys.exit(1)
+    elif cmd == "heartbeat":
+        if not rest or rest[0] == "list":
+            cmd_heartbeat_list(rest[1] if len(rest) > 1 else "active")
+        elif rest[0] in ("watch", "add"):
+            cmd_heartbeat_watch(_read_payload(rest[1:]))
+        elif rest[0] in ("done", "remove", "rm") and len(rest) >= 2:
+            cmd_heartbeat_done(rest[1])
+        elif rest[0] == "snooze" and len(rest) >= 2:
+            cmd_heartbeat_snooze(rest[1], " ".join(rest[2:]) if len(rest) > 2 else "")
+        else:
+            print("用法: eden heartbeat list [status] | watch '<json>' | done <item_id> | snooze <hours> [reason]")
             sys.exit(1)
     else:
         print(__doc__); sys.exit(1)

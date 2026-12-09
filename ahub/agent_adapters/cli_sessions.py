@@ -1098,6 +1098,5 @@ from ahub.agent_adapters.alice import AliceAdapter
 
 from ahub.agent_adapters.cli_simple import (
     AntigravityAdapter,
-    GeminiCLIAdapter,
     KratosAdapter,
 )

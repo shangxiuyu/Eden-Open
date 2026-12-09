@@ -185,6 +185,8 @@ function parseSkills() {
       return [{
         name,
         path,
+        description: String(skill?.description || "").trim(),
+        preload: Boolean(skill?.preload),
         instructions: String(skill?.instructions || "").trim(),
         truncated: Boolean(skill?.truncated),
       }];
@@ -222,17 +224,32 @@ async function resolveSkillPath(skill, userPath = ".") {
 
 function selectedSkillInstructions() {
   if (!selectedSkills.length) return "";
-  const sections = selectedSkills.map((skill) => {
-    const suffix = skill.truncated ? "\n\n（该 Skill 的说明过长，已截断；需要时请用 read_skill_file 阅读 Skill 内文件。）" : "";
-    return `### Eden Skill: ${skill.name}\n${skill.instructions || "该 Skill 未提供额外说明。"}${suffix}`;
+
+  // Standard Progressive Disclosure (L1 index by default; full SKILL.md on demand via read_skill_file)
+  const indexLines = selectedSkills.map((skill) => {
+    const desc = skill.description || "本地已装配技能（需要时读取 SKILL.md 查看用法）";
+    return `- **${skill.name}**：${desc}`;
   });
+
+  const preloadedSections = selectedSkills
+    .filter((skill) => skill.preload && skill.instructions)
+    .map((skill) => {
+      const suffix = skill.truncated
+        ? "\n\n（该 Skill 的说明过长，已截断；需要时请用 read_skill_file 阅读 Skill 内文件。）"
+        : "";
+      return `### Eden Skill (Preloaded): ${skill.name}\n${skill.instructions}${suffix}`;
+    });
+
   return [
-    "【Eden 平台技能执行总则】：",
-    "1. 业务行动优先：优先使用与用户需求直接匹配的专业垂直业务工具；严禁在无需使用特定平台底层配置时盲目查阅参考文档。",
-    "2. 语言规范：必须全程使用中文交流与推理，绝对禁止输出任何英文自述或思考过程。",
-    "3. 严禁循环查阅：当且仅当需要执行特定 Skill 任务时才查阅相关文件，查阅后必须立即执行实际命令，禁止在多个参考文件之间递归循环查阅。",
-    ...sections,
-  ].join("\n\n");
+    "【可用技能目录（按需渐进加载 / Progressive Disclosure）】：",
+    ...indexLines,
+    "",
+    "【技能使用原则】：",
+    "1. 按需加载：仅当用户请求明确命中某项技能时，先调用 `read_skill_file(skill=\"<技能名>\", path=\"SKILL.md\")` 阅读完整操作手册再执行；如果当前对话无需调用技能（例如仅凭已有常驻上下文即可直接回答的基础问题或闲聊），直接回答，不要盲目读文档或调工具。",
+    "2. 读完即执行：查阅 `SKILL.md` 后立即执行实际命令或操作，严禁在多个参考文档间无意义循环查阅。",
+    "3. 全程使用中文交流与推理。",
+    ...preloadedSections,
+  ].join("\n");
 }
 
 function skillTools() {
@@ -450,6 +467,7 @@ async function mcpTools() {
   const routes = new Map();
   const sessions = [];
   const tools = [];
+  const failures = [];
 
   for (const spec of parseMcpSpecs()) {
     try {
@@ -512,12 +530,16 @@ async function mcpTools() {
       }
       logError(`MCP ${session.name}: 已加载 ${session.tools.length} 个工具`);
     } catch (error) {
-      logError(`MCP ${spec.name || spec.command || spec.url}: 连接失败：${error instanceof Error ? error.message : String(error)}`);
+      const serverName = String(spec.name || spec.command || spec.url || "mcp");
+      const message = error instanceof Error ? error.message : String(error);
+      failures.push({ name: serverName, error: message });
+      logError(`MCP ${serverName}: 连接失败：${message}`);
     }
   }
 
   return {
     tools,
+    failures,
     async close() {
       await Promise.all(sessions.map(async ({ client, transport }) => {
         try {
@@ -754,6 +776,24 @@ let lastCallSignature = "";
 let turnBudgetExceeded = false;
 let isAborting = false;
 const mcpRuntime = await mcpTools();
+const mcpFailurePrompt = (() => {
+  if (!mcpRuntime.failures || mcpRuntime.failures.length === 0) return "";
+  const lines = mcpRuntime.failures.map(({ name, error }) => {
+    const authHint = /401|invalid_token|unauthorized|token|oauth/i.test(error)
+      ? "（鉴权失效或未登录，需要重新完成 OAuth 授权后新开会话）"
+      : "";
+    return `- ${name}: ${error}${authHint}`;
+  });
+  return [
+    "【运行态工具告警 - 必须严格遵守】",
+    "以下 MCP 工具服务本次启动连接失败，其下所有工具当前均不可用：",
+    ...lines,
+    "规则：",
+    "1. 严禁输出任何伪造的工具调用文本（例如 `[TOOL_CALL]{...}`、XML/JSON 工具调用块等）。",
+    "2. 严禁假装已经调用上述失败 MCP 工具或编造查询结果。",
+    "3. 当用户请求依赖上述失败 MCP 工具的数据时，直接如实告知具体哪个 MCP 服务不可用、失败原因以及需要重新授权/修复后新开会话。",
+  ].join("\n");
+})();
 const resilientStreamSimple = (model, context, options) => {
   return streamSimple(model, context, {
     ...options,
@@ -768,6 +808,7 @@ const agent = new Agent({
       process.env.PI_SYSTEM_PROMPT || defaultPrompt,
       selectedSkillInstructions(),
       interactionBoundaryPrompt,
+      mcpFailurePrompt,
     ].filter(Boolean).join("\n\n"),
     model,
     tools: [...fileTools(), ...shellTool(), ...skillTools(), ...mcpRuntime.tools],

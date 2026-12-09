@@ -1,6 +1,6 @@
 """
 Eden Universal Session Memo Manager
-统一会话便签状态管理与持久化模块
+统一会话插件状态管理与持久化模块
 """
 
 import asyncio
@@ -12,7 +12,7 @@ from sqlalchemy.future import select
 
 logger = logging.getLogger(__name__)
 
-# 内置与已知便签元数据字典（便签能力画像）
+# 内置与已知插件元数据字典（插件能力画像）
 BUILTIN_EXTENSIONS: Dict[str, Dict[str, Any]] = {
     "eden.builtin.blackboard": {
         "name": "黑板",
@@ -45,7 +45,7 @@ BUILTIN_EXTENSIONS: Dict[str, Dict[str, Any]] = {
         "name": "审批",
         "alias": "approval",
         "contentType": "application/json",
-        "defaultRole": "AI 权限申请、敏感操作审批与 Ask User 决策案头便签",
+        "defaultRole": "AI 权限申请、敏感操作审批与 Ask User 决策案头插件",
         "description": "AI 权限申请、敏感操作审批、方案二选一与 Ask User 案头交互",
         "whenToUse": "AI 遇到敏感操作（如执行高危命令/修改关键文件）、关键决策分叉点、或需要向用户发起 Ask User 询问/权限审批时主动写入",
         "scenarios": [
@@ -128,7 +128,7 @@ class MemoManager:
         return s
 
     async def get_mounted_extensions(self, session_id: str, tenant_id: Optional[str] = None) -> List[str]:
-        """获取当前房间已启用的挂载便签 ID 列表"""
+        """获取当前房间已启用的挂载插件 ID 列表"""
         if not session_id:
             return []
         if self._db_manager:
@@ -150,7 +150,7 @@ class MemoManager:
     async def set_mounted_extensions(
         self, session_id: str, extensions: List[str], tenant_id: Optional[str] = None
     ) -> List[str]:
-        """设置当前房间挂载的便签列表并持久化"""
+        """设置当前房间挂载的插件列表并持久化"""
         if not session_id:
             return []
         clean_exts = [str(x).strip() for x in extensions if str(x).strip()]
@@ -177,7 +177,7 @@ class MemoManager:
 
         self._mounted_cache[session_id] = clean_exts
 
-        # 广播便签挂载更新通知
+        # 广播插件挂载更新通知
         await self._broadcast_change(session_id, {
             "sessionId": session_id,
             "type": "mounted_extensions_updated",
@@ -189,7 +189,7 @@ class MemoManager:
     async def get_memo(
         self, session_id: str, memo_id: str, tenant_id: Optional[str] = None
     ) -> Optional[Dict[str, Any]]:
-        """获取指定会话中的特定便签"""
+        """获取指定会话中的特定插件"""
         if not session_id or not memo_id:
             return None
 
@@ -217,7 +217,7 @@ class MemoManager:
         if cached:
             return cached
 
-        # 3. 如果是内置便签但尚未写入独立内容，仅在房间已挂载时生成动态状态视图
+        # 3. 如果是内置插件但尚未写入独立内容，仅在房间已挂载时生成动态状态视图
         mounted_ids = await self.get_mounted_extensions(session_id, tenant_id=tenant_id)
         if real_id in BUILTIN_EXTENSIONS and real_id in mounted_ids:
             info = BUILTIN_EXTENSIONS[real_id]
@@ -253,7 +253,7 @@ class MemoManager:
     async def list_memos(
         self, session_id: str, tenant_id: Optional[str] = None, include_catalog: bool = False
     ) -> List[Dict[str, Any]]:
-        """获取指定会话下的全部便签列表（包含房间已挂载的所有便签）"""
+        """获取指定会话下的全部插件列表（包含房间已挂载的所有插件）"""
         if not session_id:
             return []
 
@@ -290,7 +290,7 @@ class MemoManager:
         results: List[Dict[str, Any]] = []
         seen_ids = set()
 
-        # 3. 优先装载房间已挂载或已有内容的便签
+        # 3. 优先装载房间已挂载或已有内容的插件
         for m_id in mounted_ids:
             seen_ids.add(m_id)
             info = BUILTIN_EXTENSIONS.get(m_id, {})
@@ -303,7 +303,7 @@ class MemoManager:
                     item.setdefault("scenarios", info.get("scenarios"))
                 results.append(item)
             else:
-                # 已挂载但尚未被写入个性化内容的便签
+                # 已挂载但尚未被写入个性化内容的插件
                 name = info.get("name") or m_id
                 content_type = info.get("contentType", "text/markdown")
                 desc = info.get("description", "")
@@ -322,7 +322,7 @@ class MemoManager:
                     "isMounted": True,
                 })
 
-        # 4. 追加有内容但未显式记录在 mounted_ids 中的便签
+        # 4. 追加有内容但未显式记录在 mounted_ids 中的插件
         for m_id, memo in memos_map.items():
             if m_id not in seen_ids:
                 item = dict(memo)
@@ -335,7 +335,7 @@ class MemoManager:
                 results.append(item)
                 seen_ids.add(m_id)
 
-        # 5. 渐进式发现：若显式要求包含全量能力字典，将所有尚未写入或未挂载的内置便签以候选能力形式附带
+        # 5. 渐进式发现：若显式要求包含全量能力字典，将所有尚未写入或未挂载的内置插件以候选能力形式附带
         if include_catalog:
             for b_id, b_info in BUILTIN_EXTENSIONS.items():
                 if b_id not in seen_ids:
@@ -359,7 +359,7 @@ class MemoManager:
         return results
 
     def get_memo_capability_catalog(self) -> List[Dict[str, Any]]:
-        """获取所有核心便签的能力画像、决策树与适用场景"""
+        """获取所有核心插件的能力画像、决策树与适用场景"""
         return [
             {
                 "memoId": k,
@@ -396,7 +396,7 @@ class MemoManager:
                     logger.warning(f"[MemoManager] Failed to patch JSON memo: {e}")
                     new_content = str(content)
             else:
-                # 当便签为 Markdown 文本时的 patch 智能局部合并：
+                # 当插件为 Markdown 文本时的 patch 智能局部合并：
                 # 如果传入的内容是 JSON 结构（如 {"status": "testing", "owner": "Alice"}），
                 # 则将其视为结构化字段/属性，智能合并入 Markdown，而不是抹掉原始文档！
                 json_dict = None
@@ -458,7 +458,7 @@ class MemoManager:
         tenant_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
-        保存或更新便签状态，支持 overwrite(覆盖), append(追加), patch(JSON合并或局部修改)
+        保存或更新插件状态，支持 overwrite(覆盖), append(追加), patch(JSON合并或局部修改)
         """
         if not session_id or not memo_id:
             raise ValueError("session_id and memo_id must not be empty")
@@ -472,7 +472,7 @@ class MemoManager:
             old_content = existing.get("content", "") if existing else ""
             resolved_name = name or (existing.get("name") if existing else (info.get("name") or real_id))
 
-            # 严格锁定内置便签的规范类型（如 Task 与 Blackboard 恒为 text/markdown，审批为 application/json）
+            # 严格锁定内置插件的规范类型（如 Task 与 Blackboard 恒为 text/markdown，审批为 application/json）
             builtin_content_type = info.get("contentType")
             if builtin_content_type:
                 resolved_content_type = builtin_content_type
@@ -531,7 +531,7 @@ class MemoManager:
                             memos[real_id] = memo_record
                             meta["memos"] = memos
 
-                            # 写入便签时自动确保其挂载在房间便签列表中
+                            # 写入插件时自动确保其挂载在房间插件列表中
                             mounted = list(meta.get("mounted_extensions") or [])
                             if real_id not in mounted:
                                 mounted.append(real_id)
@@ -580,7 +580,7 @@ class MemoManager:
     async def delete_memo(
         self, session_id: str, memo_id: str, tenant_id: Optional[str] = None
     ) -> bool:
-        """删除指定的便签内容"""
+        """删除指定的插件内容"""
         real_id = self.canonical_memo_id(memo_id)
         cache_k = self._cache_key(session_id, real_id, tenant_id)
 
@@ -628,7 +628,7 @@ class MemoManager:
         return True
 
     async def _broadcast_change(self, session_id: str, payload: Dict[str, Any]):
-        """向客户端广播便签变更"""
+        """向客户端广播插件变更"""
         if self._broadcast_fn:
             try:
                 msg = {

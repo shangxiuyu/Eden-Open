@@ -5,9 +5,10 @@ Connects to Eden Cloud Hub (VPS) as authoritative source with local graceful fal
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Set
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -15,6 +16,39 @@ from pydantic import BaseModel, Field
 from ahub.persistence import db_manager
 
 logger = logging.getLogger(__name__)
+
+# Credentials that recently got 401 Unauthorized from the cloud gateway.
+# Keyed by sha256(authorization_header) so we don't spam the cloud on every 2s poll
+# until the user re-authenticates with a fresh token.
+_CLOUD_REJECTED_AUTH_HASHES: Set[str] = set()
+
+
+def _resolve_cloud_auth_header(request: Optional[Request]) -> str:
+    """Resolve the Eden Cloud Gateway bearer token.
+
+    IMPORTANT: Never fall back to the local backend's `Authorization` header
+    (which carries the local Ahub JWT signed with a different secret). Forwarding
+    a local JWT to the VPS always fails with 401 and causes false "token_expired"
+    alerts for local-only users.
+    """
+    cloud_token = ""
+    try:
+        from ahub.eden_gateway import load_cloud_account
+        cloud_token = str((load_cloud_account() or {}).get("token") or "").strip()
+    except Exception:
+        cloud_token = ""
+
+    if cloud_token:
+        return f"Bearer {cloud_token}"
+    return ""
+
+
+def _auth_fingerprint(auth_header: str) -> str:
+    return hashlib.sha256(auth_header.encode("utf-8")).hexdigest()
+
+
+def clear_cloud_auth_rejection() -> None:
+    _CLOUD_REJECTED_AUTH_HASHES.clear()
 
 
 class FriendRequestIn(BaseModel):
@@ -45,17 +79,8 @@ async def forward_to_cloud(
     url = f"{cloud_base}{path}"
 
     headers = {}
-    cloud_token = ""
-    try:
-        from ahub.eden_gateway import load_cloud_account
-        cloud_token = str((load_cloud_account() or {}).get("token") or "").strip()
-    except Exception:
-        cloud_token = ""
-
-    auth_header = request.headers.get("authorization") if request else None
-    if cloud_token:
-        headers["authorization"] = f"Bearer {cloud_token}"
-    elif auth_header:
+    auth_header = _resolve_cloud_auth_header(request)
+    if auth_header:
         headers["authorization"] = auth_header
 
     internal_secret = os.environ.get("EDEN_INTERNAL_AUTH_SECRET", "").strip()
@@ -72,6 +97,10 @@ async def forward_to_cloud(
 
     async with httpx.AsyncClient(timeout=8.0) as client:
         resp = await client.request(method, url, headers=headers, json=json_data, params=params)
+        if resp.status_code == 401 and auth_header:
+            _CLOUD_REJECTED_AUTH_HASHES.add(_auth_fingerprint(auth_header))
+        elif resp.status_code < 400 and auth_header:
+            _CLOUD_REJECTED_AUTH_HASHES.discard(_auth_fingerprint(auth_header))
         if resp.status_code >= 400:
             try:
                 err_detail = resp.json().get("detail", resp.text)
@@ -97,8 +126,10 @@ def create_friends_router(
             )
             if cloud_res is not None and "users" in cloud_res:
                 return cloud_res
-        except HTTPException:
-            raise
+        except HTTPException as e:
+            if e.status_code != 401:
+                raise
+            logger.info("[friends_api] cloud unauthenticated (401), falling back to local DB")
         except Exception as e:
             logger.warning(f"[friends_api] cloud search failed, falling back to local: {e}")
 
@@ -113,8 +144,10 @@ def create_friends_router(
             cloud_res = await forward_to_cloud("GET", "/api/friends/list", request, user_id)
             if cloud_res is not None and "friends" in cloud_res:
                 return cloud_res
-        except HTTPException:
-            raise
+        except HTTPException as e:
+            if e.status_code != 401:
+                raise
+            logger.info("[friends_api] cloud unauthenticated (401), falling back to local DB")
         except Exception as e:
             logger.warning(f"[friends_api] cloud list failed, falling back to local: {e}")
 
@@ -135,8 +168,10 @@ def create_friends_router(
             )
             if cloud_res is not None:
                 return cloud_res
-        except HTTPException:
-            raise
+        except HTTPException as e:
+            if e.status_code != 401:
+                raise
+            logger.info("[friends_api] cloud unauthenticated (401), falling back to local DB")
         except Exception as e:
             logger.warning(f"[friends_api] cloud request failed, falling back to local: {e}")
 
@@ -174,8 +209,10 @@ def create_friends_router(
                     "requests": reqs,
                     "pendingCount": pending_count,
                 }
-        except HTTPException:
-            raise
+        except HTTPException as e:
+            if e.status_code != 401:
+                raise
+            logger.info("[friends_api] cloud unauthenticated (401), falling back to local DB")
         except Exception as e:
             logger.warning(f"[friends_api] cloud requests failed, falling back to local: {e}")
 
@@ -194,8 +231,10 @@ def create_friends_router(
             cloud_res = await forward_to_cloud("GET", "/api/friends/pending-count", request, user_id)
             if cloud_res is not None and "count" in cloud_res:
                 return cloud_res
-        except HTTPException:
-            raise
+        except HTTPException as e:
+            if e.status_code != 401:
+                raise
+            logger.info("[friends_api] cloud unauthenticated (401), falling back to local DB")
         except Exception as e:
             logger.warning(f"[friends_api] cloud pending-count failed, falling back to local: {e}")
 
@@ -216,8 +255,10 @@ def create_friends_router(
             if cloud_res and cloud_res.get("success"):
                 cloud_ok = True
                 from_user_id = cloud_res.get("fromUserId")
-        except HTTPException:
-            raise
+        except HTTPException as e:
+            if e.status_code != 401:
+                raise
+            logger.info("[friends_api] cloud unauthenticated (401), falling back to local DB")
         except Exception as e:
             logger.warning(f"[friends_api] cloud accept failed, falling back to local: {e}")
 
@@ -281,8 +322,10 @@ def create_friends_router(
             )
             if cloud_res is not None:
                 return cloud_res
-        except HTTPException:
-            raise
+        except HTTPException as e:
+            if e.status_code != 401:
+                raise
+            logger.info("[friends_api] cloud unauthenticated (401), falling back to local DB")
         except Exception as e:
             logger.warning(f"[friends_api] cloud reject failed, falling back to local: {e}")
 
@@ -306,8 +349,10 @@ def create_friends_router(
             )
             if cloud_res is not None:
                 return cloud_res
-        except HTTPException:
-            raise
+        except HTTPException as e:
+            if e.status_code != 401:
+                raise
+            logger.info("[friends_api] cloud unauthenticated (401), falling back to local DB")
         except Exception as e:
             logger.warning(f"[friends_api] cloud set alias failed, falling back to local: {e}")
 
@@ -326,8 +371,10 @@ def create_friends_router(
             )
             if cloud_res is not None:
                 return cloud_res
-        except HTTPException:
-            raise
+        except HTTPException as e:
+            if e.status_code != 401:
+                raise
+            logger.info("[friends_api] cloud unauthenticated (401), falling back to local DB")
         except Exception as e:
             logger.warning(f"[friends_api] cloud delete friend failed, falling back to local: {e}")
 
@@ -344,8 +391,10 @@ def create_friends_router(
             )
             if cloud_res is not None and cloud_res.get("sessionId"):
                 return cloud_res
-        except HTTPException:
-            raise
+        except HTTPException as e:
+            if e.status_code != 401:
+                raise
+            logger.info("[friends_api] cloud unauthenticated (401), falling back to local DB")
         except Exception as e:
             logger.warning(f"[friends_api] cloud start chat failed, falling back to local: {e}")
 
@@ -396,16 +445,51 @@ def create_groups_router(current_user_fn: Callable[[Request], str]) -> APIRouter
 
     @router.get("/api/groups/list")
     async def proxy_list_groups(request: Request):
+        auth_header = _resolve_cloud_auth_header(request)
+        if not auth_header:
+            # 无云端登录凭证时直接本地短路，避免向线上发出必败的 401 请求
+            return {
+                "groups": [],
+                "cloud_connected": False,
+                "auth_required": True,
+                "reason": "unauthenticated",
+            }
+        fp = _auth_fingerprint(auth_header)
+        if fp in _CLOUD_REJECTED_AUTH_HASHES:
+            # 当前凭证已被云端拒绝 (401)，熔断直至用户重新登录更换凭证
+            return {
+                "groups": [],
+                "cloud_connected": False,
+                "auth_required": True,
+                "reason": "token_expired",
+            }
         try:
-            return await _forward_json("GET", "/api/groups/list", request)
+            res = await _forward_json("GET", "/api/groups/list", request)
+            if isinstance(res, dict):
+                try:
+                    from ahub.cloud_social_stream import is_social_stream_connected
+                    res.setdefault("push_active", is_social_stream_connected())
+                except Exception:
+                    pass
+            return res
         except HTTPException as e:
-            if e.status_code in (401, 403, 404):
-                # 云端网关未登录或未连接时，优雅返回空列表，避免本地产生 401 报错风暴
-                return {"groups": [], "cloud_connected": False}
+            if e.status_code == 401:
+                logger.warning(
+                    "[friends_api] cloud /api/groups/list returned 401; "
+                    "pausing forwarding for current credentials until re-login"
+                )
+                return {
+                    "groups": [],
+                    "cloud_connected": False,
+                    "auth_required": True,
+                    "reason": "token_expired",
+                }
+            if e.status_code in (403, 404):
+                return {"groups": [], "cloud_connected": False, "reason": f"http_{e.status_code}"}
             raise
         except Exception as e:
             logger.warning(f"[friends_api] proxy_list_groups fallback: {e}")
-            return {"groups": [], "cloud_connected": False}
+            return {"groups": [], "cloud_connected": False, "reason": "network_error"}
 
     @router.get("/api/groups/{group_id}")
     async def proxy_get_group(group_id: str, request: Request):
@@ -418,6 +502,29 @@ def create_groups_router(current_user_fn: Callable[[Request], str]) -> APIRouter
     @router.post("/api/groups/{group_id}/update")
     async def proxy_update_group(group_id: str, request: Request):
         return await _forward_json("POST", f"/api/groups/{group_id}/update", request)
+
+    @router.post("/api/groups/{group_id}/leave")
+    async def proxy_leave_group(group_id: str, request: Request):
+        return await _forward_json("POST", f"/api/groups/{group_id}/leave", request)
+
+    @router.delete("/api/groups/{group_id}/members/{member_id}")
+    async def proxy_remove_group_member(
+        group_id: str,
+        member_id: str,
+        request: Request,
+        member_type: Optional[str] = None,
+        owner_user_id: Optional[str] = None,
+    ):
+        params: Dict[str, Any] = {}
+        if member_type:
+            params["member_type"] = member_type
+        if owner_user_id:
+            params["owner_user_id"] = owner_user_id
+        return await _forward_json("DELETE", f"/api/groups/{group_id}/members/{member_id}", request, params=params or None)
+
+    @router.delete("/api/groups/{group_id}")
+    async def proxy_delete_group(group_id: str, request: Request):
+        return await _forward_json("DELETE", f"/api/groups/{group_id}", request)
 
     @router.post("/api/groups/{group_id}/tool-approval")
     async def proxy_tool_approval(group_id: str, request: Request):

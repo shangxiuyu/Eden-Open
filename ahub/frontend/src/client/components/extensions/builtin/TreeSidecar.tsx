@@ -383,7 +383,7 @@ export const TreeSidecar: React.FC<SidecarExtensionProps> = ({
         {/* 自动状态指示 */}
         <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-medium">
           <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Adam 自动归档中</span>
+          <span>Eden 自动归档中</span>
         </div>
       </div>
 
@@ -411,10 +411,10 @@ export const TreeSidecar: React.FC<SidecarExtensionProps> = ({
                 </div>
                 <div className="space-y-1">
                   <div className="font-semibold text-xs text-foreground">
-                    {distillRun ? "暂无新的维基提案" : "Tree 个人知识树由 Adam 自动护航"}
+                    {distillRun ? "暂无新的维基提案" : "Tree 个人知识树由 Eden 自动护航"}
                   </div>
                   <p className="text-[11px] text-muted-foreground leading-relaxed px-2">
-                    对话新增 4 条以上内容并安静一段空闲时间后，Adam 将自动增量提炼关键信息，先阅读已有维基页面再合并更新，杜绝重复写入。
+                    对话新增 4 条以上内容并安静一段空闲时间后，Eden 将自动增量提炼关键信息，先阅读已有维基页面再合并更新，杜绝重复写入。
                   </p>
                 </div>
                 <div className="pt-1 flex items-center justify-center gap-2">
@@ -448,7 +448,7 @@ export const TreeSidecar: React.FC<SidecarExtensionProps> = ({
                       : "正在编排增量更新页面补丁..."}
                   </div>
                   <p className="text-[11px] text-muted-foreground leading-relaxed max-w-[240px]">
-                    Adam 正在阅读现有维基并生成可回溯的页面增量补丁
+                    Eden 正在阅读现有维基并生成可回溯的页面增量补丁
                   </p>
                 </div>
 

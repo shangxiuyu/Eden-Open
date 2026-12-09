@@ -9,7 +9,6 @@ import { useAuthStore } from "@/store/authStore";
 import { fuzzyMatchFields } from "~/utils/fuzzySearch";
 import { MessageContent, LiveThinkingPhrase } from "../../common/MessageContent";
 import { TokenExhaustedCard, isTokenExhaustedMessage } from "../../chat/TokenExhaustedCard";
-import { AgentMailTaskCard, isAgentMailTaskMessage } from "../../chat/AgentMailTaskCard";
 import { useSmoothStreamBuffer } from "../../common/IncrementalMarkdownView";
 import type { InlineTextEntity } from "../../common/MarkdownView";
 import { FavoriteCard } from "../../common/FavoritePicker";
@@ -50,7 +49,7 @@ export function hasVisibleStreamingMessageContent(
   if (share && share.id && share.title) return true;
   const redPacket = (message as any).redPacket;
   if (redPacket && redPacket.id) return true;
-  if (isTokenExhaustedMessage(message) || isAgentMailTaskMessage(message)) return true;
+  if (isTokenExhaustedMessage(message)) return true;
 
   const rawText = String(message.content || "");
   let inlineReasoning: string | undefined;
@@ -688,12 +687,30 @@ export const ChatMessageItem = React.memo(function ChatMessageItem({
     </div>
   ) : null;
 
-  if ((message as any).system || message.senderId === "system" || (message as any).search_directive) {
+  const isRelayPausedNotice =
+    (message as any).group_event === "relay_paused" ||
+    (message as any).metadata?.group_event === "relay_paused";
+  const isSystemNotice = Boolean(
+    (message as any).system ||
+    message.sender === "system" ||
+    message.senderId === "system" ||
+    (message as any).search_directive ||
+    (message as any).is_system_notice ||
+    (message as any).metadata?.is_system_notice
+  );
+
+  if (isSystemNotice) {
     return (
       <React.Fragment key={message.id}>
         {timeSeparator}
-        <div className="flex justify-center my-1">
-          <span className="text-[11px] text-muted-foreground bg-muted/35 rounded-md px-2.5 py-1 max-w-[80%] text-center">
+        <div className="flex justify-center my-1.5">
+          <span
+            className={`text-[11px] rounded-md px-2.5 py-1 max-w-[82%] text-center ${
+              isRelayPausedNotice
+                ? "text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25"
+                : "text-muted-foreground bg-muted/35"
+            }`}
+          >
             {message.content}
           </span>
         </div>
@@ -853,28 +870,13 @@ export const ChatMessageItem = React.memo(function ChatMessageItem({
   }
 
   const isTokenExhausted = isTokenExhaustedMessage(message);
-  const isAgentMailTask = isAgentMailTaskMessage(message);
 
   if (isTokenExhausted) {
     bubbles.push(
       <TokenExhaustedCard key="token-exhausted" content={message.content} />
     );
   } else {
-    if (isAgentMailTask) {
-      bubbles.push(
-        <AgentMailTaskCard
-          key={`mail-task-${message.id}`}
-          task={message.metadata.agentMailTask}
-          sessionId={sessionId}
-        />
-      );
-    }
-
-    const isPureTaskStatus = isAgentMailTask && (
-      !rawText || rawText.startsWith("【派工单】")
-    );
-
-    if (showTextBubble && !isPureTaskStatus) {
+    if (showTextBubble) {
       const textSegments = !isMe
         ? splitContentIntoParagraphs(bodyText)
         : [rawText];
@@ -1041,7 +1043,7 @@ export const ChatMessageItem = React.memo(function ChatMessageItem({
                     {isFirstRow && !isMe && isGroupChat && displayName && (
                       <div className="text-[11px] font-normal text-premium-text-tertiary mb-1 ml-0.5 flex items-center gap-1">
                         <span>{displayName}</span>
-                        {isCloudSession && (messageAgent?.type === "adam" || messageAgent?.id?.toLowerCase().includes("adam") || displayName.toLowerCase().includes("adam")) && (
+                        {isCloudSession && (messageAgent?.type === "eden" || messageAgent?.id?.toLowerCase().startsWith("eden@") || displayName.toLowerCase() === "eden") && (
                           <span title="云端模式" className="inline-flex">
                             <Cloud size={11} className="text-sky-400 fill-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.1)] shrink-0" />
                           </span>

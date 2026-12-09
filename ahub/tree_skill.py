@@ -89,6 +89,7 @@ def _candidate_installed_skill_dirs() -> list[Path]:
         home / ".cursor" / "skills-cursor" / "tree",
         home / ".trae" / "skills" / "tree",
         home / ".hermes" / "skills" / "tree",
+        home / ".minimax" / "skills" / "tree",
     ]
 
 

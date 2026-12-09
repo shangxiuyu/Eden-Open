@@ -7,7 +7,6 @@ each CLI tool's own config file*, and every tool uses a different format:
 
   - claude-code : ~/.claude.json            JSON  ->  mcpServers: {name: {...}}
   - codex       : ~/.codex/config.toml      TOML  ->  [mcp_servers.name]
-  - gemini-cli  : ~/.gemini/settings.json   JSON  ->  mcpServers: {name: {...}}
   - opencode    : ~/.config/opencode/opencode.json  JSON -> mcp: {name: {...}}
 
 So we normalise every server to a common record, and the write side (enable /
@@ -52,7 +51,6 @@ BACKUP_DIR = HOME / ".ahub" / "backups"
 PROVIDER_CONFIGS: Dict[str, Dict[str, Any]] = {
     "claude":   {"path": HOME / ".claude.json",                       "fmt": "json", "key": "mcpServers"},
     "codex":    {"path": HOME / ".codex" / "config.toml",             "fmt": "toml", "key": "mcp_servers"},
-    "gemini":   {"path": HOME / ".gemini" / "settings.json",          "fmt": "json", "key": "mcpServers"},
     "opencode": {"path": HOME / ".config" / "opencode" / "opencode.json", "fmt": "json", "key": "mcp"},
     # kimi honours $KIMI_CODE_HOME over ~/.kimi-code for its data root.
     "kimi": {"path": Path(os.environ.get("KIMI_CODE_HOME") or (HOME / ".kimi-code")) / "mcp.json",
@@ -67,10 +65,9 @@ PROVIDER_CONFIGS: Dict[str, Dict[str, Any]] = {
 TYPE_TO_MCP_PROVIDER: Dict[str, str] = {
     "ClaudeWrapperAgent": "claude", "claude_wrapper": "claude",
     "CodexAdapter": "codex", "codex": "codex",
-    "GeminiCLIAdapter": "gemini", "gemini_cli": "gemini",
     "OpenCodeAdapter": "opencode", "opencode": "opencode",
     "KimiAdapter": "kimi", "kimi": "kimi",
-    "LocalAdamAdapter": "pi", "adam": "pi",
+    "LocalEdenAdapter": "pi", "eden": "pi",
     "PiCodingAgent": "pi", "pi_coding": "pi", "pi_coding_agent": "pi",
     "pi_agent": "pi", "pi": "pi",
 }

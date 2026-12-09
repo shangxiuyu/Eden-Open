@@ -32,18 +32,33 @@ def _instruction_body(content: str) -> str:
     return parts[2].strip() if len(parts) >= 3 else content.strip()
 
 
-def _frontmatter_name(content: str) -> str:
+def _frontmatter_dict(content: str) -> dict[str, Any]:
     stripped = content.lstrip()
     if not stripped.startswith("---"):
-        return ""
+        return {}
     parts = stripped.split("---", 2)
     if len(parts) < 3:
-        return ""
+        return {}
     try:
         frontmatter = yaml.safe_load(parts[1])
     except yaml.YAMLError:
-        return ""
-    return str(frontmatter.get("name") or "").strip() if isinstance(frontmatter, dict) else ""
+        return {}
+    return frontmatter if isinstance(frontmatter, dict) else {}
+
+
+def _frontmatter_name(content: str) -> str:
+    return str(_frontmatter_dict(content).get("name") or "").strip()
+
+
+def _frontmatter_description(content: str) -> str:
+    desc = str(_frontmatter_dict(content).get("description") or "").strip()
+    if desc:
+        return " ".join(desc.split())[:260]
+    for line in _instruction_body(content).splitlines():
+        clean = line.strip().lstrip("#>-* ").strip()
+        if clean:
+            return clean[:200]
+    return ""
 
 
 def _raw_references(value: Any) -> Iterable[dict[str, Any]]:
@@ -62,6 +77,7 @@ def build_pi_skill_manifest(
     value: Any,
     *,
     strict: bool,
+    include_instructions: bool = True,
 ) -> list[dict[str, Any]]:
     """Return canonical Pi Skill specs from selected local Skill directories.
 
@@ -140,20 +156,34 @@ def build_pi_skill_manifest(
                 raise PiSkillConfigurationError(f"本地 Skill 缺少名称：{raw_path}")
             continue
 
-        instructions = _instruction_body(raw_content)
-        remaining = MAX_TOTAL_SKILL_INSTRUCTIONS_CHARS - total_instructions
-        if remaining <= 0:
-            break
-        limit = min(MAX_SKILL_INSTRUCTIONS_CHARS, remaining)
-        truncated = len(instructions) > limit
-        instructions = instructions[:limit]
-        manifests.append({
+        description = (
+            str(reference.get("description") or "").strip()
+            or _frontmatter_description(raw_content)
+        )
+        preload = bool(reference.get("preload", False))
+
+        if include_instructions or preload:
+            instructions = _instruction_body(raw_content)
+            remaining = MAX_TOTAL_SKILL_INSTRUCTIONS_CHARS - total_instructions
+            if remaining <= 0:
+                break
+            limit = min(MAX_SKILL_INSTRUCTIONS_CHARS, remaining)
+            truncated = len(instructions) > limit
+            instructions = instructions[:limit]
+            total_instructions += len(instructions)
+        else:
+            instructions = ""
+            truncated = False
+
+        entry: dict[str, Any] = {
             "name": name[:160],
             "path": canonical_path,
+            "description": description,
+            "preload": preload,
             "instructions": instructions,
             "truncated": truncated,
-        })
-        total_instructions += len(instructions)
+        }
+        manifests.append(entry)
         seen_paths.add(canonical_path)
 
     return manifests

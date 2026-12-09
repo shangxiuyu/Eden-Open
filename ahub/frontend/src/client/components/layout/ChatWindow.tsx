@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { MoreVertical, Paperclip, Plus, Check, Star, Copy, CheckCheck, Quote, Trash2, X, Send, Newspaper, PackageOpen, Search, LoaderCircle, ChevronDown, FolderOpen, Wallet, Coins, ArrowRight, Cloud } from "lucide-react";
+import { MoreVertical, Paperclip, Plus, Check, Star, Copy, CheckCheck, Quote, Trash2, X, Send, Newspaper, PackageOpen, Search, LoaderCircle, ChevronDown, FolderOpen, Wallet, Coins, ArrowRight, Cloud, Globe, GitBranch, Workflow, ClipboardList, ShieldCheck, Zap, RotateCw, ExternalLink } from "lucide-react";
 import { useEdenStore } from "~/store/useEdenStore";
 import { wsClient } from "~/utils/WebSocketClient";
 import { webSocketService } from "@/services/WebSocketService";
@@ -37,8 +37,7 @@ import { LifestyleAgentSwitcher } from "../chat/LifestyleAgentSwitcher";
 import { isLifestyleSession } from "~/utils/lifestyleHub";
 import { fuzzyMatchFields } from "~/utils/fuzzySearch";
 import { NativeWebHost, USE_NATIVE_VIEW, hasNativeViewApi, webAgentPartitionForUrl } from "../common/NativeWebHost";
-import { LeftSplitPanel } from "../common/LeftSplitPanel";
-import { RightSplitPanel } from "../common/RightSplitPanel";
+import { RightWorkspacePanel, type RightWorkspaceTabItem } from "../common/RightWorkspacePanel";
 import { DockedPanel } from "../common/DockedPanel";
 import { miniProgramIconSrc } from "~/utils/miniProgramIcons";
 import {
@@ -67,7 +66,8 @@ import {
 import { ChatExtensionRail } from "../extensions/ChatExtensionRail";
 import { ChatExtensionSidecar } from "../extensions/ChatExtensionSidecar";
 import { useExtensionStore } from "../../store/extensionStore";
-import { getRoomScopeKey, resolveRoomExtensionMap } from "~/utils/roomExtensionScope";
+import { useMemoStore } from "../../store/memoStore";
+import { getRoomScopeKey, resolveRoomExtensionMap, isTaskRelatedSession, isSystemPlaceholderMemo } from "~/utils/roomExtensionScope";
 import { groupsAPI } from "@/services/api/groups";
 import { resolveAgentOwnership } from "~/utils/agentOwnership";
 import {
@@ -85,7 +85,6 @@ const EMPTY_MESSAGES: any[] = [];
 const DETAILS_PANEL_WIDTH_KEY = "chatDetailsSplitWidth";
 const DETAILS_PANEL_MIN_WIDTH = 300;
 const DETAILS_PANEL_FALLBACK_WIDTH = 420;
-const MINI_PROGRAM_DOCK_SIDE_KEY = "chatMiniProgramDockSide";
 const DEFAULT_SESSION_TAB_TITLE = "新对话";
 const SESSION_TAB_TITLE_MAX_LENGTH = 32;
 const SESSION_TAB_FALLBACK_COUNT = 4;
@@ -182,7 +181,7 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
     if (node) {
       const update = () => {
         const width = node.getBoundingClientRect().width;
-        // 当聊天内容栏宽度小于 720px（如右侧黑板/便签开启，或 PC 窗口收窄时）判定为紧凑展开模式
+        // 当聊天内容栏宽度小于 720px（如右侧黑板/插件开启，或 PC 窗口收窄时）判定为紧凑展开模式
         setIsCompressedView(width > 0 && width < 720);
       };
       update();
@@ -270,42 +269,16 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
   }));
   const [detailsResetNonce, setDetailsResetNonce] = useState(0);
   const [linkRequest, setLinkRequest] = useState<{ url: string; title?: string }>({ url: "" });
-  const linkDockSide = useUiSettingsStore((s) => s.linkPreviewDockSide);
-  const setLinkDockSide = useUiSettingsStore((s) => s.setLinkPreviewDockSide);
   const showThinking = useUiSettingsStore((s) => s.showThinking);
   const showToolCalls = useUiSettingsStore((s) => s.showToolCalls);
   const directChatSessionDisplayByAgent = useUiSettingsStore((s) => s.directChatSessionDisplayByAgent);
   const activeMiniProgramId = useEdenStore((state) => state.activeMiniProgramId);
   const setActiveMiniProgramId = useEdenStore((state) => state.setActiveMiniProgramId);
-  const [miniProgramDockSide, setMiniProgramDockSideState] = useState<"left" | "right">(() => {
-    if (typeof window === "undefined") return "right";
-    return localStorage.getItem(MINI_PROGRAM_DOCK_SIDE_KEY) === "left" ? "left" : "right";
-  });
-  const setMiniProgramDockSide = React.useCallback((side: "left" | "right") => {
-    setMiniProgramDockSideState(side);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(MINI_PROGRAM_DOCK_SIDE_KEY, side);
-    }
-    onDetailsSplitOpenChange?.(!compact && side === "left");
-  }, [compact, onDetailsSplitOpenChange]);
 
   const openHeaderDetailsDrawer = () => {
     if (detailsDrawerOpen) {
       setDetailsDrawerOpen(false);
       return;
-    }
-    // The header menu is an explicit "chat details" entry point, not a reopen
-    // action for the most recently viewed file.
-    if (miniProgramDockSide === "right") {
-      setActiveMiniProgramId(null);
-    }
-    if (linkDockSide === "right") {
-      setLinkRequest({ url: "" });
-    }
-    const isLeftSplitOpen = showDetails && detailsAsSplit && detailsSplitOpen;
-    if (!isLeftSplitOpen) {
-      setFileRequest((previous) => ({ path: "", nonce: previous.nonce + 1 }));
-      setShowDetails(false);
     }
     setDetailsResetNonce((previous) => previous + 1);
     setDetailsDrawerOpen(true);
@@ -322,27 +295,10 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
       nonce: Date.now(),
     });
   };
-  const rightDetailsPanelOpen = detailsDrawerOpen || (showDetails && !(detailsAsSplit && detailsSplitOpen));
+  const rightDetailsPanelOpen = detailsDrawerOpen || (showDetails && !detailsAsSplit);
   const sidebarOverlayOpen =
     rightDetailsPanelOpen ||
-    (!!activeMiniProgramId && miniProgramDockSide === "right");
-
-  useEffect(() => {
-    const leftDockOpen =
-      (!!linkRequest.url && linkDockSide === "left") ||
-      (!!activeMiniProgramId && miniProgramDockSide === "left") ||
-      (showDetails && detailsAsSplit && detailsSplitOpen);
-    onDetailsSplitOpenChange?.(leftDockOpen);
-  }, [
-    activeMiniProgramId,
-    detailsAsSplit,
-    detailsSplitOpen,
-    linkDockSide,
-    linkRequest.url,
-    miniProgramDockSide,
-    onDetailsSplitOpenChange,
-    showDetails,
-  ]);
+    (!detailsAsSplit && (!!activeMiniProgramId || !!linkRequest.url));
 
   useEffect(() => {
     setChatDetailsOverlayOpen(sidebarOverlayOpen);
@@ -659,7 +615,16 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
       if (matchingSession) return matchingSession;
     }
     if (sessionId?.startsWith("friend_dm_")) {
-      const parts = sessionId.replace("friend_dm_", "").split("_");
+      const rawBody = sessionId.slice("friend_dm_".length);
+      const meId = (useAuthStore as any)?.getState?.()?.user?.id || "";
+      let participants: string[] = [];
+      if (meId && rawBody.startsWith(`${meId}_`)) {
+        participants = [meId, rawBody.slice(meId.length + 1)].filter(Boolean);
+      } else if (meId && rawBody.endsWith(`_${meId}`)) {
+        participants = [rawBody.slice(0, -(meId.length + 1)), meId].filter(Boolean);
+      } else if (meId) {
+        participants = [meId];
+      }
       return {
         id: sessionId,
         name: "好友聊天",
@@ -668,7 +633,7 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
         metadata: {
           type: "direct_friend",
           kind: "friend_chat",
-          participants: parts,
+          participants,
         },
       } as any;
     }
@@ -678,6 +643,298 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
     () => session?.type === "direct_friend" || session?.metadata?.type === "direct_friend" || sessionId?.startsWith("friend_dm_"),
     [session, sessionId]
   );
+
+  // 统一右侧工作区（单槽位 + 顶部多 Tab：文件工作区 / 网页预览 / 扩展 Sidecar / 小程序）
+  type RightWorkspaceTabKind = "files" | "link" | "extension" | "miniProgram";
+  const allExtensions = useExtensionStore((s) => s.extensions);
+  const sessionExtensionVisibility = useExtensionStore((s) => s.sessionExtensionVisibility);
+  const activeExtensionId = useExtensionStore((s) => s.activeExtensionId);
+  const isExtensionSidecarOpen = useExtensionStore((s) => s.isSidecarOpen);
+  const closeExtensionSidecar = useExtensionStore((s) => s.closeSidecar);
+
+  const activeExtensionManifest = useMemo(
+    () => allExtensions.find((ext) => ext.id === activeExtensionId),
+    [allExtensions, activeExtensionId]
+  );
+  const isExtensionAllowedInSession = useMemo(() => {
+    if (!activeExtensionManifest || !activeExtensionId) return false;
+    if (activeExtensionManifest.isBuiltin) return true;
+    const hasChildTasks = Boolean(
+      sessionId && sessions.some((s) => (s as any)?.metadata?.parent_session_id === sessionId)
+    );
+    const taskMemo = sessionId ? useMemoStore.getState().getMemo(sessionId, "eden.builtin.task") : undefined;
+    const hasTask = Boolean(taskMemo?.content && !isSystemPlaceholderMemo(taskMemo.content));
+    const roomMap = resolveRoomExtensionMap(sessionExtensionVisibility, session, sessionId, {
+      hasChildTasks,
+      hasSubstantiveTaskMemo: hasTask,
+    });
+    if (roomMap[activeExtensionId]) return true;
+    if (
+      activeExtensionId === "eden.builtin.task" &&
+      isTaskRelatedSession(session, { hasChildTasks, hasSubstantiveTaskMemo: hasTask })
+    ) {
+      return true;
+    }
+    return false;
+  }, [activeExtensionManifest, activeExtensionId, sessionExtensionVisibility, session, sessionId, sessions]);
+
+  const filesTabOpen = Boolean(detailsAsSplit && showDetails);
+  const linkTabOpen = Boolean(detailsAsSplit && linkRequest.url);
+  const extensionTabOpen = Boolean(
+    detailsAsSplit && isExtensionSidecarOpen && activeExtensionManifest && isExtensionAllowedInSession
+  );
+  const miniProgramTabOpen = Boolean(detailsAsSplit && activeMiniProgramId);
+
+  const [workspaceTabOrder, setWorkspaceTabOrder] = useState<RightWorkspaceTabKind[]>([]);
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<RightWorkspaceTabKind | null>(null);
+  const [isWorkspaceMaximized, setIsWorkspaceMaximized] = useState(false);
+  const [isExtensionRefreshing, setIsExtensionRefreshing] = useState(false);
+
+  const activateWorkspaceTab = useCallback((kind: RightWorkspaceTabKind) => {
+    setWorkspaceTabOrder((prev) => (prev.includes(kind) ? prev : [...prev, kind]));
+    setActiveWorkspaceTab(kind);
+  }, []);
+
+  // 监听 4 类内容的打开/更新，自动注册并激活对应 Tab
+  useEffect(() => {
+    if (filesTabOpen) activateWorkspaceTab("files");
+  }, [filesTabOpen, fileRequest.nonce, activateWorkspaceTab]);
+
+  useEffect(() => {
+    if (linkTabOpen) activateWorkspaceTab("link");
+  }, [linkTabOpen, linkRequest.url, activateWorkspaceTab]);
+
+  useEffect(() => {
+    if (extensionTabOpen) activateWorkspaceTab("extension");
+  }, [extensionTabOpen, activeExtensionId, activateWorkspaceTab]);
+
+  useEffect(() => {
+    if (miniProgramTabOpen) activateWorkspaceTab("miniProgram");
+  }, [miniProgramTabOpen, activeMiniProgramId, activateWorkspaceTab]);
+
+  // 自动清理已关闭的 Tab，并在无 Tab 时退出最大化
+  const openTabFlags = useMemo(
+    () => ({
+      files: filesTabOpen,
+      link: linkTabOpen,
+      extension: extensionTabOpen,
+      miniProgram: miniProgramTabOpen,
+    }),
+    [filesTabOpen, linkTabOpen, extensionTabOpen, miniProgramTabOpen]
+  );
+
+  const visibleWorkspaceTabKinds = useMemo(() => {
+    const ordered = workspaceTabOrder.filter((kind) => openTabFlags[kind]);
+    const allKinds: RightWorkspaceTabKind[] = ["files", "link", "extension", "miniProgram"];
+    for (const k of allKinds) {
+      if (openTabFlags[k] && !ordered.includes(k)) {
+        ordered.push(k);
+      }
+    }
+    return ordered;
+  }, [workspaceTabOrder, openTabFlags]);
+
+  useEffect(() => {
+    setWorkspaceTabOrder((prev) => {
+      const next = prev.filter((kind) => openTabFlags[kind]);
+      if (next.length === prev.length) return prev;
+      return next;
+    });
+    if (visibleWorkspaceTabKinds.length === 0) {
+      setActiveWorkspaceTab(null);
+      setIsWorkspaceMaximized(false);
+    } else if (!activeWorkspaceTab || !openTabFlags[activeWorkspaceTab]) {
+      setActiveWorkspaceTab(visibleWorkspaceTabKinds[visibleWorkspaceTabKinds.length - 1]);
+    }
+  }, [openTabFlags, visibleWorkspaceTabKinds, activeWorkspaceTab]);
+
+  const effectiveActiveWorkspaceTab: RightWorkspaceTabKind | null =
+    activeWorkspaceTab && openTabFlags[activeWorkspaceTab]
+      ? activeWorkspaceTab
+      : visibleWorkspaceTabKinds[visibleWorkspaceTabKinds.length - 1] ?? null;
+
+  const hasRightWorkspaceOpen = visibleWorkspaceTabKinds.length > 0;
+
+  useEffect(() => {
+    onDetailsSplitOpenChange?.(!compact && hasRightWorkspaceOpen);
+  }, [compact, hasRightWorkspaceOpen, onDetailsSplitOpenChange]);
+
+  const handleCloseWorkspaceTab = useCallback(
+    (tabId: string) => {
+      const kind = tabId as RightWorkspaceTabKind;
+      if (kind === "files") {
+        setShowDetails(false);
+        setSessionFileSplit(sessionId, null);
+      } else if (kind === "link") {
+        setLinkRequest({ url: "" });
+      } else if (kind === "extension") {
+        closeExtensionSidecar();
+      } else if (kind === "miniProgram") {
+        setActiveMiniProgramId(null);
+      }
+    },
+    [sessionId, setSessionFileSplit, closeExtensionSidecar, setActiveMiniProgramId]
+  );
+
+  const handleCloseAllWorkspaceTabs = useCallback(() => {
+    if (filesTabOpen) {
+      setShowDetails(false);
+      setSessionFileSplit(sessionId, null);
+    }
+    if (linkTabOpen) {
+      setLinkRequest({ url: "" });
+    }
+    if (extensionTabOpen) {
+      closeExtensionSidecar();
+    }
+    if (miniProgramTabOpen) {
+      setActiveMiniProgramId(null);
+    }
+    setIsWorkspaceMaximized(false);
+  }, [
+    filesTabOpen,
+    linkTabOpen,
+    extensionTabOpen,
+    miniProgramTabOpen,
+    sessionId,
+    setSessionFileSplit,
+    closeExtensionSidecar,
+    setActiveMiniProgramId,
+  ]);
+
+  const renderExtensionTabIcon = useCallback((iconName?: string) => {
+    switch (iconName) {
+      case "GitBranch":
+      case "Brain":
+        return <GitBranch size={13.5} className="text-emerald-400" />;
+      case "Workflow":
+        return <Workflow size={13.5} className="text-primary" />;
+      case "ClipboardList":
+        return <ClipboardList size={13.5} className="text-blue-400" />;
+      case "ShieldCheck":
+        return <ShieldCheck size={13.5} className="text-amber-400" />;
+      case "Zap":
+        return <Zap size={13.5} className="text-amber-400" />;
+      default:
+        return <Globe size={13.5} className="text-emerald-400" />;
+    }
+  }, []);
+
+  const rightWorkspaceTabs = useMemo<RightWorkspaceTabItem[]>(() => {
+    return visibleWorkspaceTabKinds.map((kind) => {
+      if (kind === "files") {
+        const fileName = fileRequest.path ? fileRequest.path.split("/").filter(Boolean).pop() : "";
+        const title =
+          fileRequest.type === "miniProgram"
+            ? fileRequest.title || "小程序"
+            : fileRequest.title || fileName || "工作区";
+        return {
+          id: "files",
+          title,
+          tooltip: fileRequest.path || title,
+          icon:
+            fileRequest.type === "miniProgram" ? (
+              <PackageOpen size={13.5} className="text-primary" />
+            ) : (
+              <FolderOpen size={13.5} className="text-amber-500" />
+            ),
+        };
+      }
+      if (kind === "link") {
+        let host = "网页预览";
+        try {
+          host = new URL(linkRequest.url).host || host;
+        } catch {
+          // ignore
+        }
+        const title = linkRequest.title?.trim() || host;
+        return {
+          id: "link",
+          title,
+          tooltip: linkRequest.url,
+          icon: <Globe size={13.5} className="text-sky-500" />,
+          actions: (
+            <>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent("eden:link-preview:refresh"))}
+                title="刷新网页"
+                className="w-8 h-8 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+              >
+                <RotateCw size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => window.open(linkRequest.url, "_blank", "noopener,noreferrer")}
+                title="在浏览器中打开"
+                className="w-8 h-8 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+              >
+                <ExternalLink size={14.5} />
+              </button>
+            </>
+          ),
+        };
+      }
+      if (kind === "extension") {
+        const name = activeExtensionManifest?.name || "扩展";
+        return {
+          id: "extension",
+          title: name,
+          tooltip: session?.name ? `${name} · ${session.name}` : name,
+          icon: renderExtensionTabIcon(activeExtensionManifest?.icon),
+          actions: (
+            <button
+              type="button"
+              onClick={() => {
+                setIsExtensionRefreshing(true);
+                window.dispatchEvent(
+                  new CustomEvent("eden:extension:refresh", {
+                    detail: { extensionId: activeExtensionId },
+                  })
+                );
+                setTimeout(() => setIsExtensionRefreshing(false), 500);
+              }}
+              disabled={isExtensionRefreshing}
+              title="提炼/刷新最新要点"
+              className="w-8 h-8 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-accent active:scale-95 transition-all"
+            >
+              <RotateCw size={14} className={isExtensionRefreshing ? "animate-spin text-primary" : ""} />
+            </button>
+          ),
+        };
+      }
+      const mp = (miniPrograms || []).find((p) => p.id === activeMiniProgramId);
+      const mpTitle = mp?.name || activeMiniProgramId || "小程序";
+      return {
+        id: "miniProgram",
+        title: mpTitle,
+        tooltip: mpTitle,
+        icon: mp ? (
+          <img
+            src={miniProgramIconSrc(mp)}
+            alt={mpTitle}
+            className="w-3.5 h-3.5 rounded-xs object-cover"
+          />
+        ) : (
+          <PackageOpen size={13.5} className="text-primary" />
+        ),
+      };
+    });
+  }, [
+    visibleWorkspaceTabKinds,
+    fileRequest.path,
+    fileRequest.title,
+    fileRequest.type,
+    linkRequest.url,
+    linkRequest.title,
+    activeExtensionManifest,
+    activeExtensionId,
+    isExtensionRefreshing,
+    session?.name,
+    renderExtensionTabIcon,
+    miniPrograms,
+    activeMiniProgramId,
+  ]);
   const isCloudGroup = React.useMemo(
     () => Boolean(sessionId?.startsWith("grp_")),
     [sessionId]
@@ -805,7 +1062,7 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
       });
     }
 
-    // 继承当前聊天室已配置的便签（跨新建会话保持不变）
+    // 继承当前聊天室已配置的插件（跨新建会话保持不变）
     const roomScopeKey = getRoomScopeKey(session, session.id);
     const existingExtMap = resolveRoomExtensionMap(
       useExtensionStore.getState().sessionExtensionVisibility,
@@ -1100,7 +1357,7 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
   const cloudWorkspaceDir =
     (session?.metadata as any)?.cloud_workspace_dir ||
     (session?.metadata as any)?.cloudWorkspaceDir ||
-    `~/.eden/cloud-sandboxes/Adam的云端工作空间/${session?.id || sessionId}`;
+    `~/.eden/cloud-sandboxes/Eden的云端工作空间/${session?.id || sessionId}`;
   const effectiveWorkingDir = isCloudSession
     ? cloudWorkspaceDir
     : ((session?.metadata as any)?.working_dir ?? (session?.metadata as any)?.workingDir);
@@ -1332,7 +1589,125 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
     }
   };
 
+  const trimSessionFavItems = (rawItems: FavItem[], maxItems = 40, maxChars = 24000): { items: FavItem[]; omitted: number } => {
+    const totalChars = rawItems.reduce((sum, it) => sum + String(it.content || "").length, 0);
+    if (rawItems.length <= maxItems && totalChars <= maxChars) {
+      return { items: rawItems, omitted: 0 };
+    }
+    const head = rawItems.slice(0, 2);
+    const rest = rawItems.slice(2);
+    const headChars = head.reduce((sum, it) => sum + String(it.content || "").length, 0);
+    const budget = Math.max(4000, maxChars - headChars - 200);
+    const tail: FavItem[] = [];
+    let used = 0;
+    for (let i = rest.length - 1; i >= 0; i -= 1) {
+      if (tail.length >= maxItems - head.length) break;
+      const item = rest[i];
+      const len = String(item.content || "").length;
+      if (used + len > budget && tail.length > 0) break;
+      tail.push(len > budget ? { ...item, content: `${item.content.slice(0, budget)}…` } : item);
+      used += len;
+    }
+    tail.reverse();
+    const omitted = Math.max(0, rest.length - tail.length);
+    if (omitted === 0) return { items: [...head, ...tail], omitted: 0 };
+    const ellipsisItem: FavItem = {
+      senderName: "系统提示",
+      avatar: "",
+      content: `…（已自动省略中间 ${omitted} 条历史消息，保留开头与最新上下文）…`,
+      timestamp: tail[0]?.timestamp || Date.now(),
+      isUser: false,
+    };
+    return { items: [...head, ellipsisItem, ...tail], omitted };
+  };
+
   const handleSelectSessionRecord = async (sourceSession: Session) => {
+    const meta = (sourceSession.metadata || {}) as Record<string, any>;
+    const seedOrigin = meta.seedOrigin;
+
+    // 1. Seed 本机其他 AI 客户端会话
+    if (seedOrigin === "external" && meta.externalSource && meta.externalConvId) {
+      const response = await fetch(
+        `/api/seed/external/conversations/${encodeURIComponent(String(meta.externalSource))}/${encodeURIComponent(String(meta.externalConvId))}`
+      );
+      if (!response.ok) {
+        throw new Error("本地聊天记录加载失败");
+      }
+      const payload: any = await response.json();
+      if (!payload?.success || !Array.isArray(payload.messages)) {
+        throw new Error(payload?.error || "本地聊天记录数据格式错误");
+      }
+      const sourceLabel = String(meta.sourceLabel || meta.agentName || payload.sourceLabel || "本地 AI");
+      const rawItems: FavItem[] = payload.messages
+        .filter((m: any) => String(m?.content || "").trim())
+        .map((m: any) => {
+          const isUser = m.role === "user" || m.role === "human";
+          return {
+            senderName: isUser ? "我" : String(m.senderName || sourceLabel),
+            avatar: isUser ? "" : String(sourceSession.avatar || ""),
+            content: String(m.content || "").trim(),
+            timestamp: sourceSession.updatedAt || Date.now(),
+            isUser,
+          };
+        });
+      if (rawItems.length === 0) {
+        throw new Error("该会话还没有可发送的聊天记录");
+      }
+      const { items, omitted } = trimSessionFavItems(rawItems);
+      const displayTitle = sourceSession.name || payload.title || "未命名会话";
+      setPendingFavorite({
+        id: `ext-session-${meta.externalSource}-${meta.externalConvId}-${Date.now()}`,
+        title: `「${sourceLabel} · ${displayTitle}」的聊天记录`,
+        items,
+        kind: "chat",
+        source: sourceLabel,
+      });
+      setFavToast(
+        omitted > 0
+          ? `已选择 ${sourceLabel} 会话（共 ${rawItems.length} 条，已智能保留开头与最新上下文）`
+          : `已选择 ${sourceLabel} 会话，共 ${items.length} 条消息`
+      );
+      textareaRef.current?.focus();
+      return;
+    }
+
+    // 2. Seed 桌面端已采集的网页 AI 会话
+    if (seedOrigin === "web_capture" && Array.isArray(meta.webMessages)) {
+      const sourceLabel = String(meta.agentName || "网页 AI");
+      const rawItems: FavItem[] = meta.webMessages
+        .filter((m: any) => String(m?.content || "").trim())
+        .map((m: any) => {
+          const isUser = m.role === "user" || m.role === "human";
+          return {
+            senderName: isUser ? "我" : String(m.senderName || sourceLabel),
+            avatar: isUser ? "" : String(sourceSession.avatar || ""),
+            content: String(m.content || "").trim(),
+            timestamp: m.timestamp ? new Date(m.timestamp).getTime() || Date.now() : (sourceSession.updatedAt || Date.now()),
+            isUser,
+          };
+        });
+      if (rawItems.length === 0) {
+        throw new Error("该会话还没有可发送的聊天记录");
+      }
+      const { items, omitted } = trimSessionFavItems(rawItems);
+      const displayTitle = sourceSession.name || "网页对话";
+      setPendingFavorite({
+        id: `web-session-${sourceSession.id}-${Date.now()}`,
+        title: `「${sourceLabel} · ${displayTitle}」的聊天记录`,
+        items,
+        kind: "chat",
+        source: sourceLabel,
+      });
+      setFavToast(
+        omitted > 0
+          ? `已选择 ${sourceLabel} 会话（共 ${rawItems.length} 条，已智能保留开头与最新上下文）`
+          : `已选择 ${sourceLabel} 会话，共 ${items.length} 条消息`
+      );
+      textareaRef.current?.focus();
+      return;
+    }
+
+    // 3. Eden 原生会话
     const response = await fetch(`/api/rooms/${encodeURIComponent(sourceSession.id)}/transcript`);
     if (!response.ok) {
       throw new Error(response.status === 404 ? "聊天记录不存在或无权访问" : "聊天记录加载失败");
@@ -1354,7 +1729,8 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
       throw new Error("该会话还没有可发送的聊天记录");
     }
 
-    const items = await Promise.all(sourceMessages.map(messageToFavItem));
+    const rawItems = await Promise.all(sourceMessages.map(messageToFavItem));
+    const { items, omitted } = trimSessionFavItems(rawItems);
     setPendingFavorite({
       id: `session-${sourceSession.id}-${Date.now()}`,
       title: `「${sourceSession.name || "未命名会话"}」的完整聊天记录`,
@@ -1362,7 +1738,11 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
       kind: "chat",
       source: sourceSession.name || "历史会话",
     });
-    setFavToast(`已选择完整会话，共 ${items.length} 条消息`);
+    setFavToast(
+      omitted > 0
+        ? `已选择会话（共 ${rawItems.length} 条，已智能保留开头与最新上下文）`
+        : `已选择完整会话，共 ${items.length} 条消息`
+    );
     textareaRef.current?.focus();
   };
 
@@ -1786,12 +2166,10 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
     const handleOpenFileDetail = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail && detail.path) {
-        if (miniProgramDockSide === "right") {
-          setActiveMiniProgramId(null);
-        }
         const effectiveRoot = isCloudSession ? cloudWorkspaceDir : (detail.baseDir || effectiveWorkingDir);
         setFileRequest((prev) => ({ path: detail.path, root: effectiveRoot, nonce: prev.nonce + 1 }));
         setShowDetails(true);
+        activateWorkspaceTab("files");
         setSessionFileSplit(sessionId, {
           path: detail.path,
           root: effectiveRoot,
@@ -1803,10 +2181,8 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
     const handleOpenLinkDetail = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail && detail.url) {
-        if (miniProgramDockSide === linkDockSide) {
-          setActiveMiniProgramId(null);
-        }
         setLinkRequest({ url: detail.url, title: detail.title });
+        activateWorkspaceTab("link");
       }
     };
 
@@ -1817,9 +2193,6 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
         const title = detail.title || app?.name || detail.appId;
         const mpPath = `mp:${detail.appId}`;
 
-        if (linkDockSide === "left") {
-          setLinkRequest({ url: "" });
-        }
         setFileRequest((prev) => ({
           path: mpPath,
           type: "miniProgram",
@@ -1828,6 +2201,7 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
           nonce: prev.nonce + 1,
         }));
         setShowDetails(true);
+        activateWorkspaceTab("files");
         setSessionFileSplit(sessionId, {
           path: mpPath,
           type: "miniProgram",
@@ -1848,7 +2222,7 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
       window.removeEventListener("open-link-detail", handleOpenLinkDetail);
       window.removeEventListener("open-mini-program-detail", handleOpenMiniProgramDetail);
     };
-  }, [allAgents, linkDockSide, miniProgramDockSide, setActiveMiniProgramId, miniPrograms, sessionId, isCloudSession, cloudWorkspaceDir, effectiveWorkingDir]);
+  }, [allAgents, activateWorkspaceTab, miniPrograms, sessionId, isCloudSession, cloudWorkspaceDir, effectiveWorkingDir]);
 
   // 监听消息列表变化，当收到非用户消息且有实际内容或结束流式时，取消等待状态
   useEffect(() => {
@@ -2052,6 +2426,7 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
       try {
         await groupsAPI.sendMessage(sessionId, content, {
           clientMsgId: messageId,
+          client_msg_id: messageId,
           ...(isCloudGroup && activeGroupThreadId !== "default" ? { threadId: activeGroupThreadId } : {}),
           extra: {
             files: uploadedFiles,
@@ -2177,9 +2552,15 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
       groupsAPI.sendMessage(
         sessionId,
         text,
-        isCloudGroup && activeGroupThreadId !== "default" ? { threadId: activeGroupThreadId } : {}
+        {
+          clientMsgId: messageId,
+          client_msg_id: messageId,
+          ...(isCloudGroup && activeGroupThreadId !== "default" ? { threadId: activeGroupThreadId } : {}),
+        }
       ).catch((err) => {
         console.error("[groupsAPI.sendMessage] error:", err);
+        useEdenStore.getState().deleteMessage?.(effectiveSessionId, messageId);
+        setFavToast("消息发送到云端失败，请重试");
       });
       if (isDirectFriendSession) {
         return;
@@ -2320,26 +2701,36 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
                   );
 
                   if (shouldTriggerLocal && targetAgentIds.length > 0) {
-                    // 检查该消息之后是否已经有 AI 的回复。如果有，说明已经被回复过，不需重复触发
-                    const hasSubsequentAiReply = msgs.slice(i + 1).some(
-                      (subsequent) =>
-                        subsequent.isAi ||
-                        subsequent.sender === "agent" ||
-                        (subsequent as any).sender_type === "agent" ||
-                        allAgents.some((a) => a.id === subsequent.senderId || a.name === subsequent.senderName)
-                    );
+                    // 逐个检查目标本地 AI 是否已回复，避免好友的 AI 先回复后误静默自己的 AI
+                    const pendingTargetAgentIds = targetAgentIds.filter((tid) => {
+                      const targetAgentObj = myAgentsInGroup.find((a: any) => a.id === tid);
+                      const alreadyReplied = msgs.slice(i + 1).some((subsequent) => {
+                        const isAgentMsg =
+                          subsequent.isAi ||
+                          subsequent.sender === "agent" ||
+                          (subsequent as any).sender_type === "agent";
+                        if (!isAgentMsg) return false;
+                        const subOwner = (subsequent as any).agentOwnerUserId || (subsequent as any).extra?.agentOwnerUserId;
+                        if (subOwner && currentUserId && subOwner !== currentUserId) return false;
+                        return (
+                          subsequent.senderId === tid ||
+                          (targetAgentObj?.name && subsequent.senderName === targetAgentObj.name && (!subOwner || subOwner === currentUserId))
+                        );
+                      });
+                      return !alreadyReplied;
+                    });
 
-                    // 仅当后面没有 AI 回复，且消息发生在近 10 分钟内时，向本地 AI 转发触发响应
+                    // 仅当仍有未回复的目标本地 AI，且消息发生在近 10 分钟内时，向本地 AI 转发触发响应
                     const isRecent = Date.now() - (cloudMsg.timestamp || 0) < 600000;
-                    if (!hasSubsequentAiReply && isRecent) {
+                    if (pendingTargetAgentIds.length > 0 && isRecent) {
                       recordForwardedGroupMsgId(cloudMsg.id);
-                      console.log("[ChatWindow] Forwarding friend group message to local AI:", cloudMsg, "targets:", targetAgentIds);
+                      console.log("[ChatWindow] Forwarding friend group message to local AI:", cloudMsg, "targets:", pendingTargetAgentIds);
                       wsClient.sendMessage({
                         id: cloudMsg.id,
                         sessionId: effectiveSessionId,
                         senderName: cloudMsg.senderName || "好友",
                         content: cloudMsg.content,
-                        agentIds: targetAgentIds,
+                        agentIds: pendingTargetAgentIds,
                         users: activeUsers,
                       } as any);
                       setIsWaitingForResponse(true);
@@ -2384,24 +2775,26 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
               };
             }
 
-            // 检查发送者是否匹配当前系统已知的智能体
-            const matchedAgent = allAgents.find(
-              (a) =>
-                a.id === cloudMsg.senderId ||
-                a.name === cloudMsg.senderName ||
-                a.id === cloudMsg.sender
-            );
-            if (matchedAgent) {
-              return {
-                ...cloudMsg,
-                sender: "agent",
-                senderId: matchedAgent.id,
-                senderName: matchedAgent.name,
-                senderAvatar: matchedAgent.avatar,
-                isUser: false,
-                isMine: false,
-                isAi: true,
-              };
+            // 仅对非人类用户消息按已知智能体校准（避免昵称恰好与 AI 同名的人类好友被误判为 AI）
+            if (!cloudMsg.isUser || cloudMsg.isAi || cloudMsg.sender === "agent") {
+              const matchedAgent = allAgents.find(
+                (a) =>
+                  a.id === cloudMsg.senderId ||
+                  a.name === cloudMsg.senderName ||
+                  a.id === cloudMsg.sender
+              );
+              if (matchedAgent) {
+                return {
+                  ...cloudMsg,
+                  sender: "agent",
+                  senderId: matchedAgent.id,
+                  senderName: matchedAgent.name,
+                  senderAvatar: matchedAgent.avatar,
+                  isUser: false,
+                  isMine: false,
+                  isAi: true,
+                };
+              }
             }
 
             return cloudMsg;
@@ -2985,107 +3378,150 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
         </div>
       </div>
 
-      {/* 右侧并排常驻工作区分栏 (文件/Markdown/宣讲稿) */}
-      {showDetails && detailsAsSplit && detailsSplitOpen && (
-        <RightSplitPanel
-          width={detailsPanelWidth}
-          isResizing={isDetailsResizing}
-          onResizeStart={handleDetailsResizeStart}
-        >
-          <React.Suspense fallback={<div className="min-h-[360px]" aria-busy="true" />}>
-            <SessionDetails
-              sessionId={sessionId}
-              isOpen={showDetails}
-              onClose={() => {
-                setShowDetails(false);
-                onDetailsSplitOpenChange?.(false);
-                setSessionFileSplit(sessionId, null);
-              }}
-              requestFilePath={fileRequest.path}
-              requestFileRoot={fileRequest.root}
-              requestNonce={fileRequest.nonce}
-              requestType={fileRequest.type}
-              requestAppId={fileRequest.appId}
-              requestTitle={fileRequest.title}
-              onActiveFileChange={(file) => {
-                if (file?.path) {
-                  setFileRequest((prev) => ({
-                    path: file.path,
-                    root: file.root,
-                    type: file.type,
-                    appId: file.appId,
-                    title: file.title,
-                    nonce: prev.nonce,
-                  }));
-                  setSessionFileSplit(sessionId, {
-                    path: file.path,
-                    root: file.root,
-                    type: file.type,
-                    appId: file.appId,
-                    title: file.title,
-                    isOpen: true,
-                  });
-                }
-              }}
-              supportsTerminal={supportsTerminal}
-              terminalMode={terminalMode}
-              onToggleTerminalMode={toggleTerminalMode}
-              onFavoriteFileSelection={handleFavoriteFileSelection}
-              onQuoteFileSelection={handleQuoteFileSelection}
+      {/* 统一右侧并排工作区（文件 / 网页预览 / 扩展 Sidecar / 小程序多标签槽位） */}
+      <RightWorkspacePanel
+        isOpen={detailsAsSplit && hasRightWorkspaceOpen}
+        tabs={rightWorkspaceTabs}
+        activeTabId={effectiveActiveWorkspaceTab}
+        onSelectTab={(tabId) => setActiveWorkspaceTab(tabId as RightWorkspaceTabKind)}
+        onCloseTab={handleCloseWorkspaceTab}
+        onCloseAll={handleCloseAllWorkspaceTabs}
+        width={detailsPanelWidth}
+        isResizing={isDetailsResizing}
+        onResizeStart={handleDetailsResizeStart}
+        isMaximized={isWorkspaceMaximized}
+        onToggleMaximize={() => setIsWorkspaceMaximized((prev) => !prev)}
+      >
+          {effectiveActiveWorkspaceTab === "files" && filesTabOpen && (
+            <React.Suspense fallback={<div className="min-h-[360px]" aria-busy="true" />}>
+              <SessionDetails
+                sessionId={sessionId}
+                isOpen={showDetails}
+                onClose={() => handleCloseWorkspaceTab("files")}
+                requestFilePath={fileRequest.path}
+                requestFileRoot={fileRequest.root}
+                requestNonce={fileRequest.nonce}
+                requestType={fileRequest.type}
+                requestAppId={fileRequest.appId}
+                requestTitle={fileRequest.title}
+                onActiveFileChange={(file) => {
+                  if (file?.path) {
+                    setFileRequest((prev) => ({
+                      path: file.path,
+                      root: file.root,
+                      type: file.type,
+                      appId: file.appId,
+                      title: file.title,
+                      nonce: prev.nonce,
+                    }));
+                    setSessionFileSplit(sessionId, {
+                      path: file.path,
+                      root: file.root,
+                      type: file.type,
+                      appId: file.appId,
+                      title: file.title,
+                      isOpen: true,
+                    });
+                  }
+                }}
+                supportsTerminal={supportsTerminal}
+                terminalMode={terminalMode}
+                onToggleTerminalMode={toggleTerminalMode}
+                onFavoriteFileSelection={handleFavoriteFileSelection}
+                onQuoteFileSelection={handleQuoteFileSelection}
+                embedded
+                onDockToDrawer={() => handleCloseWorkspaceTab("files")}
+              />
+            </React.Suspense>
+          )}
+
+          {linkTabOpen && (
+            <div className={effectiveActiveWorkspaceTab === "link" ? "h-full w-full flex flex-col min-h-0" : "hidden"}>
+              <LinkSidebar
+                embedded
+                isOpen={effectiveActiveWorkspaceTab === "link" && !detailsDrawerOpen && !!linkRequest.url}
+                url={linkRequest.url}
+                title={linkRequest.title}
+                onFavoriteSelection={handleFavoriteWebSelection}
+                onQuoteSelection={handleQuoteWebSelection}
+                onClose={() => handleCloseWorkspaceTab("link")}
+              />
+            </div>
+          )}
+
+          {effectiveActiveWorkspaceTab === "extension" && extensionTabOpen && (
+            <ChatExtensionSidecar
               embedded
-              onDockToDrawer={() => {
-                setShowDetails(false);
-                onDetailsSplitOpenChange?.(false);
-                setSessionFileSplit(sessionId, null);
+              sessionId={sessionId}
+              isGroupChat={isGroupChat}
+              messages={sessionMessages}
+              activeAgents={
+                isGroupChat
+                  ? ((session as any)?.memberIds || [])
+                  : (directAgentId ? [directAgentId] : [])
+              }
+              sessionName={session.name}
+              onSendMessage={(content) => {
+                handleDirectSendMessage(content);
               }}
             />
-          </React.Suspense>
-        </RightSplitPanel>
-      )}
+          )}
+
+          {effectiveActiveWorkspaceTab === "miniProgram" && miniProgramTabOpen && activeMiniProgramId && (
+            <React.Suspense fallback={<div className="min-h-[360px]" aria-busy="true" />}>
+              <MiniProgramWorkspace
+                appId={activeMiniProgramId}
+                sessionId={sessionId}
+                hideHeader
+                onClose={() => handleCloseWorkspaceTab("miniProgram")}
+              />
+            </React.Suspense>
+          )}
+      </RightWorkspacePanel>
 
       {isDetailsResizing && (
         <div className="fixed inset-0 z-[90] cursor-col-resize" style={{ touchAction: "none" }} />
       )}
 
-      {/* Eden 聊天室可扩展侧边栏工作台 (Sidecar & Rail) */}
-      <ChatExtensionSidecar
-        sessionId={sessionId}
-        isGroupChat={isGroupChat}
-        messages={sessionMessages}
-        activeAgents={
-          isGroupChat
-            ? ((session as any)?.memberIds || [])
-            : (directAgentId ? [directAgentId] : [])
-        }
-        sessionName={session.name}
-        onSendMessage={(content) => {
-          handleDirectSendMessage(content);
-        }}
-      />
+      {/* 右侧边缘扩展快捷入口 Rail */}
       <ChatExtensionRail sessionId={sessionId} />
 
-      <DockedPanel
-        isOpen={!!activeMiniProgramId}
-        mode={miniProgramDockSide}
-        onClose={() => setActiveMiniProgramId(null)}
-        storageKey="sessionWorkspacePanelWidth"
-        defaultWidth={560}
-        minWidth={360}
-        className="!shadow-xl"
-      >
-        {activeMiniProgramId && (
-          <React.Suspense fallback={<div className="min-h-[360px]" aria-busy="true" />}>
-            <MiniProgramWorkspace
-              appId={activeMiniProgramId}
-              sessionId={sessionId}
-              dockSide={miniProgramDockSide}
-              onDockChange={setMiniProgramDockSide}
-              onClose={() => setActiveMiniProgramId(null)}
-            />
-          </React.Suspense>
-        )}
-      </DockedPanel>
+      {/* 移动端/窄屏兜底：保留小程序与网页的抽屉形态 */}
+      {!detailsAsSplit && (
+        <>
+          <DockedPanel
+            isOpen={!!activeMiniProgramId}
+            mode="right"
+            onClose={() => setActiveMiniProgramId(null)}
+            storageKey="sessionWorkspacePanelWidth"
+            defaultWidth={560}
+            minWidth={360}
+            className="!shadow-xl"
+          >
+            {activeMiniProgramId && (
+              <React.Suspense fallback={<div className="min-h-[360px]" aria-busy="true" />}>
+                <MiniProgramWorkspace
+                  appId={activeMiniProgramId}
+                  sessionId={sessionId}
+                  onClose={() => setActiveMiniProgramId(null)}
+                />
+              </React.Suspense>
+            )}
+          </DockedPanel>
 
+          <LinkSidebar
+            isOpen={!!linkRequest.url}
+            url={linkRequest.url}
+            title={linkRequest.title}
+            dockSide="right"
+            onFavoriteSelection={handleFavoriteWebSelection}
+            onQuoteSelection={handleQuoteWebSelection}
+            onClose={() => setLinkRequest({ url: "" })}
+          />
+        </>
+      )}
+
+      {/* 右上角 ⋮ 聊天详情轻抽屉（带遮罩、点空白关闭） */}
       {rightDetailsPanelOpen && (
         <React.Suspense fallback={<div className="fixed inset-y-0 right-0 w-[min(100vw,320px)]" aria-busy="true" />}>
           <SessionDetails
@@ -3117,7 +3553,7 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
               _setShowDetails(true);
               setPreferredSessionDetailsDisplayMode("leftDock");
               reopenDetailsPath(request);
-              onDetailsSplitOpenChange?.(true);
+              activateWorkspaceTab("files");
               if (request?.path) {
                 setSessionFileSplit(sessionId, {
                   path: request.path,
@@ -3129,17 +3565,6 @@ export function ChatWindow({ sessionId, detailsSplitOpen = false, onDetailsSplit
           />
         </React.Suspense>
       )}
-
-      <LinkSidebar
-        isOpen={!!linkRequest.url}
-        url={linkRequest.url}
-        title={linkRequest.title}
-        dockSide={linkDockSide}
-        onDockChange={setLinkDockSide}
-        onFavoriteSelection={handleFavoriteWebSelection}
-        onQuoteSelection={handleQuoteWebSelection}
-        onClose={() => setLinkRequest({ url: "" })}
-      />
 
       {/* 微信级 AI 联系人名片弹窗 */}
       <AgentProfileCardModal

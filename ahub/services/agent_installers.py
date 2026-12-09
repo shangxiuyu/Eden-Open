@@ -32,11 +32,6 @@ AGENT_INSTALLERS: Dict[str, Dict[str, Any]] = {
         "cmd": "npm install -g @openai/codex --registry=https://registry.npmmirror.com",
         "label": "OpenAI Codex CLI",
     },
-    "gemini": {
-        "requires": "npm",
-        "cmd": "npm install -g @google/gemini-cli --registry=https://registry.npmmirror.com",
-        "label": "Google Gemini CLI",
-    },
     "opencode": {
         "requires": "curl",
         "cmd": "(command -v npm >/dev/null 2>&1 && npm install -g @opencode/cli --registry=https://registry.npmmirror.com) || (curl -fsSL https://opencode.ai/install | bash) && (mkdir -p ~/.local/bin && [ -f ~/.opencode/bin/opencode ] && ln -sf ~/.opencode/bin/opencode ~/.local/bin/opencode || true)",
@@ -56,6 +51,18 @@ AGENT_INSTALLERS: Dict[str, Dict[str, Any]] = {
         "requires": "npm",
         "cmd": "npm install -g @qwen-code/qwen-code --registry=https://registry.npmmirror.com && BIN_DIR=\"$(npm prefix -g)/bin\" && ln -sf \"$BIN_DIR/qwen\" \"$BIN_DIR/qwen-code\"",
         "label": "Qwen Code CLI",
+    },
+    "minimax-code": {
+        "requires": "curl",
+        "cmd": "curl -fsSL https://filecdn.minimax.chat/public/install.sh | bash && (mkdir -p ~/.local/bin && [ -f ~/.minimax-code/bin/mcode ] && ln -sf ~/.minimax-code/bin/mcode ~/.local/bin/mcode || true)",
+        "label": "MiniMax Code CLI",
+        "hint": "安装完成后在终端运行 mcode login（或配置 BYOK API Key）即可使用。",
+    },
+    "mcode": {
+        "requires": "curl",
+        "cmd": "curl -fsSL https://filecdn.minimax.chat/public/install.sh | bash && (mkdir -p ~/.local/bin && [ -f ~/.minimax-code/bin/mcode ] && ln -sf ~/.minimax-code/bin/mcode ~/.local/bin/mcode || true)",
+        "label": "MiniMax Code CLI",
+        "hint": "安装完成后在终端运行 mcode login（或配置 BYOK API Key）即可使用。",
     },
     "DeepSeek Harness": {
         "downloadUrl": DEEPSEEK_HARNESS_DOWNLOAD_URL,

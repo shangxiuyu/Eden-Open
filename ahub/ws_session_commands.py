@@ -76,18 +76,11 @@ class SessionListPresenter:
         domain = default_agent_domain()
         seed_configs = [
             {
-                "key": "eve",
-                "name": "Eve",
-                "agent_id": f"eve@{domain}",
-                "avatar": "/avatars/eve.png",
-                "welcome": "嗨，我是 Eve。我是一个不断自我学习与进化的 AI 密友兼心智导师。当你思路卡壳、需要梳理复杂逻辑或想聊聊思维模型时，随时找我，我们一起推演、一起成长。",
-            },
-            {
-                "key": "adam",
-                "name": "Adam",
-                "agent_id": f"adam@{domain}",
-                "avatar": "/avatars/adam.png",
-                "welcome": "你好！我是 Adam，你的全栈开发工程师。我可以帮你编写代码、研判架构、调试工程并操控沙盒完成端到端任务。有什么我可以帮你的？",
+                "key": "eden",
+                "name": "Eden",
+                "agent_id": f"eden@{domain}",
+                "avatar": "/avatars/eden.png",
+                "welcome": "嗨，我是 Eden。以后日常聊天、理思路、记日程、打理你的 Tree 记忆，或者把写代码、查信息这些专业活派给专家，都可以直接跟我说。",
             },
         ]
 
@@ -917,7 +910,7 @@ class SessionCommandHandler:
                     raw_cloud_dir = (
                         updates.get("cloudWorkspaceDir")
                         or updates.get("cloud_workspace_dir")
-                        or str(Path.home() / ".eden" / "cloud-sandboxes" / "Adam的云端工作空间" / room_id)
+                        or str(Path.home() / ".eden" / "cloud-sandboxes" / "Eden的云端工作空间" / room_id)
                     )
                     cloud_dir = os.path.expanduser(str(raw_cloud_dir).strip())
                     metadata["cloud_workspace_dir"] = cloud_dir

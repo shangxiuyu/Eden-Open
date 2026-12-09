@@ -188,7 +188,7 @@ const TREE_LEVELS = [
     num: "04",
     name: "我如何工作",
     desc: "工作流 SOP、实战经验、避坑指南、常用工具链。固化最佳实践。",
-    files: ["便签机制规范.md", "交付验收准则.md", "发布流程SOP.md"]
+    files: ["插件机制规范.md", "交付验收准则.md", "发布流程SOP.md"]
   },
   {
     num: "05",
@@ -285,7 +285,7 @@ export function LandingPage() {
   const [activeTab, setActiveTab] = useState(0);
   const currentScenario = WORKSPACE_SCENARIOS[activeTab];
 
-  // 右侧双模式预览：blackboard(便签黑板) vs applet(轻应用)
+  // 右侧双模式预览：blackboard(插件黑板) vs applet(轻应用)
   const [rightViewMode, setRightViewMode] = useState("blackboard");
 
   // 待办勾选状态与事件模拟

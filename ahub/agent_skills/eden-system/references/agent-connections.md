@@ -123,7 +123,6 @@ if __name__ == "__main__":
 |---|---|---|
 | Claude Code | `claude_wrapper` | 交互式终端编程智能体 |
 | OpenAI Codex | `codex` | 官方 Codex CLI 适配 |
-| Google Gemini CLI | `gemini_cli` | 官方 Gemini CLI 驱动 |
 | Hermes Agent | `hermes` | 高性能终端智能体 |
 | OpenCode | `opencode` | 桌面级系统控制 |
 | Kimi Code | `kimi` | 月之暗面 CLI |

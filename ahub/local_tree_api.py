@@ -188,17 +188,13 @@ def create_router(tree_root: TreeRoot) -> APIRouter:
     @router.get("/api/tree/auto-distill/status")
     async def get_auto_distill_status(roomId: str = ""):
         _require_local_tree()
-        from ahub.auto_distill import get_auto_distill_coordinator
-        coordinator = get_auto_distill_coordinator()
         try:
-            return {
-                "success": True,
-                "status": (
-                    coordinator.get_room_status(roomId)
-                    if roomId
-                    else {**coordinator.get_config(), **coordinator.get_schedule_status()}
-                ),
-            }
+            if roomId:
+                from ahub.auto_distill import get_auto_distill_coordinator
+                coordinator = get_auto_distill_coordinator()
+                return {"success": True, "status": coordinator.get_room_status(roomId)}
+            from ahub.tree_tidy import get_tree_tidy_status
+            return {"success": True, "status": await get_tree_tidy_status(tree_root())}
         except Exception as exc:
             return {"success": False, "error": str(exc)}
 
@@ -334,7 +330,7 @@ def create_router(tree_root: TreeRoot) -> APIRouter:
                             "metadata": getattr(m, "metadata", {}) or {},
                         })
 
-            # 蒸馏是 Adam 的活，走它自己的 Eden 内置模型通道 —— 与自动蒸馏同一套，
+            # 蒸馏是 Eden 的活，走它自己的 Eden 内置模型通道 —— 与自动蒸馏同一套，
             # 不读「模型设置」里那把 key。
             provider, model, billing_model = coordinator._resolve_provider()
             if not provider:
@@ -351,7 +347,7 @@ def create_router(tree_root: TreeRoot) -> APIRouter:
                 provider=provider,
                 model=model,
                 project_hint=project_hint,
-                agent_name="Adam",
+                agent_name="Eden",
                 source_type=source_type,
                 source_host=source_host,
                 source_ref=source_ref,
@@ -444,44 +440,75 @@ def create_router(tree_root: TreeRoot) -> APIRouter:
     @router.get("/api/tree/auto-distill/config")
     async def get_auto_distill_config():
         _require_local_tree()
-        from ahub.auto_distill import get_auto_distill_coordinator
-        coordinator = get_auto_distill_coordinator()
-        return {"success": True, "config": coordinator.get_config()}
+        from ahub.tree_tidy import get_tidy_config
+        return {"success": True, "config": get_tidy_config(tree_root())}
 
     @router.post("/api/tree/auto-distill/config")
     async def update_auto_distill_config(payload: dict):
         _require_local_tree()
-        from ahub.auto_distill import get_auto_distill_coordinator
-        coordinator = get_auto_distill_coordinator()
-        config = coordinator.update_config(payload)
-        return {"success": True, "config": config}
+        from ahub.tree_tidy import get_tree_tidy_status, save_tidy_config, sync_tree_tidy_schedule
+        save_tidy_config(payload or {}, tree_root())
+        await sync_tree_tidy_schedule(tree_root())
+        status = await get_tree_tidy_status(tree_root())
+        return {"success": True, "config": status}
 
     @router.get("/api/tree/auto-distill/history")
     async def list_auto_distill_history(limit: int = 30):
         _require_local_tree()
-        from ahub.auto_distill import get_auto_distill_coordinator
-        coordinator = get_auto_distill_coordinator()
-        history = coordinator.list_history(limit=limit)
+        from ahub.tree_tidy import list_tidy_history
+        history = list_tidy_history(tree_root(), limit=limit)
         return {"success": True, "history": history}
 
     @router.post("/api/tree/auto-distill/session-focus")
     async def report_session_focus(payload: dict):
         _require_local_tree()
-        from ahub.auto_distill import get_auto_distill_coordinator
-        active_room_id = payload.get("activeRoomId") or payload.get("activeSessionId")
-        previous_room_id = payload.get("previousRoomId") or payload.get("previousSessionId")
-        coordinator = get_auto_distill_coordinator()
-        coordinator.notify_session_focus(active_room_id=active_room_id, previous_room_id=previous_room_id)
         return {"success": True}
 
     @router.post("/api/tree/auto-distill/trigger")
     async def trigger_auto_distill(payload: dict):
         _require_local_tree()
-        from ahub.auto_distill import get_auto_distill_coordinator
-        room_id = payload.get("roomId") or payload.get("sessionId") or ""
-        conversation_pk = payload.get("conversationPk") or payload.get("seedConversationId") or ""
+        body = payload if isinstance(payload, dict) else {}
+        room_id = body.get("roomId") or body.get("sessionId") or ""
+        conversation_pk = body.get("conversationPk") or body.get("seedConversationId") or ""
+
+        # Default path (no roomId/conversationPk): run the first-class Tree Nightly Tidy-up
         if not room_id and not conversation_pk:
-            return {"success": False, "error": "缺少 roomId 或 conversationPk 参数"}
+            from ahub.scheduled_tasks import get_scheduled_task_runner, scheduled_task_store
+            from ahub.tree_tidy import (
+                TREE_TIDY_TASK_ID,
+                get_tidy_config,
+                register_tree_tidy_task,
+                run_tree_nightly_tidy,
+            )
+
+            if not get_tidy_config(tree_root()).get("enabled", True):
+                return {
+                    "success": False,
+                    "error": "自动整理总开关已关闭，未触发执行。请先开启后再试。",
+                }
+            await register_tree_tidy_task(tree_root())
+            runner = get_scheduled_task_runner()
+            task = await scheduled_task_store.get_task(TREE_TIDY_TASK_ID)
+            if runner and task:
+                run = await runner.trigger_now(task)
+                failed = isinstance(run, dict) and run.get("status") in {"failed", "timed_out"}
+                if failed:
+                    return {
+                        "success": False,
+                        "error": run.get("error") or run.get("summary") or "Tree 夜间整理执行失败",
+                        "result": run,
+                    }
+                return {"success": True, "result": run}
+            result = await run_tree_nightly_tidy(root=tree_root())
+            if isinstance(result, dict) and result.get("status") in {"failed", "timed_out"}:
+                return {
+                    "success": False,
+                    "error": result.get("error") or result.get("summary") or "Tree 夜间整理执行失败",
+                    "result": result,
+                }
+            return {"success": True, "result": result}
+
+        from ahub.auto_distill import get_auto_distill_coordinator
         coordinator = get_auto_distill_coordinator()
         if not coordinator.get_config().get("enabled", True):
             return {
@@ -498,12 +525,12 @@ def create_router(tree_root: TreeRoot) -> APIRouter:
     @router.post("/api/tree/auto-distill/rollback")
     async def rollback_distill(payload: dict):
         _require_local_tree()
-        from ahub.tree_distill import rollback_distill_run
+        from ahub.tree_tidy import rollback_tree_tidy_run
         run_id = payload.get("runId") or ""
         if not run_id:
             return {"success": False, "error": "缺少 runId 参数"}
         try:
-            res = rollback_distill_run(root=tree_root(), run_id=run_id)
+            res = await asyncio.to_thread(rollback_tree_tidy_run, tree_root(), run_id)
             return {"success": True, **res}
         except Exception as exc:
             return {"success": False, "error": str(exc)}

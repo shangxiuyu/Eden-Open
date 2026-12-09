@@ -126,10 +126,19 @@ export function createFriendsAndCloudGroupSlice(set: any, get: any) {
       }
     },
 
-    syncCloudGroups: async () => {
+    syncCloudGroups: async (): Promise<"ok_push" | "ok_poll" | "unauthenticated" | "token_expired" | "error"> => {
       try {
-        const groups = await (groupsAPI as any).fetchGroups();
-        if (!Array.isArray(groups)) return;
+        const result = await (groupsAPI as any).fetchGroupsWithStatus();
+        if (result.status !== "ok" || !Array.isArray(result.groups)) {
+          if (result.status === "auth_required") {
+            return result.reason === "token_expired" || result.reason === "http_401"
+              ? "token_expired"
+              : "unauthenticated";
+          }
+          return "error";
+        }
+        const groups = result.groups;
+        const pushActive = Boolean(result.pushActive);
 
         const currentSessions = get().sessions || [];
         const sessionMap = new Map(currentSessions.map((s: any) => [s.id, s]));
@@ -227,8 +236,15 @@ export function createFriendsAndCloudGroupSlice(set: any, get: any) {
         checkAndDispatchBackgroundGroupAgents(groups).catch((err) => {
           console.debug("[useEdenStore] checkAndDispatchBackgroundGroupAgents error:", err);
         });
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("eden:cloud-groups-synced", { detail: { pushActive } })
+          );
+        }
+        return pushActive ? "ok_push" : "ok_poll";
       } catch (err) {
         console.debug("[useEdenStore] syncCloudGroups error:", err);
+        return "error";
       }
     },
   };

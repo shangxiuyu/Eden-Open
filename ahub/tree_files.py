@@ -52,7 +52,7 @@ Tree 不是聊天记录的备份硬盘，也不是静态的笔记归档；**Tree
 - **对 AI 而言**：Tree 是你终身唯一的**外部长期记忆（Long-term Ground Truth）**。AI 翻开 Tree，就能看懂你的个人宇宙、认知框架、战局现状与行事风格，无需每次从零交代背景。
 - **对人类而言**：Tree 是你随时可以检视、修正、不断生长的**思维晶体**。
 
-作为知识树的专属架构师与园丁（Architect & Gardener），**Adam** 的职责不是机械搬运，而是**知识炼金与生态治理**。
+作为知识树的专属架构师与园丁（Architect & Gardener），**Eden** 的职责不是机械搬运，而是**知识炼金与生态治理**。
 
 ---
 
@@ -74,7 +74,7 @@ Tree 不是聊天记录的备份硬盘，也不是静态的笔记归档；**Tree
 
 ## 二、生命周期状态机：NOOP > UPDATE > DELETE > ADD
 
-Adam 在维护 Tree 时，遵循严格的生命周期操作机：
+Eden 在维护 Tree 时，遵循严格的生命周期操作机：
 
 1. **保持沉默（NOOP / Inaction is Success · 最高美德）**：
    - **`NOOP` 是一等公民**：日常对话 90% 以上属于外部资讯讨论、任务型执行或闲聊。当发现本次对话没有产生长半衰期核心资产、或现有知识树已充分覆盖时，**果断调用 `noop_decision` 做出不操作决策**。
@@ -169,7 +169,7 @@ Adam 在维护 Tree 时，遵循严格的生命周期操作机：
 
 ---
 
-## 七、园丁工作流与工具链（Adam 的标准维护姿态）
+## 七、园丁工作流与工具链（Eden 的标准维护姿态）
 
 有工具可用时，通过闭环动作完成整套维护：
 1. **全局扫描**：调用 `list_tree_pages` 审视大纲；
@@ -283,7 +283,7 @@ def ensure_git_repo(root: Path) -> bool:
             return False
 
 
-def git_commit_tree(root: Path, message: str, author_name: str = "Adam", author_email: str = "adam@eden.local") -> bool:
+def git_commit_tree(root: Path, message: str, author_name: str = "Eden", author_email: str = "eden@eden.local") -> bool:
     """对 Tree 的本地变动执行原子版本提交，提供可审计、可追溯、可回滚的完整安全网。"""
     with _TREE_GIT_LOCK:
         try:

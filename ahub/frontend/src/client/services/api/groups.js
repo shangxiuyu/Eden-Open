@@ -2,6 +2,17 @@ import { fetchCloud, handleCloudResponse as handleResponse } from "./cloudClient
 
 let _localBackendMissingGroupsRoute = false;
 
+async function isMissingLocalRoute404(res) {
+  if (res.status !== 404) return false;
+  try {
+    const json = await res.clone().json();
+    // 仅识别路由缺失的 "Not Found"，业务 404（如"群聊或会话不存在"）直接返回给调用方
+    return json && (json.detail === "Not Found" || json.error === "Not Found");
+  } catch (_) {
+    return false;
+  }
+}
+
 async function requestWithFallback(path, options = {}) {
   // 优先走本地后端代理（复用服务端云端凭证），若本地为旧版缺少 /api/groups 路由再自动回退直连云端
   if (_localBackendMissingGroupsRoute) {
@@ -10,7 +21,7 @@ async function requestWithFallback(path, options = {}) {
 
   try {
     const localRes = await fetch(path, options);
-    if (localRes.status === 405 || localRes.status === 404) {
+    if (localRes.status === 405 || (await isMissingLocalRoute404(localRes))) {
       _localBackendMissingGroupsRoute = true;
       return fetchCloud(path, options);
     }
@@ -32,7 +43,7 @@ async function requestWithFallback(path, options = {}) {
     }
     return localRes;
   } catch (err) {
-    _localBackendMissingGroupsRoute = true;
+    // 偶发网络抖动仅本次回退云端，不永久锁死本地代理
     return fetchCloud(path, options);
   }
 }
@@ -51,19 +62,46 @@ export const groupsAPI = {
   },
 
   /**
-   * 获取当前用户参与的群聊列表
+   * 获取当前用户参与的群聊列表（带状态，供轮询调度区分 401 暂停与临时错误退避）
+   * @returns {Promise<{ status: "ok", groups: any[] } | { status: "auth_required", reason: string } | { status: "error", reason: string }>}
    */
-  async fetchGroups() {
+  async fetchGroupsWithStatus() {
     try {
       const res = await requestWithFallback("/api/groups/list");
+      if (res.status === 401) {
+        return { status: "auth_required", reason: "http_401" };
+      }
       if (!res.ok) {
-        return [];
+        return { status: "error", reason: `http_${res.status}` };
       }
       const data = await handleResponse(res);
-      return data.groups || [];
+      if (
+        data &&
+        (data.auth_required === true ||
+          data.reason === "unauthenticated" ||
+          data.reason === "token_expired")
+      ) {
+        return { status: "auth_required", reason: data.reason || "unauthenticated" };
+      }
+      if (data && data.cloud_connected === false) {
+        return { status: "error", reason: data.reason || "cloud_disconnected" };
+      }
+      if (Array.isArray(data?.groups)) {
+        return { status: "ok", groups: data.groups, pushActive: Boolean(data?.push_active) };
+      }
+      return { status: "error", reason: "invalid_payload" };
     } catch (_) {
-      return [];
+      return { status: "error", reason: "network_error" };
     }
+  },
+
+  /**
+   * 获取当前用户参与的群聊列表
+   * 返回 null 表示本次拉取失败或云端暂不可用（避免上层误删已有会话）
+   */
+  async fetchGroups() {
+    const result = await this.fetchGroupsWithStatus();
+    return result.status === "ok" ? result.groups : null;
   },
 
   /**
@@ -94,6 +132,41 @@ export const groupsAPI = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
+    });
+    return handleResponse(res);
+  },
+
+  /**
+   * 退出群聊（同时移除本人拉入该群的 AI；若群主退出则自动移交群主或解散空群）
+   */
+  async leaveGroup(groupId) {
+    const res = await requestWithFallback(`/api/groups/${encodeURIComponent(groupId)}/leave`, {
+      method: "POST",
+    });
+    return handleResponse(res);
+  },
+
+  /**
+   * 移除群成员或 AI（群主可移除任意成员/AI；普通成员可移除自己的 AI）
+   */
+  async removeMember(groupId, memberId, { memberType = "user", ownerUserId = null } = {}) {
+    const params = new URLSearchParams();
+    if (memberType) params.set("member_type", memberType);
+    if (ownerUserId) params.set("owner_user_id", ownerUserId);
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    const res = await requestWithFallback(
+      `/api/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(memberId)}${qs}`,
+      { method: "DELETE" }
+    );
+    return handleResponse(res);
+  },
+
+  /**
+   * 群主解散群聊
+   */
+  async deleteGroup(groupId) {
+    const res = await requestWithFallback(`/api/groups/${encodeURIComponent(groupId)}`, {
+      method: "DELETE",
     });
     return handleResponse(res);
   },

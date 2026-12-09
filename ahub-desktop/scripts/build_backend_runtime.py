@@ -558,9 +558,6 @@ def main() -> None:
         "utils",
         "--recursive-copy-metadata",
         "hermes-agent",
-        # Guanlan is used by Adam for web-intelligence research.
-        "--collect-all",
-        "guanlan",
         # SQLAlchemy imports its async SQLite DBAPI from a dialect string at
         # runtime, so PyInstaller cannot discover it from static imports.
         "--hidden-import",

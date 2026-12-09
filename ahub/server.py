@@ -555,7 +555,6 @@ def _startup_component_requirements(runtime: RuntimeConfig) -> Dict[str, bool]:
         "process_manager": True,
         "ownership": hosted,
         "proactive_heartbeat": True,
-        "agent_mail": False,
         "article_publisher": False,
         "scheduled_tasks": False,
         "task_supervisor": False,
@@ -629,6 +628,14 @@ async def lifespan(app: FastAPI):
         tunnel_task = asyncio.create_task(start_cloud_tunnel_background())
     except Exception as exc:
         print(f"[Server] Failed to schedule cloud reverse tunnel: {exc}")
+    social_stream_task = None
+    try:
+        from ahub.cloud_social_stream import start_cloud_social_stream_background
+        social_stream_task = asyncio.create_task(
+            start_cloud_social_stream_background(socket_manager.broadcast)
+        )
+    except Exception as exc:
+        print(f"[Server] Failed to schedule cloud social SSE relay: {exc}")
     try:
         from ahub.wechat_channel_api import init_wechat_channel
         init_wechat_channel(hub)
@@ -637,6 +644,8 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        if social_stream_task:
+            social_stream_task.cancel()
         if tunnel_task:
             tunnel_task.cancel()
         if rp_watcher_task:
@@ -646,6 +655,12 @@ async def lifespan(app: FastAPI):
                 await coordinator.stop()
             except Exception:
                 pass
+        try:
+            from ahub.local_runtime.transports.acp_pool import get_shared_acp_pool
+
+            await get_shared_acp_pool().close_all()
+        except Exception:
+            pass
         await orchestrator.stop(app)
 
 
@@ -1288,18 +1303,6 @@ app.include_router(create_agent_profile_router(
     lambda: get_uploads_root(),
 ))
 
-
-from ahub.agent_mail_api import create_router as create_agent_mail_router
-from ahub.services.agent_mail import AgentMailService
-app.include_router(create_agent_mail_router(
-    lambda request: _scope(current_user_id(request)),
-    current_user_id,
-    hub.get_agent,
-    lambda: hub.registered_agents.values(),
-    db_manager.get_agent_owner,
-    AgentMailService(db_manager),
-))
-
 from ahub.services.agent_installers import (
     AGENT_INSTALLERS,
     _REQUIRE_HINTS,
@@ -1338,6 +1341,17 @@ app.include_router(create_local_agent_lifecycle_router(
     lambda tenant_id, message: _publish_tenant_event(tenant_id, message),
     lambda request: _scope(current_user_id(request)),
 ))
+
+from ahub.local_runtime.approval_api import create_local_runtime_approval_router
+from ahub.local_runtime.context_usage import create_context_usage_router
+from ahub.local_runtime.model_catalog import create_model_catalog_router
+from ahub.local_runtime.surface import create_local_runtime_surface_router
+from ahub.local_runtime.task_receipt_api import create_task_receipt_router
+app.include_router(create_local_runtime_approval_router())
+app.include_router(create_context_usage_router(lambda: hub))
+app.include_router(create_model_catalog_router(lambda: hub))
+app.include_router(create_local_runtime_surface_router())
+app.include_router(create_task_receipt_router(lambda: hub))
 
 from ahub.services.agent_serializer import (
     _AGENT_SERIALIZATION_CACHE,
@@ -1536,9 +1550,15 @@ app.include_router(create_memo_router(
     ),
 ))
 
-from ahub.scheduled_tasks_api import create_scheduled_tasks_router
+from ahub.scheduled_tasks_api import create_scheduled_tasks_router, create_heartbeat_tools_router
 app.include_router(create_scheduled_tasks_router(
     tenant_for_request=lambda request: _tenant_scope(current_user_id(request)),
+))
+app.include_router(create_heartbeat_tools_router(
+    tenant_for_request=lambda request: _tenant_scope(current_user_id(request)),
+    room_lookup=lambda tenant_id, session_id: db_manager.repositories.rooms.get(
+        tenant_id, session_id
+    ),
 ))
 
 

@@ -7,7 +7,6 @@ tenant id and puts it in the SQL predicate.
 """
 
 from .core import (
-    AgentMailRepository,
     AgentRepository,
     ArticleRepository,
     FavoriteRepository,
@@ -28,7 +27,6 @@ from .core import (
 )
 
 __all__ = [
-    "AgentMailRepository",
     "AgentRepository",
     "ArticleRepository",
     "FavoriteRepository",

@@ -26,7 +26,7 @@ export function WeChatConnectModal({ open, onOpenChange, onStatusChange }) {
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState(null);
   const [agents, setAgents] = useState([]);
-  const [selectedAgentId, setSelectedAgentId] = useState("adam");
+  const [selectedAgentId, setSelectedAgentId] = useState("eden");
   const [qrData, setQrData] = useState(null);
   const [qrStatus, setQrStatus] = useState("wait");
   const [copied, setCopied] = useState(false);
@@ -53,16 +53,16 @@ export function WeChatConnectModal({ open, onOpenChange, onStatusChange }) {
       if (statusRes?.target_agent?.id) {
         setSelectedAgentId(statusRes.target_agent.id);
       } else {
-        // Default to adam
-        const adam = agentsList.find(
-          (a) => a.name?.toLowerCase() === "adam" || a.id?.toLowerCase().includes("adam")
+        // Default to eden
+        const eden = agentsList.find(
+          (a) => a.name?.toLowerCase() === "eden" || a.id?.toLowerCase().startsWith("eden@")
         );
-        setSelectedAgentId(adam ? adam.id : "adam");
+        setSelectedAgentId(eden ? eden.id : "eden");
       }
 
       // If not connected, start QR login immediately
       if (!statusRes?.connected) {
-        await startQRLogin(statusRes?.target_agent?.id || "adam");
+        await startQRLogin(statusRes?.target_agent?.id || "eden");
       }
     } catch (err) {
       setError(err.message || "获取微信接入状态失败");
@@ -76,7 +76,7 @@ export function WeChatConnectModal({ open, onOpenChange, onStatusChange }) {
     setQrStatus("wait");
 
     try {
-      const targetId = agentId || selectedAgentId || "adam";
+      const targetId = agentId || selectedAgentId || "eden";
       const res = await fetch(`/api/channels/wechat/qrcode?agent_id=${encodeURIComponent(targetId)}`, {
         method: "POST",
       });
@@ -219,7 +219,7 @@ export function WeChatConnectModal({ open, onOpenChange, onStatusChange }) {
               <Bot className="w-3.5 h-3.5 text-primary" />
               接入的 Eden 智能体
             </span>
-            <span className="text-[11px] text-muted-foreground/80">默认推荐：Adam</span>
+            <span className="text-[11px] text-muted-foreground/80">默认推荐：Eden</span>
           </label>
           <div className="relative">
             <select
@@ -230,10 +230,10 @@ export function WeChatConnectModal({ open, onOpenChange, onStatusChange }) {
             >
               {agents.map((ag) => (
                 <option key={ag.id} value={ag.id}>
-                  {ag.name || ag.id} {ag.name?.toLowerCase() === "adam" ? "（默认旗舰 AI）" : ""}
+                  {ag.name || ag.id} {ag.name?.toLowerCase() === "eden" ? "（默认旗舰 AI）" : ""}
                 </option>
               ))}
-              {agents.length === 0 && <option value="adam">Adam（默认旗舰 AI）</option>}
+              {agents.length === 0 && <option value="eden">Eden（默认旗舰 AI）</option>}
             </select>
             <ChevronDown className="w-4 h-4 text-muted-foreground absolute right-3 top-3 pointer-events-none" />
           </div>
@@ -259,7 +259,7 @@ export function WeChatConnectModal({ open, onOpenChange, onStatusChange }) {
                   已连接 · 随时待命
                 </div>
                 <h4 className="font-bold text-sm text-foreground pt-1">
-                  当前绑定智能体：{status.target_agent?.name || "Adam"}
+                  当前绑定智能体：{status.target_agent?.name || "Eden"}
                 </h4>
                 <p className="text-xs text-muted-foreground max-w-xs mx-auto">
                   微信私信接收的消息将实时交由电脑端 Eden AI 思考并回复。

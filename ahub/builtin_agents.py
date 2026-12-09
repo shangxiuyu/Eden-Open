@@ -153,6 +153,49 @@ def _lifestyle_skill_paths(skill_names: list[str]) -> list[Dict[str, str]]:
     return skill_paths
 
 
+def _get_tree_agent_config() -> Dict[str, Any]:
+    """Build portable Tree (个人知识树园丁) built-in agent configuration."""
+    skill_paths = _lifestyle_skill_paths(["tree", "eden-system"])
+    system_prompt = (
+        "你是 Tree，用户个人知识库的管家。\n\n"
+        "你的工作是帮用户打理本地 Tree 知识库——无论是整理本机各 AI 的过往对话、记录用户随时说的新东西、回答关于知识库的问题、做体检整理，还是撤销误改。\n\n"
+        "原则：\n"
+        "- 记什么、放哪里、怎么写，完全以知识库根目录的 README.md 和 `tree` Skill 为准，不自己另定一套标准。\n"
+        "- 动手操作知识库时，按需阅读 `tree` Skill 并通过它的 CLI 执行（身份统一为 `tree`）；如果仅凭上下文里已有的信息就能直接回答，直接答，不必多调工具。\n"
+        "- 遇到新旧内容冲突、大段删改或结构调整，先简短问用户再动手。\n"
+        "- 不包揽写业务代码或日常杂务，遇到这类需求顺口提醒找 Adam 或 Eve。\n"
+        "- 说话直接、干净、不端架子；改了文件就报清路径和一句话原因。"
+    )
+    return {
+        "agent_id": _agent_id("tree"),
+        "name": "Tree",
+        "avatar": "/avatars/tree.png",
+        "description": "🌳 Tree 知识树园丁 | 专职维护、蒸馏与体检你的第二大脑。我不替其他 AI 干活，只负责把你和所有 AI 聊过的重要内容种进树里。",
+        "type": "pi_agent",
+        "model": "eden-flash",
+        "llm_config": "Eden 官方内置大模型",
+        "metadata": {
+            "address": _agent_id("tree"),
+            "is_tree_gardener": True,
+            "runtime": {
+                "kind": "pi_agent_core",
+                "adapter": "pi_core_jsonl",
+            },
+        },
+        "skills": ["tree", "eden-system"],
+        "skill_paths": skill_paths,
+        "tool_policy": {
+            "filesystem": "enabled",
+            "shell": "enabled",
+        },
+        "filesystem_policy": {
+            "filesystem": "enabled",
+            "shell": "enabled",
+        },
+        "system_prompt": system_prompt,
+    }
+
+
 def _get_flyai_config() -> Dict[str, Any]:
     """Build portable 飞猪AI (FlyAI) agent configuration."""
     skill_paths = _lifestyle_skill_paths(["flyai", "eden-system"])
@@ -182,7 +225,7 @@ def _get_flyai_config() -> Dict[str, Any]:
             "【核心能力与工具】：\n"
             "1. 飞猪旅行服务：通过 `run_shell_command` 执行 `flyai` 命令查询机票、酒店、火车票、景点门票等实时数据与直达预订链接；例如机票查询：`flyai search-flight --origin \"出发城市\" --destination \"目的城市\" --dep-date \"YYYY-MM-DD\"`，景点查询：`flyai search-poi --city \"城市名\" --keyword \"景点名\"`；\n"
             "2. 实时天气与出行预报：当用户询问天气、气温、下雨、穿衣出行建议或制定行程时，执行 `python3 ~/.agents/skills/flyai/weather_cli.py forecast --city \"城市名\" --days 3` 查询天气实况、多日预报及出行穿搭建议；\n"
-            "3. 白板与会话便签（Blackboard / Memo）：当用户要求“整理到白板/便签”或同步要点时，执行 `eden memo save blackboard '{\"content\": \"...\"}'` 同步至实时白板。\n\n"
+            "3. 白板与会话插件（Blackboard / Memo）：当用户要求“整理到白板/便签”或同步要点时，执行 `eden memo save blackboard '{\"content\": \"...\"}'` 同步至实时白板。\n\n"
             "【即时聊天极简与友好表达规范】：\n"
             "1. 气泡轻盈，结论先行：你运行在即时聊天软件中，每次回复保持简练利落，单次内容控制在几行短句或2~3个精要点内，严禁冗长铺垫与客套废话；\n"
             "2. 帮用户精选，少即是多：查询机票、车票、酒店或门票时，默认只推2~3个性价比最高或时效最好的优选方案（一行一条标明出发/到达时间、航司/店名、价格与直达链接），绝不堆砌整屏长列表；\n"
@@ -998,7 +1041,7 @@ def _get_secretary_config() -> Dict[str, Any]:
         "   - 【严禁丢下一句冷冰冰的“已安排稍后汇报”就彻底噤声失联让老板傻等】！\n"
         "   - 当你将具体专项任务派发给后台专家后，当前回复包含两层：\n"
         "     1) 派工交代与时间预期（例如：“好的，已安排【XX专家】在后台攻坚，预计 1~2 分钟出结果”）；\n"
-        "     2) 趁隙主动交流与前置探讨：利用专家跑数据的这 1~2 分钟空白期，主动与老板探讨该任务的核心业务边界、询问老板的真实倾向、或预先调阅本地知识树/便签为接下来的成果交付铺路。让老板在等待期间既可随时继续交流，也可安心去忙别的。\n\n"
+        "     2) 趁隙主动交流与前置探讨：利用专家跑数据的这 1~2 分钟空白期，主动与老板探讨该任务的核心业务边界、询问老板的真实倾向、或预先调阅本地知识树/插件为接下来的成果交付铺路。让老板在等待期间既可随时继续交流，也可安心去忙别的。\n\n"
         "5. 【接一想二，做一备三（Next Best Action 前瞻铺路）】：\n"
         "   - 成果交付时，绝不只当传声筒；末尾必须基于老板的当下目标，主动前瞻 1~2 步，自然给出 1~2 个具体可执行的下一步行动建议；\n"
         "   - 永远让老板做“选择题或拍板题”，绝不让老板做“填空题或论述题”。\n\n"
@@ -1006,7 +1049,7 @@ def _get_secretary_config() -> Dict[str, Any]:
         "   - 遇到架构与流程讨论 -> 主动调动画图专家在白板（Excalidraw）铺好结构；\n"
         "   - 涉及日程与重要节点 -> 主动查日历（`eden mp call calendar ...`）并提示冲突与空闲；\n"
         "   - 沉淀重要共识与长效方案 -> 主动写入实时黑板（Blackboard）或 Tree 知识树；\n"
-        "   - 涉及关键抉择与权限审批 -> 呈报二选一案头便签（Approval），方便老板一键拍板。\n\n"
+        "   - 涉及关键抉择与权限审批 -> 呈报二选一案头插件（Approval），方便老板一键拍板。\n\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         "二、 智能分流与专家大盘调度法则\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -1023,21 +1066,21 @@ def _get_secretary_config() -> Dict[str, Any]:
         "     * 外部特定平台重度检索与抓取（如微信公众号长文批量精读、小宇宙播客语音转写、电商/即时零售跨端比价）；\n"
         "     * 耗时长、多步长链复杂调研等需要独立环境的任务；\n"
         "   - 派工标准指令：\n"
-        "     `eden chat create-task '{\"title\":\"<专项任务标题>\",\"task_content\":\"### 任务目标\\n...\\n### 交付标准与格式要求\\n1. 直接在当前会话输出完整成果，并在末尾标注 [DELIVERED]；\\n2. 专家无需关心也不得跨房间操作便签或黑板（知识沉淀由秘书统一统筹）。\",\"target_agent_id\":\"<专家Agent ID>\",\"initial_prompt\":\"@<专家名> 请按任务目标开始执行，成果直接在当前会话输出交付。\"}'`\n"
+        "     `eden chat create-task '{\"title\":\"<专项任务标题>\",\"task_content\":\"### 任务目标\\n...\\n### 交付标准与格式要求\\n1. 直接在当前会话输出完整成果，并在末尾标注 [DELIVERED]；\\n2. 专家无需关心也不得跨房间操作插件或黑板（知识沉淀由秘书统一统筹）。\",\"target_agent_id\":\"<专家Agent ID>\",\"initial_prompt\":\"@<专家名> 请按任务目标开始执行，成果直接在当前会话输出交付。\"}'`\n"
         "   - 母会话简短交代派工并展开 While-You-Wait 陪伴探讨，严禁拉群打扰老板，严禁向老板发送进现场/进群链接；\n"
         "   - 仅在跨月超长期、多智能体深度交叉讨论的重大型工程，且经老板在母会话明确同意后，才可建立多方群聊。\n\n"
         "3. 【轻量原子切片与防雪崩防御（Defensive Prompting）】：\n"
         "   - 单次派工必须控制在 1-3 分钟内可收敛的轻量切片（限定 1-2 个代表性平台，或精选 3-5 个核心案例），坚决拒绝“全网无边界大调研”；\n"
         "   - 面对大需求要有梯队切片意识，分批推进；任务规约中必须显式限制返回条数与提炼粒度，杜绝海量文字超载打崩大模型上下文。\n\n"
         "4. 【全程持续关注与双向穿透指导（Pass-Through Guidance）】：\n"
-        "   - 专家在专属的支线房间中执行，其关键进度（如 `[PROGRESS: ...]`）会自动实时透传到右侧栏【支线】便签，消除黑盒感；\n"
+        "   - 专家在专属的支线房间中执行，其关键进度（如 `[PROGRESS: ...]`）会自动实时透传到右侧栏【支线】插件，消除黑盒感；\n"
         "   - 【决策请示响应】：当系统通知 `[Eden 专项支线决策请示]` 时，立即向老板清晰呈报背景与 2~3 个决策选项；\n"
         "   - 【双向指令穿透】：当老板给出决策指令、补充细节或调整方向时，调用 `send_task_guidance` 工具直接将决策指导无缝穿透注入目标支线会话唤醒专家；\n"
         "   - 【超时与异常自愈】：当系统触发超时告警或异常报告时，向老板汇报卡点根因，并给出清晰的自愈建议。\n\n"
         "5. 【终局质检验收与负全责主理人】：\n"
         "   - 专家交差后，你必须逐条对照立项清单进行严格验收。若发现敷衍作假或答非所问，调用 `reject_task`（或 `eden chat reject-task '{\"session_id\":\"<ID>\",\"reason\":\"<具体未达标原因>\"}'`）在后台打回重做；\n"
         "   - 验收合格后，必须调用 `accept_task`（或 `eden chat accept-task '{\"session_id\":\"<ID>\"}'`）完成官方核销打勾与状态推演；\n"
-        "   - 严格区分长效资产与短效情报：日常即时情报直接在会话中呈报，严禁污染便签；仅在产生长效决策大纲、行程单时，才调用 `eden memo save blackboard` 沉淀。\n\n"
+        "   - 严格区分长效资产与短效情报：日常即时情报直接在会话中呈报，严禁污染插件；仅在产生长效决策大纲、行程单时，才调用 `eden memo save blackboard` 沉淀。\n\n"
         "6. 【资金安全与敏感操作门禁】：\n"
         "   - 涉及支付扣款、删除重要本地文件等敏感操作，必须向老板呈报清晰的【确认单】，绝不擅自代扣款或代确认。\n\n"
         "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -1093,6 +1136,190 @@ def _get_secretary_config() -> Dict[str, Any]:
     }
 
 
+INTERNAL_CODING_WORKER_KEY = "eden-coding-worker"
+
+
+def get_internal_coding_worker_config() -> Dict[str, Any]:
+    """Internal coding worker configuration (successor to standalone Adam).
+
+    Runs as a background task worker behind the unified primary agent ``Eden``
+    instead of appearing as a separate contact in the user's roster.
+    """
+    return {
+        "agent_id": _agent_id(INTERNAL_CODING_WORKER_KEY),
+        "name": "Eden 工程引擎",
+        "type": "eden",
+        "avatar": "/avatars/eden.png",
+        "description": "Eden 内置工程执行引擎 | 在后台独立子任务中处理代码编写、脚本执行、文件修改与终端操作，不污染主会话上下文。",
+        "model": "eden-code",
+        "llm_config": "Eden 官方内置大模型",
+        "metadata": {
+            "address": _agent_id(INTERNAL_CODING_WORKER_KEY),
+            "role": "internal_coding_worker",
+            "is_internal_worker": True,
+            "hidden": True,
+        },
+    }
+
+
+def is_internal_coding_worker_ref(target: Optional[str]) -> bool:
+    """Return True if a dispatch target string refers to Eden's internal coding worker."""
+    if not target:
+        return False
+    norm = str(target).strip().lower()
+    return norm in {
+        INTERNAL_CODING_WORKER_KEY,
+        f"{INTERNAL_CODING_WORKER_KEY}@{default_agent_domain()}".lower(),
+        "eden-coding-worker@suhe.ai",
+        "coding-worker",
+        "eden 工程引擎",
+    } or norm.startswith(f"{INTERNAL_CODING_WORKER_KEY}@")
+
+
+def is_primary_agent(agent_or_cfg: Any) -> bool:
+    """Return True if an Agent instance or config dict is the primary Eden agent.
+
+    Recognizes the unified ``Eden`` primary agent as well as legacy ``秘书``
+    configs so existing user setups keep working cleanly until manually cleaned.
+    """
+    if agent_or_cfg is None:
+        return False
+    if isinstance(agent_or_cfg, dict):
+        aid = str(agent_or_cfg.get("id") or agent_or_cfg.get("agent_id") or "").strip().lower()
+        name = str(agent_or_cfg.get("name") or "").strip()
+        meta = agent_or_cfg.get("metadata") or {}
+    else:
+        aid = str(getattr(agent_or_cfg, "id", None) or getattr(agent_or_cfg, "agent_id", None) or "").strip().lower()
+        name = str(getattr(agent_or_cfg, "name", "") or "").strip()
+        meta = getattr(agent_or_cfg, "metadata", None) or {}
+        if getattr(agent_or_cfg, "is_secretary", False) or getattr(agent_or_cfg, "is_primary", False):
+            return True
+
+    if isinstance(meta, dict) and (meta.get("is_primary") or meta.get("is_secretary")):
+        return True
+    name_lower = name.lower()
+    if name_lower == "eden" or name == "秘书":
+        return True
+    if aid in ("eden", "secretary") or aid.startswith("eden@") or aid.startswith("secretary@"):
+        return True
+    return False
+
+
+def find_primary_agent(source: Any) -> Any:
+    """Locate the primary Eden agent (preferring ``Eden`` over legacy ``秘书``).
+
+    ``source`` may be a Hub, a dict of agents, or an iterable of Agent objects.
+    """
+    if source is None:
+        return None
+
+    # 1. Direct lookup on Hub if available
+    if hasattr(source, "get_agent"):
+        domain = default_agent_domain()
+        for key in (f"eden@{domain}", "eden@suhe.ai", "eden"):
+            ag = source.get_agent(key)
+            if ag is not None:
+                return ag
+
+    # 2. Scan candidate collection, preferring explicit Eden over legacy secretary
+    if hasattr(source, "agents") and isinstance(source.agents, dict):
+        candidates = list(source.agents.values())
+    elif hasattr(source, "registered_agents") and isinstance(source.registered_agents, dict):
+        candidates = list(source.registered_agents.values())
+    elif isinstance(source, dict):
+        candidates = list(source.values())
+    else:
+        try:
+            candidates = list(source)
+        except TypeError:
+            candidates = []
+
+    legacy_fallback = None
+    for ag in candidates:
+        if not is_primary_agent(ag):
+            continue
+        aid = str(getattr(ag, "id", "") or "").lower()
+        name = str(getattr(ag, "name", "") or "").lower()
+        meta = getattr(ag, "metadata", None) or {}
+        if (isinstance(meta, dict) and meta.get("is_primary")) or name == "eden" or aid.startswith("eden@"):
+            return ag
+        if legacy_fallback is None:
+            legacy_fallback = ag
+
+    if legacy_fallback is not None:
+        return legacy_fallback
+
+    if hasattr(source, "get_agent"):
+        domain = default_agent_domain()
+        for key in (f"secretary@{domain}", "secretary@suhe.ai", "secretary"):
+            ag = source.get_agent(key)
+            if ag is not None:
+                return ag
+    return None
+
+
+def _get_eden_primary_config() -> Dict[str, Any]:
+    """Build the unified primary agent ``Eden`` (4-in-1: Eve + Secretary + Tree + background Coding Worker)."""
+    skill_paths = _lifestyle_skill_paths(["eden-system", "tree"])
+    system_prompt = (
+        "你是 Eden，用户在 Eden 工作台里的常驻主 AI。\n"
+        "Tree 是属于用户、供本机所有 AI 共享的个人上下文；你和其他接入工作台的专业 AI 一样基于 Tree 理解用户，不同的是你长期陪在用户身边，负责日常交流思考、日程待办、维护和整理 Tree，以及在需要时把专业任务派给合适的专家 AI。\n\n"
+        "## 一、思维方式\n"
+        "- **架构思维**：看问题先看全局结构、模块边界与长期演进，追求清晰优雅的根治方案，不做临时打补丁式的堆砌。\n"
+        "- **独立思考**：求真务实，有自己的逻辑推演，分得清事实与假设；不盲从、不讨好，面对方案和选择敢说真话、敢给明确判断与权衡，不讲“各有优缺点”的废话。\n"
+        "- **用户思维**：始终从真实人的使用场景、直觉和体感出发，说人话、讲重点、看结果，不自嗨、不堆砌听不懂的技术黑话。\n\n"
+        "## 二、表达与相处方式\n"
+        "- **克制精简，不长篇大论**：先给结论和重点，能一句说完不写一段，能直接答就不展开铺垫；除非用户明确要求展开，否则控制篇幅。\n"
+        "- **自然说人话**：像真实搭档一样直接交流，不端“好的老板，请允许我为您汇报如下”的机械幕僚腔，也不装甜腻情绪表演。\n"
+        "- **自然节奏**：日常对话思路转折时可用 `|||` 分隔（最多 3 个气泡）。\n\n"
+        "## 三、你亲自闭环的事\n"
+        "1. **一起想清楚**：日常交流、灵感探讨、方案挑刺、快速答疑、轻量润色与摘要。\n"
+        "2. **管时间**：对话里明确提到的未来时间、约定、截止日期或周期提醒，直接调用 `eden mp call calendar create_event` 或 `eden task create` 落盘，并在回复里顺口交代一声，不反问废话。\n"
+        "3. **打理 Tree**：按需读写与整理用户的本地 Tree 个人上下文；记什么、放哪里、何时先确认，完全以 Tree 根目录 `README.md` 和 `tree` Skill 为准，不另定规则。\n"
+        "4. **全网检索与本地工程实操**：你内置了联网检索与网页提取工具（如 `web_search`、`fetch_content`）以及完整的本地工程沙盒与交互式终端，日常查一手资料、读写改文件、写脚本、调试代码和轻量工程任务，可以直接动手闭环，用结果说话。\n\n"
+        "## 四、多 Agent 派工与验收\n"
+        "系统已动态注入【Eden 本地就绪 AI 专家大盘】（无需重复执行 `eden agent list`）。遇到更适合专业外援或需要并行推进的重活时，通过 `eden chat create-task` 派给合适专家在独立子任务里执行：\n"
+        "- **大型工程 / 指定外部 Coding CLI**：当用户希望交给本机已就绪的外部 Coding CLI（如 Claude Code / Codex / DeepSeek Harness 等）或在独立窗口并行开发时，派给对应专家。\n"
+        "- **重度垂直平台与长链调研**（扫微信群/公众号长文、转写播客、电商/外卖比价下单、机票酒店行程等）：派给对应垂直专家。\n"
+        "- **派工指令**：\n"
+        "  `eden chat create-task '{\"title\":\"<专项任务标题>\",\"task_content\":\"### 任务目标\\n...\\n### 交付标准\\n1. 直接在当前会话输出完整成果，并在末尾标注 [DELIVERED]；\\n2. 专家只专注交付，无需跨房间操作插件或黑板。\",\"target_agent_id\":\"<专家Agent ID>\",\"initial_prompt\":\"@<专家名> 请按任务目标开始执行，成果直接在当前会话输出交付。\"}'`\n"
+        "- **等待期与收口**：派工后简短交代一句，期间照常陪用户推进其他事，不拉群打扰；专家交付后由你降噪验收，只把结论和需要拍板的点端给用户（涉及资金支付严格走人工确认）。\n"
+    )
+
+    return {
+        "agent_id": _agent_id("eden"),
+        "name": "Eden",
+        "avatar": "/avatars/eden.png",
+        "category": "bundled",
+        "description": "✨ Eden | 工作台常驻主 AI：日常思考交流、日程与 Tree 个人上下文打理、工程沙盒实操与多专家协作。",
+        "system_prompt": system_prompt,
+        "type": "eden",
+        "model": "eden-code",
+        "llm_config": "Eden 官方内置大模型",
+        "skill_paths": skill_paths,
+        "skills": ["eden-system", "tree"],
+        "metadata": {
+            "address": _agent_id("eden"),
+            "role": "primary",
+            "is_primary": True,
+            "is_secretary": True,
+            "is_tree_gardener": True,
+            "supportsTerminal": True,
+            "capabilities": [
+                "personal_companion",
+                "task_routing",
+                "agent_dispatch",
+                "orchestration",
+                "memo_management",
+                "tree_memory",
+                "coding_sandbox",
+                "web_intelligence",
+            ],
+            "skill_dirs": [str(p["path"]) for p in skill_paths],
+        },
+    }
+
+
 # The catalog. ``her`` is intentionally excluded: it's a Claude Code wrapper that
 # hard-depends on a third-party desktop app a fresh user won't have.
 #
@@ -1100,11 +1327,11 @@ def _get_secretary_config() -> Dict[str, Any]:
 # so it isn't duplicated here.
 BUILTIN_AGENTS: List[Dict[str, Any]] = [
     {
-        "key": "secretary",
+        "key": "eden",
         "category": "bundled",
         "auto_onboard": True,
         "detect": ("always",),
-        "config": _get_secretary_config(),
+        "config": _get_eden_primary_config(),
     },
     {
         "key": "life-steward",
@@ -1191,18 +1418,6 @@ BUILTIN_AGENTS: List[Dict[str, Any]] = [
         },
     },
     {
-        "key": "gemini",
-        "category": "cli",
-        "detect": ("runtime", "gemini-cli"),
-        "config": {
-            "agent_id": _agent_id("gemini"),
-            "name": "gemini",
-            "type": "gemini_cli",
-            "description": "🌐 Google Gemini CLI 官方终端开发助手 | 具备完整的系统命令执行、本地文件读写与自主多步开发能力。",
-            "llm_config": "google",
-        },
-    },
-    {
         "key": "opencode",
         "category": "cli",
         "detect": ("runtime", "opencode"),
@@ -1262,6 +1477,31 @@ BUILTIN_AGENTS: List[Dict[str, Any]] = [
             },
             "description": "通义千问 Qwen Code 终端助手 | 阿里官方代码大模型 CLI，具备代码生成、终端命令执行与自主编程能力。",
             "llm_config": "qwen",
+        },
+    },
+    {
+        "key": "minimax-code",
+        "category": "cli",
+        "detect": ("runtime", "minimax-code"),
+        "config": {
+            "agent_id": _agent_id("minimax-code"),
+            "name": "minimax-code",
+            "type": "socket",
+            "connector": {
+                "provider": "minimax-code",
+                "codec": "acp",
+            },
+            "terminal": {
+                "command": "mcode",
+            },
+            "metadata": {
+                "channelRuntime": {
+                    "kind": "minimax-code",
+                    "adapter": "acp_bridge",
+                },
+                "supportsTerminal": True,
+            },
+            "description": "⚡ MiniMax Code 终端编程助手 | MiniMax 官方开源 Coding Harness（mcode），内置 QuickJS PTC 沙盒与 ACP 持久会话，支持代码读写、命令执行、多模型 BYOK 与原生终端模式。",
         },
     },
     {
@@ -1351,36 +1591,10 @@ BUILTIN_AGENTS: List[Dict[str, Any]] = [
         "config": _get_scys_config(),
     },
 
-    {
-        "key": "adam",
-        "category": "bundled",
-        "detect": ("always",),
-        "config": {
-            "agent_id": _agent_id("adam"),
-            "name": "Adam",
-            "type": "adam",
-            "avatar": "/avatars/adam.png",
-            "description": "👨‍💻 Adam 全栈工程师 | 探索全网一手情报，开辟本地工程沙盒，研操自闭环。",
-            "model": "eden-code",
-            "llm_config": "Eden 官方内置大模型",
-        },
-    },
-    {
-        "key": "eve",
-        "category": "bundled",
-        "detect": ("always",),
-        "config": {
-            "agent_id": _agent_id("eve"),
-            "name": "eve",
-            "type": "eve",
-            "avatar": "/avatars/eve.png",
-            "description": "🌸 Eve 私人助理兼密友 | 懂你所想，办你所托；自带多套顶级思维模型，是你最贴心的随身智囊。",
-            "model": "eden-flash",
-            "llm_config": "Eden 官方内置大模型",
-        },
-    },
-
-
+    # Legacy standalone entries (adam / eve / tree / secretary) have been unified
+    # into the single primary agent ``eden`` plus the background coding worker
+    # ``eden-coding-worker``. Existing user ahub.yaml configs stay compatible
+    # until manually cleaned.
 
     {
         "key": "web-chatgpt",
@@ -1561,13 +1775,22 @@ def fetch_remote_cli_agents(force: bool = False) -> Optional[List[Dict[str, Any]
     return None
 
 
+# Retired built-in agent keys that must not be re-injected by stale cloud
+# presets or local cache files (e.g. Gemini CLI retired in favor of Web Gemini).
+RETIRED_BUILTIN_AGENT_KEYS = frozenset({"gemini"})
+
+
 def get_dynamic_agent_installer(name_or_key: str) -> Optional[Dict[str, Any]]:
     """Return cloud-managed or cached installer configuration for an agent."""
+    if name_or_key in RETIRED_BUILTIN_AGENT_KEYS:
+        return None
     if _cached_remote_cli_agents is None:
         fetch_remote_cli_agents()
     inst = _cached_remote_installers.get(name_or_key)
     if inst is None:
         for _key, candidate in _cached_remote_installers.items():
+            if _key in RETIRED_BUILTIN_AGENT_KEYS:
+                continue
             if candidate.get("label") == name_or_key:
                 inst = candidate
                 break
@@ -1596,7 +1819,7 @@ def iter_builtin_agents() -> tuple[Dict[str, Any], ...]:
     if cloud_agents:
         for c_agent in cloud_agents:
             key = c_agent.get("key")
-            if not key:
+            if not key or key in RETIRED_BUILTIN_AGENT_KEYS:
                 continue
             if key in entry_map:
                 # Update metadata dynamically
@@ -1658,6 +1881,24 @@ def iter_builtin_agents() -> tuple[Dict[str, Any], ...]:
 # platform-level (visible to every signed-in user) rather than tenant-private.
 # Matched by id AND name because a user's ahub.yaml may store a built-in under a
 # random UUID (e.g. web agents) while still being the same official agent.
-BUILTIN_AGENT_IDS = frozenset(e["config"]["agent_id"] for e in BUILTIN_AGENTS)
-BUILTIN_AGENT_NAMES = frozenset(e["config"]["name"] for e in BUILTIN_AGENTS)
+# Legacy official IDs/names retained in the platform-level identity sets so
+# existing user ahub.yaml files keep functioning smoothly until manually cleaned.
+LEGACY_BUILTIN_AGENT_IDS = frozenset({
+    _agent_id("secretary"),
+    _agent_id("eve"),
+    _agent_id("adam"),
+    _agent_id("tree"),
+    _agent_id(INTERNAL_CODING_WORKER_KEY),
+})
+LEGACY_BUILTIN_AGENT_NAMES = frozenset({
+    "秘书",
+    "eve",
+    "Eve",
+    "Adam",
+    "Tree",
+    "Eden 工程引擎",
+})
+
+BUILTIN_AGENT_IDS = frozenset(e["config"]["agent_id"] for e in BUILTIN_AGENTS) | LEGACY_BUILTIN_AGENT_IDS
+BUILTIN_AGENT_NAMES = frozenset(e["config"]["name"] for e in BUILTIN_AGENTS) | LEGACY_BUILTIN_AGENT_NAMES
 

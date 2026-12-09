@@ -245,7 +245,13 @@ export class WebSocketService {
   private queueStreamingMessage(newMessage: any): void {
     const key = `${newMessage.sessionId}:${newMessage.id}`;
     if (this.cancelledMessageKeys.has(key)) return;
+    const isSystemMsg =
+      newMessage.sender === "system" ||
+      newMessage.senderId === "system" ||
+      Boolean(newMessage.is_system_notice) ||
+      Boolean(newMessage.metadata?.is_system_notice);
     const isAiMessage =
+      !isSystemMsg &&
       !newMessage.isUser &&
       newMessage.sender !== "user" &&
       newMessage.senderId !== "WebUser";
@@ -305,7 +311,13 @@ export class WebSocketService {
       this.typingQueue.delete(key);
       return;
     }
+    const isSystemMsg =
+      newMessage.sender === "system" ||
+      newMessage.senderId === "system" ||
+      Boolean(newMessage.is_system_notice) ||
+      Boolean(newMessage.metadata?.is_system_notice);
     const isAiMessage =
+      !isSystemMsg &&
       !newMessage.isUser &&
       newMessage.sender !== "user" &&
       newMessage.senderId !== "WebUser";
@@ -343,11 +355,19 @@ export class WebSocketService {
       isStreaming: false,
       isUsingTool: false,
     }, { updateUnread: false });
-    store.markAssistantCompletionUnread(finalMessage.sessionId, finalMessage.id, finalMessage);
-    store.updateSessionLastMessage(finalMessage.sessionId, finalMessage);
-    store.setSessionRunningState?.(finalMessage.sessionId, null);
+    const isSystemCompletion =
+      finalMessage.sender === "system" ||
+      finalMessage.senderId === "system" ||
+      Boolean(finalMessage.is_system_notice) ||
+      Boolean(finalMessage.metadata?.is_system_notice);
+    if (!isSystemCompletion) {
+      store.markAssistantCompletionUnread(finalMessage.sessionId, finalMessage.id, finalMessage);
+      store.updateSessionLastMessage(finalMessage.sessionId, finalMessage);
+      store.setSessionRunningState?.(finalMessage.sessionId, null);
+    }
 
     const isAiCompletion =
+      !isSystemCompletion &&
       !finalMessage.isUser &&
       finalMessage.sender !== "user" &&
       finalMessage.senderId !== "WebUser";
@@ -362,7 +382,7 @@ export class WebSocketService {
         const sepIdx = finalMessage.sessionId.indexOf("::");
         const cloudGroupId = sepIdx === -1 ? finalMessage.sessionId : finalMessage.sessionId.slice(0, sepIdx);
         const cloudThreadId = sepIdx === -1 ? undefined : finalMessage.sessionId.slice(sepIdx + 2);
-        groupsAPI.sendMessage(cloudGroupId, finalMessage.content, {
+        const payload = {
           clientMsgId: finalMessage.id,
           client_msg_id: finalMessage.id,
           id: finalMessage.id,
@@ -373,9 +393,24 @@ export class WebSocketService {
             senderId: finalMessage.senderId || "agent_ai",
             isAi: true,
           },
-        }).catch((err) => {
-          console.debug("[WebSocketService] Failed to sync AI reply to cloud group:", err);
-        });
+        };
+        // 带退避重试的幂等云端同步，防止瞬时网络抖动导致好友端漏收 AI 回复
+        (async () => {
+          const delays = [0, 1500, 3500];
+          for (let attempt = 0; attempt < delays.length; attempt++) {
+            if (delays[attempt] > 0) {
+              await new Promise((r) => setTimeout(r, delays[attempt]));
+            }
+            try {
+              await groupsAPI.sendMessage(cloudGroupId, finalMessage.content, payload);
+              return;
+            } catch (err) {
+              if (attempt === delays.length - 1) {
+                console.warn("[WebSocketService] Failed to sync AI reply to cloud group after retries:", err);
+              }
+            }
+          }
+        })();
       }
     }
   }
@@ -843,12 +878,18 @@ export class WebSocketService {
           newMessage
         );
 
-        const isAiMessage =
-          !newMessage.isUser &&
-          newMessage.sender !== "user" &&
-          newMessage.senderId !== "WebUser";
+        const isSystemMsg =
+          newMessage.sender === "system" ||
+          newMessage.senderId === "system" ||
+          Boolean(newMessage.is_system_notice) ||
+          Boolean(newMessage.metadata?.is_system_notice);
+        const isUserMsg =
+          Boolean(newMessage.isUser) ||
+          newMessage.sender === "user" ||
+          newMessage.senderId === "WebUser";
+        const isAiMessage = !isSystemMsg && !isUserMsg;
 
-        if (!isAiMessage && newMessage.sessionId) {
+        if (isUserMsg && newMessage.sessionId) {
           this.clearSessionCancelled(newMessage.sessionId);
         }
 
@@ -1269,6 +1310,27 @@ export class WebSocketService {
         break;
       }
 
+      case "cloud_groups_updated": {
+        debugLog("[WebSocketService] Cloud groups push event received:", message.data);
+        this.scheduleCloudGroupsSync();
+        break;
+      }
+
+      case "cloud_friends_updated": {
+        debugLog("[WebSocketService] Cloud friends push event received:", message.data);
+        store.fetchFriends();
+        store.fetchPendingFriendRequestsCount();
+        break;
+      }
+
+      case "cloud_auth_expired": {
+        debugLog("[WebSocketService] Cloud auth expired push received:", message.data);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("eden:cloud-auth-expired", { detail: message.data }));
+        }
+        break;
+      }
+
       case "new_moment": {
         const newMoment = normalizeMoment(message.data as any);
         debugLog("[WebSocketService] New moment received:", newMoment);
@@ -1340,6 +1402,18 @@ export class WebSocketService {
       }
     }
     store.clearSessionRunningState(sessionId);
+  }
+
+  private cloudGroupsSyncTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private scheduleCloudGroupsSync(): void {
+    if (this.cloudGroupsSyncTimer !== null) {
+      clearTimeout(this.cloudGroupsSyncTimer);
+    }
+    this.cloudGroupsSyncTimer = setTimeout(() => {
+      this.cloudGroupsSyncTimer = null;
+      useEdenStore.getState().syncCloudGroups().catch(() => {});
+    }, 250);
   }
 
   cancelGeneration(sessionId: string, agentId?: string) {

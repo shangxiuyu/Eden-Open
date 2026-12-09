@@ -85,6 +85,7 @@ export function resolveUserAvatarUrl(avatar?: string | null): string {
       "cyberpunk_robot.png",
       "deepseek-harness.png",
       "deepseek-harness.svg",
+      "eden.png",
       "eve.png",
       "fliggy.png",
       "haina.png",
@@ -113,6 +114,8 @@ export function resolveUserAvatarUrl(avatar?: string | null): string {
       "jd.svg",
       "keep.png",
       "keep.svg",
+      "tree.png",
+      "tree.svg",
       "life-steward.png",
     ].includes(cleanFilename);
     if (!isBuiltin) {

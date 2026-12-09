@@ -55,7 +55,7 @@ interface EdenStore {
   // 会话列表
   sessions: Session[];
   setSessions: (sessions: Session[]) => void;
-  syncCloudGroups: () => Promise<void>;
+  syncCloudGroups: () => Promise<"ok_push" | "ok_poll" | "unauthenticated" | "token_expired" | "error">;
   addSession: (session: Session) => void;
   updateSession: (sessionId: string, updates: Partial<Session>) => void;
   replaceSession: (temporarySessionId: string, session: Session) => boolean;

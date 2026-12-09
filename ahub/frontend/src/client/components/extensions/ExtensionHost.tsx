@@ -71,7 +71,7 @@ export const ExtensionHost: React.FC<ExtensionHostProps> = (props) => {
             props.onSendMessage(message.payload.content, message.payload.mentions);
           }
         }
-        // 跨域便签双向保存
+        // 跨域插件双向保存
         if (message.type === "EDEN_MEMO_SAVE") {
           try {
             await useMemoStore.getState().saveMemoToServer(
@@ -89,7 +89,7 @@ export const ExtensionHost: React.FC<ExtensionHostProps> = (props) => {
         }
       });
 
-      // 监听全局便签更新事件，向 Iframe 派发
+      // 监听全局插件更新事件，向 Iframe 派发
       const handleMemoUpdate = (evt: Event) => {
         const customEvt = evt as CustomEvent;
         if (customEvt.detail?.sessionId === props.sessionId && customEvt.detail?.memoId === manifest.id) {
@@ -106,7 +106,7 @@ export const ExtensionHost: React.FC<ExtensionHostProps> = (props) => {
 
     const handleIframeLoad = () => {
       setIframeLoaded(true);
-      // 宿主向 Iframe 发送握手初始化数据，包含当前最新聊天消息与当前插件便签数据
+      // 宿主向 Iframe 发送握手初始化数据，包含当前最新聊天消息与当前插件插件数据
       const memo = useMemoStore.getState().getMemo(props.sessionId, manifest.id);
       extensionBridge.postToIframe(iframeRef.current, manifest.id, "EDEN_EXT_INIT", {
         sessionId: props.sessionId,

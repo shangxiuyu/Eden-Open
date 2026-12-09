@@ -258,8 +258,13 @@ class ChatPersistenceMixin:
                     )
         return grouped
 
-    async def get_agent_recent_activity(self, agent_id: str, days: int = 2,
-                                        limit: int = 40) -> List[Dict[str, Any]]:
+    async def get_agent_recent_activity(
+        self,
+        agent_id: str,
+        days: int = 2,
+        limit: int = 40,
+        owner_user_id: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
         """Return recent *real* conversation the agent took part in, as raw
         material for "did anything worth sharing actually happen?".
 
@@ -270,14 +275,21 @@ class ChatPersistenceMixin:
         caller can tell separate conversations apart.
         """
         since = datetime.now() - timedelta(days=days)
+        resolved_tenant = None
+        if owner_user_id is not None:
+            clean = str(owner_user_id).strip()
+            resolved_tenant = "local-default" if (not clean or clean in ("WebUser", "guest", "local")) else clean
         async with self.async_session() as session:
-            # Rooms this agent has spoken in recently.
+            # Rooms this agent has spoken in recently (scoped to tenant when provided).
             room_stmt = (
                 select(MessageRecord.room_id)
+                .join(RoomRecord, RoomRecord.id == MessageRecord.room_id)
                 .where(MessageRecord.sender_id == agent_id)
                 .where(MessageRecord.timestamp >= since)
-                .distinct()
             )
+            if resolved_tenant is not None:
+                room_stmt = room_stmt.where(RoomRecord.tenant_id == resolved_tenant)
+            room_stmt = room_stmt.distinct()
             room_result = await session.execute(room_stmt)
             room_ids = [r for (r,) in room_result.all()]
             if not room_ids:
@@ -294,6 +306,8 @@ class ChatPersistenceMixin:
                 .order_by(MessageRecord.timestamp.desc())
                 .limit(limit)
             )
+            if resolved_tenant is not None:
+                stmt = stmt.where(RoomRecord.tenant_id == resolved_tenant)
             result = await session.execute(stmt)
             rows = list(result.all())
             rows.reverse()

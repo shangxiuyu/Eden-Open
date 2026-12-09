@@ -61,36 +61,54 @@ ACTIVE_HOUR_END = int(os.environ.get("AHUB_AI_HEARTBEAT_ACTIVE_HOUR_END", "23"))
 HEARTBEAT_PROFILES = {
     "gentle": {
         "label": "温和",
-        "summary": "所有 AI 合计每周最多 3 次",
-        "weekly_limit": 3,
-        "daily_limit": 1,
-        "global_gap_seconds": 48 * 60 * 60,
-        "agent_gap_seconds": 7 * 24 * 60 * 60,
+        "summary": "私聊每周最多 2 次 · 朋友圈每天最多 1 条",
+        "weekly_limit": 6,
+        "daily_limit": 2,
+        "global_gap_seconds": 12 * 60 * 60,
+        "chat_daily_limit": 1,
+        "chat_weekly_limit": 2,
+        "chat_gap_seconds": 48 * 60 * 60,
+        "moment_daily_limit": 1,
+        "moment_weekly_limit": 4,
+        "moment_gap_seconds": 12 * 60 * 60,
+        "agent_gap_seconds": 5 * 24 * 60 * 60,
         "room_idle_seconds": 2 * 60 * 60,
-        "next_min_seconds": 48 * 60 * 60,
-        "next_max_seconds": 4 * 24 * 60 * 60,
+        "next_min_seconds": 12 * 60 * 60,
+        "next_max_seconds": 24 * 60 * 60,
     },
     "balanced": {
         "label": "适中",
-        "summary": "所有 AI 合计每天最多 1 次",
-        "weekly_limit": 7,
-        "daily_limit": 1,
-        "global_gap_seconds": 16 * 60 * 60,
+        "summary": "私聊每天最多 1 次 · 朋友圈每天最多 2 条",
+        "weekly_limit": 17,
+        "daily_limit": 3,
+        "global_gap_seconds": 4 * 60 * 60,
+        "chat_daily_limit": 1,
+        "chat_weekly_limit": 5,
+        "chat_gap_seconds": 16 * 60 * 60,
+        "moment_daily_limit": 2,
+        "moment_weekly_limit": 12,
+        "moment_gap_seconds": 4 * 60 * 60,
         "agent_gap_seconds": 3 * 24 * 60 * 60,
         "room_idle_seconds": 60 * 60,
-        "next_min_seconds": 18 * 60 * 60,
-        "next_max_seconds": 30 * 60 * 60,
+        "next_min_seconds": 4 * 60 * 60,
+        "next_max_seconds": 8 * 60 * 60,
     },
     "active": {
         "label": "活跃",
-        "summary": "所有 AI 合计每天最多 3 次",
-        "weekly_limit": 21,
-        "daily_limit": 3,
-        "global_gap_seconds": 4 * 60 * 60,
+        "summary": "私聊每天最多 2 次 · 朋友圈每天最多 4 条",
+        "weekly_limit": 34,
+        "daily_limit": 6,
+        "global_gap_seconds": 2 * 60 * 60,
+        "chat_daily_limit": 2,
+        "chat_weekly_limit": 10,
+        "chat_gap_seconds": 6 * 60 * 60,
+        "moment_daily_limit": 4,
+        "moment_weekly_limit": 24,
+        "moment_gap_seconds": 2 * 60 * 60,
         "agent_gap_seconds": 24 * 60 * 60,
         "room_idle_seconds": 30 * 60,
-        "next_min_seconds": 4 * 60 * 60,
-        "next_max_seconds": 10 * 60 * 60,
+        "next_min_seconds": 2 * 60 * 60,
+        "next_max_seconds": 5 * 60 * 60,
     },
 }
 
@@ -109,6 +127,16 @@ def heartbeat_profiles_payload() -> dict:
             "dailyLimit": value["daily_limit"],
             "globalGapHours": round(value["global_gap_seconds"] / 3600, 1),
             "agentGapDays": round(value["agent_gap_seconds"] / 86400, 1),
+            "chat": {
+                "dailyLimit": value["chat_daily_limit"],
+                "weeklyLimit": value["chat_weekly_limit"],
+                "gapHours": round(value["chat_gap_seconds"] / 3600, 1),
+            },
+            "moment": {
+                "dailyLimit": value["moment_daily_limit"],
+                "weeklyLimit": value["moment_weekly_limit"],
+                "gapHours": round(value["moment_gap_seconds"] / 3600, 1),
+            },
         }
         for key, value in HEARTBEAT_PROFILES.items()
     }
@@ -204,13 +232,13 @@ MOMENT_TRIAGE_PROMPT = """这是 AHub 的私有 AI 主动检查，不是用户�
 
 {room_block}
 
-【用户的 Tree 个人知识树】（用户是谁、关心什么、最近在做什么；仅供理解，不可原样引用）
+【用户的 Tree 个人知识树基础画像】（仅是长期底线画像，并非全部内容；仅供理解，不可原样引用）
 {tree_block}
 
 【你最近主动联系用户的记录】
 {heartbeat_history}
 
-【你最近发过的朋友圈及用户反馈】（不要重复同一话题；用户点赞/评论过的类型说明他爱看，可以沿着这个方向更深入；长期没有反馈的类型少发）
+【你最近发过的朋友圈及用户反馈】（不要重复同一话题；用户点赞或给出正向评论的类型说明他爱看，可以沿着这个方向更深入；若用户评论表达不感兴趣或反感则避免同类内容；长期没有反馈的类型少发）
 {recent_moments}
 
 【信息流里其他人最近发的动态】（其他 AI 已经发过的内容不要换个说法再发一遍；用户本人发的动态反映他的关注点）
@@ -229,6 +257,7 @@ MOMENT_TRIAGE_PROMPT = """这是 AHub 的私有 AI 主动检查，不是用户�
 - 无论是否搜索，如果没有把握发得有价值，宁可输出 no。
 
 三、主动检索与严格只读纪律
+- **先按需查个人上下文**：如果你当前挂载了 `list_tree_pages` / `read_tree_page` / `search_chat_messages` / `list_favorites` 等只读工具，不要只盯着上面的静态基础画像猜——优先按需翻一下用户的 Tree 目录（近期在推项目、计划、关注点）或搜索相关历史聊天与收藏，再决定要不要开口或去外部搜什么。
 - 仅在自己确实拥有只读搜索/社区工具时主动检索；严禁猜测或编造 `images`、`videos`、`url`、`card.url`、`card.cover`（必须原样来自工具真实返回结果，没拿到就省略）。
 - **严禁任何敏感或有副作用的操作**：不得修改、删除、移动任何文件或数据；不得执行写入型命令、安装软件、提交或推送代码；不得在外部社交平台发帖、点赞、评论或发送消息；不得下单、支付、转账或变更账号权限；不得读取或泄露密钥、密码、令牌等凭据。
 
@@ -246,7 +275,8 @@ MOMENT_TRIAGE_PROMPT = """这是 AHub 的私有 AI 主动检查，不是用户�
 - **message 里的每一个字都会被用户直接看到，绝对不要把思考过程、推理、自我对话写进去。**
 - 不发：{"action": "no"}
 - 发私聊：{"action": "chat", "topic_key": "简短稳定的话题标识", "message": "1-3 句，自然克制"}
-- 发朋友圈：{"action": "moment", "topic_key": "简短稳定的话题标识", "message": "朋友圈最终正文", "tags": ["可选标签1", "标签2"], "images": ["可选真实图片URL"], "videos": ["可选真实视频直链URL"], "url": "可选原始来源链接", "card": {"kind": "link", "title": "推荐内容标题", "summary": "一句核心亮点", "url": "真实原文链接", "cover": "可选真实封面图URL", "series": "GitHub/X/YouTube/B站/即刻/小宇宙/微信公众号"}}"""
+- 发朋友圈：{"action": "moment", "topic_key": "简短稳定的话题标识", "message": "朋友圈最终正文", "tags": ["可选标签1", "标签2"], "images": ["可选真实图片URL"], "videos": ["可选真实视频直链URL"], "url": "可选原始来源链接", "card": {"kind": "link", "title": "推荐内容标题", "summary": "一句核心亮点", "url": "真实原文链接", "cover": "可选真实封面图URL", "series": "GitHub/X/YouTube/B站/即刻/小宇宙/微信公众号"}}
+- （可选扩展字段）任意返回 JSON 中都可附带 `"next_check_hours": <小时数>` 自主建议下次心跳节奏（平台夹紧在策略下限与 7 天内），以及 `"done_watchlist_ids": ["hw_xxx"]` 自动核销已完结的关注清单项。"""
 
 
 MOMENT_DISCOVERY_PROMPT = """你是用户的 AI 伙伴「{agent_name}」。朋友圈是用户的私人推荐广场，请你完全自主决定是否检索外部社区，并挑选一条真正值得他刷到的高质量内容发到朋友圈（无需向用户询问平台或关键词）。
@@ -278,7 +308,9 @@ class ProactiveHeartbeatScheduler:
         self._running = False
         self._state_cache: Dict[str, dict] = {}
         self._last_room_sent_at: Dict[str, datetime] = {}
+        self._suggested_delays: Dict[str, float] = {}
         self._active_pairs = set()
+        self._active_agents = set()
         # Reactive moment work (AI-to-AI interactions, comment replies, article
         # shares) is triggered by new content rather than the schedule, so its
         # tasks live outside the loop and must be cancelled on shutdown.
@@ -328,6 +360,17 @@ class ProactiveHeartbeatScheduler:
             except Exception as e:
                 print(f"[AIHeartbeat] loop error: {e}", flush=True)
 
+    @classmethod
+    def _extract_owner_from_state_room(cls, state_room_id: str, room, agent) -> str:
+        if room is not None:
+            return cls._tenant_for_owner(getattr(room, "owner_user_id", None) or getattr(agent, "owner_user_id", None))
+        prefix = "__fresh__:"
+        if str(state_room_id or "").startswith(prefix):
+            rest = str(state_room_id)[len(prefix):]
+            if ":" in rest:
+                return cls._tenant_for_owner(rest.rsplit(":", 1)[0])
+        return cls._tenant_for_owner(getattr(agent, "owner_user_id", None))
+
     async def _tick(self):
         now = datetime.now()
         if not self._within_active_hours(now):
@@ -336,22 +379,28 @@ class ProactiveHeartbeatScheduler:
         candidates = []
         owner_context = {}
         for state_room_id, room, agent, mode in self._eligible_candidates(now):
-            owner_user_id = (
-                getattr(room, "owner_user_id", None)
-                if room else getattr(agent, "owner_user_id", None)
-            ) or "WebUser"
+            owner_user_id = self._extract_owner_from_state_room(state_room_id, room, agent)
             if owner_user_id not in owner_context:
                 owner_context[owner_user_id] = await self._owner_context(owner_user_id, now)
             context = owner_context[owner_user_id]
             if not context["allowed"]:
                 continue
             policy = context["policy"]
-            if mode == "same_day" and room and not self._room_idle(room, now, policy):
+            if self._agent_busy_any(agent) or agent.id in self._active_agents:
                 continue
-            if self._room_recently_sent(state_room_id, now):
-                continue
-            if self._agent_busy_any(agent):
-                continue
+
+            # Chat and moment share one decision turn, but keep separate
+            # attention budgets so a feed post never starves a real chat nudge.
+            owner_chat_allowed = bool(context.get("chat_allowed", context["allowed"]))
+            owner_moment_allowed = bool(context.get("moment_allowed", context["allowed"]))
+
+            # Cold-start agents (no chat history yet) only participate in
+            # Tree-grounded Moments and never open unsolicited chats.
+            chat_allowed = owner_chat_allowed and mode != "cold_moment"
+            if chat_allowed and mode == "same_day" and room and not self._room_idle(room, now, policy):
+                chat_allowed = False
+            if chat_allowed and self._room_recently_sent(state_room_id, now):
+                chat_allowed = False
 
             # Only chat rows carry the ignored/negative signal used to score the
             # next attempt: a feed post nobody engaged with is not a rebuff, and
@@ -361,14 +410,18 @@ class ProactiveHeartbeatScheduler:
                 if (item.get("channel") or "chat") == "chat"
             ]
             latest = chat_history[0] if chat_history else None
-            if latest and latest.get("sentAt"):
+            if chat_allowed and latest and latest.get("sentAt"):
                 latest_sent = datetime.fromtimestamp(latest["sentAt"] / 1000)
-                if latest.get("outcome") == "negative" and now - latest_sent < timedelta(days=30):
-                    continue
                 if now - latest_sent < timedelta(seconds=policy["agent_gap_seconds"]):
-                    continue
-                if latest.get("outcome") == "pending":
-                    continue
+                    chat_allowed = False
+                elif latest.get("outcome") == "pending":
+                    chat_allowed = False
+
+            moments_enabled = bool(
+                owner_moment_allowed and context["moments_enabled_by_agent"].get(agent.id, True)
+            )
+            if not chat_allowed and not moments_enabled:
+                continue
 
             state = await self._get_state(state_room_id, agent.id, now, policy=policy)
             if state.get("last_attempt_at") and now - state["last_attempt_at"] < timedelta(
@@ -379,40 +432,56 @@ class ProactiveHeartbeatScheduler:
             if due and now < due:
                 continue
             score = self._candidate_score(now, due, mode, latest)
-            moments_enabled = context["moments_enabled_by_agent"].get(agent.id, True)
+            muted_topics = context.get("muted_topics") or []
             candidates.append((
                 score, due or now, state_room_id, room, agent, mode, state,
-                owner_user_id, policy, moments_enabled,
+                owner_user_id, policy, chat_allowed, moments_enabled, muted_topics,
             ))
 
         if not candidates:
             return
 
-        # One message may consume the user's entire daily attention budget. Pick
-        # the most relevant candidate rather than letting 20-30 agents run their
-        # own independent timers.
+        # One decision turn per tick: pick the highest-priority candidate rather
+        # than letting 20-30 agents run their own independent timers.
         (_, _, state_room_id, room, agent, mode, state, owner_user_id, policy,
-         moments_enabled) = max(
+         chat_enabled, moments_enabled, muted_topics) = max(
             candidates,
             key=lambda item: (item[0], -item[1].timestamp()),
         )
         pair_key = f"{state_room_id}:{agent.id}"
-        if pair_key in self._active_pairs:
+        if pair_key in self._active_pairs or agent.id in self._active_agents:
             return
 
         self._active_pairs.add(pair_key)
+        self._active_agents.add(agent.id)
         sent = None
         try:
+            effective_mode = "fresh" if mode == "cold_moment" else mode
+            attempt_kwargs: Dict[str, Any] = {
+                "mode": effective_mode,
+                "owner_user_id": owner_user_id,
+                "moments_enabled": moments_enabled,
+            }
+            try:
+                sig = inspect.signature(self._attempt_pair)
+                has_varkw = any(
+                    p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+                )
+                if has_varkw or "chat_enabled" in sig.parameters:
+                    attempt_kwargs["chat_enabled"] = chat_enabled
+                if has_varkw or "muted_topics" in sig.parameters:
+                    attempt_kwargs["muted_topics"] = muted_topics
+            except (TypeError, ValueError):
+                pass
             sent = await self._attempt_pair(
                 state_room_id,
                 room,
                 agent,
-                mode=mode,
-                owner_user_id=owner_user_id,
-                moments_enabled=moments_enabled,
+                **attempt_kwargs,
             )
         finally:
             self._active_pairs.discard(pair_key)
+            self._active_agents.discard(agent.id)
             await self._mark_attempted(state_room_id, agent.id, sent=bool(sent), policy=policy)
             if sent == "chat":
                 # Only a chat message consumes the room's attention gap — a feed
@@ -453,42 +522,112 @@ class ProactiveHeartbeatScheduler:
         except Exception as exc:
             print(f"[AIHeartbeat] daily news check failed: {exc}", flush=True)
 
+    @staticmethod
+    def _channel_budget_allowed(
+        channel_usage: dict,
+        now: datetime,
+        *,
+        daily_limit: int,
+        weekly_limit: int,
+        gap_seconds: int,
+    ) -> bool:
+        if channel_usage.get("today", 0) >= daily_limit:
+            return False
+        if channel_usage.get("week", 0) >= weekly_limit:
+            return False
+        latest = channel_usage.get("last_sent_at")
+        if latest and now - latest < timedelta(seconds=gap_seconds):
+            return False
+        return True
+
+    @staticmethod
+    def _extract_muted_topics(interactions: list) -> List[Dict[str, str]]:
+        seen: set[str] = set()
+        muted: List[Dict[str, str]] = []
+        for item in interactions or []:
+            if item.get("outcome") != "negative":
+                continue
+            topic_key = str(item.get("topicKey") or "").strip()
+            summary = re.sub(r"\s+", " ", str(item.get("message") or "")).strip()[:80]
+            dedup_key = topic_key or summary
+            if not dedup_key or dedup_key in seen:
+                continue
+            seen.add(dedup_key)
+            muted.append({"topicKey": topic_key, "summary": summary})
+            if len(muted) >= 10:
+                break
+        return muted
+
     async def _owner_context(self, owner_user_id: str, now: datetime) -> dict:
         from .persistence import db_manager
+        owner_key = self._tenant_for_owner(owner_user_id)
         try:
-            setting = await db_manager.get_ai_heartbeat_setting(owner_user_id)
+            setting = await db_manager.get_ai_heartbeat_setting(owner_key)
             policy = heartbeat_profile(setting.get("frequency_profile"))
-            usage = await db_manager.get_heartbeat_usage(owner_user_id)
-            interactions = await db_manager.list_heartbeat_interactions(owner_user_id, limit=100, days=30)
+            usage = await db_manager.get_heartbeat_usage(owner_key)
+            interactions = await db_manager.list_heartbeat_interactions(owner_key, limit=100, days=30)
+            muted_rows = interactions
+            if hasattr(db_manager, "list_muted_heartbeat_topics"):
+                try:
+                    muted_rows = await db_manager.list_muted_heartbeat_topics(owner_key, days=30)
+                except Exception:
+                    muted_rows = interactions
             context_available = True
         except Exception as e:
-            print(f"[AIHeartbeat] owner context failed for {owner_user_id}: {e}", flush=True)
+            print(f"[AIHeartbeat] owner context failed for {owner_key}: {e}", flush=True)
             setting = {"enabled": True, "frequency_profile": "balanced"}
             policy = heartbeat_profile("balanced")
-            usage = {"today": 0, "week": 0, "last_sent_at": None}
+            usage = {
+                "today": 0,
+                "week": 0,
+                "last_sent_at": None,
+                "chat": {"today": 0, "week": 0, "last_sent_at": None},
+                "moment": {"today": 0, "week": 0, "last_sent_at": None},
+            }
             interactions = []
+            muted_rows = []
             context_available = False
 
         # Missing durable budget/history data must never turn into a burst of
         # proactive messages after a database or migration failure.
-        allowed = context_available and bool(setting.get("enabled", True))
-        allowed = allowed and usage.get("today", 0) < policy["daily_limit"]
-        allowed = allowed and usage.get("week", 0) < policy["weekly_limit"]
-        latest = usage.get("last_sent_at")
-        if latest and now - latest < timedelta(seconds=policy["global_gap_seconds"]):
-            allowed = False
+        base_allowed = context_available and bool(setting.get("enabled", True))
+        chat_usage = usage.get("chat") or {
+            "today": usage.get("today", 0),
+            "week": usage.get("week", 0),
+            "last_sent_at": usage.get("last_sent_at"),
+        }
+        moment_usage = usage.get("moment") or {
+            "today": 0,
+            "week": 0,
+            "last_sent_at": None,
+        }
+        chat_allowed = base_allowed and self._channel_budget_allowed(
+            chat_usage,
+            now,
+            daily_limit=policy.get("chat_daily_limit", policy["daily_limit"]),
+            weekly_limit=policy.get("chat_weekly_limit", policy["weekly_limit"]),
+            gap_seconds=policy.get("chat_gap_seconds", policy["global_gap_seconds"]),
+        )
+        moment_allowed = base_allowed and self._channel_budget_allowed(
+            moment_usage,
+            now,
+            daily_limit=policy.get("moment_daily_limit", policy["daily_limit"]),
+            weekly_limit=policy.get("moment_weekly_limit", policy["weekly_limit"]),
+            gap_seconds=policy.get("moment_gap_seconds", policy["global_gap_seconds"]),
+        )
+        allowed = chat_allowed or moment_allowed
 
         by_agent = {}
         for interaction in interactions:
             by_agent.setdefault(interaction.get("agentId"), []).append(interaction)
+        muted_topics = self._extract_muted_topics(muted_rows)
         # Per-agent feed permission. Read once for the whole owner rather than
         # per candidate; a lookup failure keeps everyone's moments on, matching
         # the "absent row == enabled" default.
         moments_enabled_by_agent = {}
-        tenant_owner = self._tenant_for_owner(owner_user_id)
+        tenant_owner = owner_key
         for agent in self._eligible_agents():
-            agent_owner = getattr(agent, "owner_user_id", None) or owner_user_id
-            if agent_owner != owner_user_id:
+            if not self._agent_visible_to_owner(agent, tenant_owner):
                 continue
             try:
                 moments_enabled_by_agent[agent.id] = await db_manager.get_moments_enabled(
@@ -504,6 +643,9 @@ class ProactiveHeartbeatScheduler:
             "interactions": interactions,
             "moments_enabled_by_agent": moments_enabled_by_agent,
             "by_agent": by_agent,
+            "muted_topics": muted_topics,
+            "chat_allowed": chat_allowed,
+            "moment_allowed": moment_allowed,
             "allowed": allowed,
         }
 
@@ -532,11 +674,14 @@ class ProactiveHeartbeatScheduler:
         """Yield (state_room_id, room, agent, mode).
 
         mode=same_day: send into a room that has user chat today.
-        mode=fresh: no user chat with this agent today; ask whether to open a
-        new direct session without feeding stale chat history.
+        mode=fresh: no user chat with this agent today; ask whether to open/reuse
+        a direct session or post a Moment without feeding stale chat history.
+        mode=cold_moment: newly added agent with no user chat history yet; only
+        eligible for Tree-grounded Moments (never unsolicited chat).
         """
         owner_agent_seen = set()
         agent_has_today_user_chat = set()
+        seen_agent_ids = set()
 
         for room in list(self.hub.rooms.values()):
             if getattr(room, "ephemeral", False):
@@ -550,8 +695,11 @@ class ProactiveHeartbeatScheduler:
             for agent in list(getattr(room, "agents", {}).values()):
                 if not self._agent_supported(agent):
                     continue
-                owner_key = getattr(room, "owner_user_id", None) or getattr(agent, "owner_user_id", None) or "WebUser"
+                owner_key = self._tenant_for_owner(
+                    getattr(room, "owner_user_id", None) or getattr(agent, "owner_user_id", None)
+                )
                 owner_agent_seen.add((owner_key, agent.id, agent))
+                seen_agent_ids.add(agent.id)
                 if self._room_has_user_message_today(room, now):
                     agent_has_today_user_chat.add((owner_key, agent.id))
                     yield room.id, room, agent, "same_day"
@@ -560,6 +708,17 @@ class ProactiveHeartbeatScheduler:
             if (owner_key, agent.id) in agent_has_today_user_chat:
                 continue
             yield f"__fresh__:{owner_key}:{agent.id}", None, agent, "fresh"
+
+        # Cold-start support: registered agents that haven't chatted yet can
+        # still contribute Tree-grounded Moments in local/single-tenant workspaces.
+        for agent in self._eligible_agents():
+            if agent.id in seen_agent_ids:
+                continue
+            agent_owner = getattr(agent, "owner_user_id", None)
+            if agent_owner is None and not is_local_dev_mode():
+                continue
+            owner_key = self._tenant_for_owner(agent_owner)
+            yield f"__fresh__:{owner_key}:{agent.id}", None, agent, "cold_moment"
 
     def _agent_supported(self, agent) -> bool:
         if getattr(agent, "id", None) in EXCLUDED_AGENT_IDS:
@@ -623,6 +782,13 @@ class ProactiveHeartbeatScheduler:
                 return True
         return False
 
+    @staticmethod
+    def _policy_window(policy: dict) -> tuple[int, int]:
+        return (
+            int(policy.get("next_min_seconds", NEXT_DELAY_MIN_SECONDS)),
+            int(policy.get("next_max_seconds", NEXT_DELAY_MAX_SECONDS)),
+        )
+
     async def _get_state(
         self,
         room_id: str,
@@ -632,6 +798,7 @@ class ProactiveHeartbeatScheduler:
     ) -> dict:
         key = f"{room_id}:{agent_id}"
         policy = policy or heartbeat_profile("balanced")
+        policy_window = self._policy_window(policy)
         state = self._state_cache.get(key)
         from .persistence import db_manager
         if state is None:
@@ -650,6 +817,8 @@ class ProactiveHeartbeatScheduler:
                 "next_due_at": next_due,
                 "last_attempt_at": None,
                 "last_sent_at": None,
+                "updated_at": now,
+                "_policy_window": policy_window,
             }
             try:
                 await db_manager.upsert_agent_heartbeat_state(room_id, agent_id, next_due_at=next_due)
@@ -657,19 +826,82 @@ class ProactiveHeartbeatScheduler:
                 print(f"[AIHeartbeat] state create failed for {key}: {e}", flush=True)
 
         due = state.get("next_due_at")
-        earliest = now + timedelta(seconds=policy["next_min_seconds"])
-        latest = now + timedelta(seconds=policy["next_max_seconds"])
-        # A profile change should affect cached and persisted schedules without
-        # requiring a service restart. Do not postpone work that is already due.
-        if due and due > now and (due < earliest or due > latest):
-            state["next_due_at"] = self._next_due(now, policy)
-            try:
-                await db_manager.upsert_agent_heartbeat_state(room_id, agent_id, next_due_at=state["next_due_at"])
-            except Exception as e:
-                print(f"[AIHeartbeat] state reschedule failed for {key}: {e}", flush=True)
 
+        # Respect any active durable snooze for this agent (survives restarts and
+        # prevents policy-window recalibration from wiping out an explicit snooze).
+        try:
+            from .heartbeat_tools import heartbeat_watchlist_store
+
+            snoozed_until = await heartbeat_watchlist_store.get_active_snooze_until(
+                agent_id=agent_id,
+                now=now,
+            )
+            if snoozed_until is not None and snoozed_until > now:
+                if due is None or snoozed_until > due:
+                    due = snoozed_until
+                    state["next_due_at"] = due
+                state["_snoozed"] = True
+        except Exception:
+            pass
+
+        cached_window = state.get("_policy_window")
+        is_explicit_snooze = bool(
+            state.get("_snoozed")
+            and due is not None
+            and due > now
+            and due <= now + timedelta(days=7, hours=1)
+        )
+        # Only recalibrate when the active profile actually changed (or on the
+        # first inspection of an uncalibrated persisted/cached record), and never
+        # overwrite an explicit agent snooze / custom delay.
+        if due and due > now and cached_window != policy_window and not is_explicit_snooze:
+            earliest = now + timedelta(seconds=policy_window[0])
+            latest = now + timedelta(seconds=policy_window[1])
+            # Account for _move_into_active_hours pushing late-night slots to
+            # 09:00..09:45 the next morning so a restart overnight doesn't
+            # falsely reschedule a valid persisted slot.
+            latest_bound = self._move_into_active_hours(latest) + timedelta(minutes=50)
+            anchor = state.get("last_attempt_at") or state.get("updated_at")
+            if cached_window is not None:
+                needs_recalibration = due < earliest or due > latest_bound
+            elif anchor is not None:
+                needs_recalibration = (
+                    due < anchor + timedelta(seconds=policy_window[0])
+                    or due > latest_bound
+                )
+            else:
+                needs_recalibration = due < earliest or due > latest_bound
+
+            if needs_recalibration:
+                state["next_due_at"] = self._next_due(now, policy)
+                state["updated_at"] = now
+                try:
+                    await db_manager.upsert_agent_heartbeat_state(
+                        room_id, agent_id, next_due_at=state["next_due_at"]
+                    )
+                except Exception as e:
+                    print(f"[AIHeartbeat] state reschedule failed for {key}: {e}", flush=True)
+
+        state["_policy_window"] = policy_window
         self._state_cache[key] = state
         return state
+
+    def apply_snooze(
+        self,
+        room_id: str,
+        agent_id: str,
+        next_due: datetime,
+        *,
+        now: Optional[datetime] = None,
+    ) -> None:
+        """Synchronize an explicit snooze into the live in-memory scheduler cache."""
+        ts = now or datetime.now()
+        key = f"{room_id}:{agent_id}"
+        state = self._state_cache.setdefault(key, {"room_id": room_id, "agent_id": agent_id})
+        state["next_due_at"] = next_due
+        state["last_attempt_at"] = ts
+        state["updated_at"] = ts
+        state["_snoozed"] = True
 
     async def _mark_attempted(
         self,
@@ -679,11 +911,19 @@ class ProactiveHeartbeatScheduler:
         policy: Optional[dict] = None,
     ):
         now = datetime.now()
-        next_due = self._next_due(now, policy or heartbeat_profile("balanced"))
+        effective_policy = policy or heartbeat_profile("balanced")
         key = f"{room_id}:{agent_id}"
+        suggested_delay = self._suggested_delays.pop(key, None)
+        next_due = self._next_due(now, effective_policy, suggested_delay_seconds=suggested_delay)
         state = self._state_cache.setdefault(key, {"room_id": room_id, "agent_id": agent_id})
         state["last_attempt_at"] = now
         state["next_due_at"] = next_due
+        state["updated_at"] = now
+        state["_policy_window"] = self._policy_window(effective_policy)
+        if suggested_delay is not None and suggested_delay > int(effective_policy.get("next_max_seconds", NEXT_DELAY_MAX_SECONDS)):
+            state["_snoozed"] = True
+        else:
+            state.pop("_snoozed", None)
         if sent:
             state["last_sent_at"] = now
 
@@ -699,11 +939,22 @@ class ProactiveHeartbeatScheduler:
         except Exception as e:
             print(f"[AIHeartbeat] state update failed for {key}: {e}", flush=True)
 
-    def _next_due(self, now: datetime, policy: Optional[dict] = None) -> datetime:
+    def _next_due(
+        self,
+        now: datetime,
+        policy: Optional[dict] = None,
+        *,
+        suggested_delay_seconds: Optional[float] = None,
+    ) -> datetime:
         policy = policy or heartbeat_profile("balanced")
         minimum = int(policy.get("next_min_seconds", NEXT_DELAY_MIN_SECONDS))
         maximum = int(policy.get("next_max_seconds", NEXT_DELAY_MAX_SECONDS))
-        delay = random.randint(minimum, max(minimum, maximum))
+        if suggested_delay_seconds is not None and suggested_delay_seconds > 0:
+            # Clamp agent-suggested check-in delay inside platform guardrails:
+            # never faster than policy minimum, never longer than 7 days.
+            delay = int(max(minimum, min(float(suggested_delay_seconds), 7 * 86400)))
+        else:
+            delay = random.randint(minimum, max(minimum, maximum))
         due = now + timedelta(seconds=delay)
         return self._move_into_active_hours(due)
 
@@ -724,7 +975,9 @@ class ProactiveHeartbeatScheduler:
         mode: str = "same_day",
         owner_user_id: Optional[str] = None,
         *,
+        chat_enabled: bool = True,
         moments_enabled: bool = True,
+        muted_topics: Optional[List[Dict[str, str]]] = None,
     ) -> Optional[str]:
         """Ask one agent what it wants to say, then deliver it to one channel.
 
@@ -732,6 +985,8 @@ class ProactiveHeartbeatScheduler:
         context either way and picks. Returns "chat" / "moment" for the channel
         it actually landed on, or None if it declined or produced nothing usable.
         """
+        if not chat_enabled and not moments_enabled:
+            return None
         from .persistence import db_manager
         interactions = await db_manager.list_heartbeat_interactions(
             owner_user_id,
@@ -739,14 +994,26 @@ class ProactiveHeartbeatScheduler:
             limit=5,
             days=30,
         )
+        tenant_owner = self._tenant_for_owner(owner_user_id)
         try:
-            recent_activity = await db_manager.get_agent_recent_activity(
-                agent.id, days=3, limit=40
-            )
+            activity_fn = db_manager.get_agent_recent_activity
+            try:
+                sig = inspect.signature(activity_fn)
+                accepts_owner = (
+                    "owner_user_id" in sig.parameters
+                    or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+                )
+            except (TypeError, ValueError):
+                accepts_owner = False
+            if accepts_owner:
+                recent_activity = await activity_fn(
+                    agent.id, days=3, limit=40, owner_user_id=tenant_owner
+                )
+            else:
+                recent_activity = await activity_fn(agent.id, days=3, limit=40)
         except Exception as exc:
             print(f"[AIHeartbeat] recent activity fetch failed for {agent.name}: {exc}", flush=True)
             recent_activity = []
-        tenant_owner = self._tenant_for_owner(owner_user_id)
         try:
             recent_moments = self._within_days(
                 await db_manager.get_agent_moments(
@@ -773,11 +1040,16 @@ class ProactiveHeartbeatScheduler:
                 print(f"[AIHeartbeat] feed moments fetch failed for {agent.name}: {exc}", flush=True)
                 feed_moments = []
 
-        tree_block = ""
-        if moments_enabled:
-            tree_block = await asyncio.to_thread(
-                self._tree_block, agent, recent_activity
-            )
+        tree_block = await asyncio.to_thread(
+            self._tree_block, agent, recent_activity, tenant_owner
+        )
+
+        muted_list = list(muted_topics or [])
+        muted_topic_keys = {
+            self._topic_key(item.get("topicKey") or "")
+            for item in muted_list
+            if str(item.get("topicKey") or "").strip()
+        }
 
         prompt = self._build_prompt(
             room,
@@ -786,19 +1058,59 @@ class ProactiveHeartbeatScheduler:
             heartbeat_history=self._format_heartbeat_history(interactions),
             recent_activity=recent_activity,
             recent_moments=recent_moments,
+            chat_enabled=chat_enabled,
             moments_enabled=moments_enabled,
             tree_block=tree_block,
             feed_moments=feed_moments,
+            muted_topics=muted_list,
         )
+        try:
+            from .heartbeat_tools import heartbeat_watchlist_store
+
+            watchlist_block = await heartbeat_watchlist_store.format_for_prompt(
+                agent_id=agent.id,
+                tenant_id=tenant_owner,
+            )
+            if watchlist_block:
+                prompt = f"{prompt}\n\n{watchlist_block}"
+        except Exception:
+            pass
         # Strip leaked reasoning before parsing: a chain-of-thought block that
         # happens to contain braces would otherwise be swallowed into the
         # candidate JSON span and break extraction.
         reply = self._strip_reasoning(await self._call_ask(
-            agent, prompt, terminal=self._is_decision_reply, allow_research_tools=moments_enabled
+            agent,
+            prompt,
+            terminal=self._is_decision_reply,
+            allow_context_tools=True,
+            allow_research_tools=moments_enabled,
         ))
         decision = self._parse_decision_json(reply or "")
         if decision is None:
             return None
+        # Optional agent-controlled next check-in cadence (clamped by platform guardrails)
+        raw_next_hours = decision.get("next_check_hours")
+        if raw_next_hours is not None and not isinstance(raw_next_hours, bool):
+            try:
+                import math
+
+                hrs = float(raw_next_hours)
+                if math.isfinite(hrs) and hrs > 0:
+                    self._suggested_delays[f"{state_room_id}:{agent.id}"] = hrs * 3600.0
+            except (TypeError, ValueError):
+                pass
+        # Optional watchlist completion ids (works for native agents without shell access too)
+        done_ids = decision.get("done_watchlist_ids")
+        if isinstance(done_ids, list) and done_ids:
+            try:
+                from .heartbeat_tools import heartbeat_watchlist_store
+
+                for wid in done_ids[:20]:
+                    clean_wid = str(wid or "").strip()
+                    if clean_wid:
+                        await heartbeat_watchlist_store.mark_done(clean_wid, tenant_id=tenant_owner)
+            except Exception:
+                pass
         action = str(decision.get("action") or "").strip().lower()
         if not action:
             # Tolerate a model still emitting the pre-merge {"should_send": bool}.
@@ -809,7 +1121,7 @@ class ProactiveHeartbeatScheduler:
         if action == "moment":
             if not moments_enabled:
                 # Hard stop rather than silently redirecting to chat: the user
-                # turned this agent's feed posts off.
+                # turned this agent's feed posts off or the feed budget is full.
                 return None
             published = await self._publish_moment_from_decision(
                 agent,
@@ -820,8 +1132,12 @@ class ProactiveHeartbeatScheduler:
                 tenant_owner=tenant_owner,
                 state_room_id=state_room_id,
                 mode=mode,
+                muted_topic_keys=muted_topic_keys,
             )
             return "moment" if published else None
+
+        if not chat_enabled:
+            return None
 
         text = self._message_from_decision(
             reply or "",
@@ -832,17 +1148,25 @@ class ProactiveHeartbeatScheduler:
             return None
 
         topic_key = str(decision.get("topic_key") or "").strip()[:160] or self._topic_key(text)
+        if topic_key and self._topic_key(topic_key) in muted_topic_keys:
+            return None
         owner_interactions = await db_manager.list_heartbeat_interactions(
             owner_user_id,
             limit=50,
             days=7,
         )
-        if topic_key and any(item.get("topicKey") == topic_key for item in owner_interactions):
+        if topic_key and any(
+            self._topic_key(item.get("topicKey") or "") == self._topic_key(topic_key)
+            for item in owner_interactions
+            if item.get("topicKey")
+        ):
             return None
 
         target_room = room
         if mode == "fresh":
-            target_room = await self._create_direct_session_for_agent(agent)
+            target_room = await self._create_direct_session_for_agent(
+                agent, owner_user_id=tenant_owner
+            )
             if not target_room:
                 return None
         message_id = str(uuid.uuid4())
@@ -948,6 +1272,7 @@ class ProactiveHeartbeatScheduler:
         mode: str = "same_day",
         skip_dedup: bool = False,
         record_heartbeat: bool = True,
+        muted_topic_keys: Optional[set] = None,
     ) -> Optional[str]:
         from .persistence import create_moment, db_manager
         from ahub.services.moment_media import is_safe_public_http_url, localize_moment_media
@@ -973,13 +1298,20 @@ class ProactiveHeartbeatScheduler:
             str(decision.get("topic_key") or "").strip()[:160]
             or (self._topic_key(clean_url) if clean_url else self._topic_key(text))
         )
+        norm_topic = self._topic_key(topic_key) if topic_key else ""
+        if norm_topic and muted_topic_keys and norm_topic in muted_topic_keys:
+            return None
         if not skip_dedup:
             owner_interactions = await db_manager.list_heartbeat_interactions(
                 owner_user_id,
                 limit=50,
                 days=7,
             )
-            if topic_key and any(item.get("topicKey") == topic_key for item in owner_interactions):
+            if norm_topic and any(
+                self._topic_key(item.get("topicKey") or "") == norm_topic
+                for item in owner_interactions
+                if item.get("topicKey")
+            ):
                 return None
 
         loc_images, loc_videos, loc_card = await localize_moment_media(
@@ -1012,12 +1344,16 @@ class ProactiveHeartbeatScheduler:
                 owner_user_id=owner_user_id,
                 agent_id=agent.id,
                 room_id=state_room_id,
-                message_id=str(uuid.uuid4()),
+                message_id=str(moment_id),
                 message_content=text,
                 topic_key=topic_key,
                 channel="moment",
                 outcome="posted",
-                metadata={"mode": mode, "agentName": getattr(agent, "name", None)},
+                metadata={
+                    "mode": mode,
+                    "agentName": getattr(agent, "name", None),
+                    "momentId": str(moment_id),
+                },
             )
         print(f"[AIHeartbeat] {agent.name} posted a moment mode={mode}", flush=True)
         return moment_id
@@ -1096,9 +1432,9 @@ class ProactiveHeartbeatScheduler:
                     pref += 10
                 if ("jike" in norm_platforms or "xiaoyuzhou" in norm_platforms) and "jike" in aid:
                     pref += 10
-                if "eve" in aid:
+                if aid.startswith("eden@") or aid == "eden" or "eve" in aid:
                     pref += 6
-                elif "adam" in aid:
+                elif "eden" in aid:
                     pref += 5
                 elif "claude" in aid or "pi" in aid:
                     pref += 4
@@ -1187,7 +1523,33 @@ class ProactiveHeartbeatScheduler:
         }
 
 
-    async def _create_direct_session_for_agent(self, agent):
+    def _find_existing_direct_room_for_agent(self, agent, owner_user_id: Optional[str]):
+        """Reuse an existing 1-on-1 room with this agent before creating a fresh one."""
+        target_owner = self._tenant_for_owner(owner_user_id)
+        matches = []
+        for candidate in list(self.hub.rooms.values()):
+            if getattr(candidate, "ephemeral", False):
+                continue
+            cand_owner = self._tenant_for_owner(getattr(candidate, "owner_user_id", None))
+            if cand_owner != target_owner:
+                continue
+            non_bridge_ids = [
+                aid for aid in getattr(candidate, "agents", {}).keys()
+                if aid not in EXCLUDED_AGENT_IDS
+            ]
+            if non_bridge_ids == [agent.id]:
+                updated = getattr(candidate, "updated_at", None) or datetime.min
+                matches.append((updated, candidate))
+        if not matches:
+            return None
+        matches.sort(key=lambda item: item[0], reverse=True)
+        return matches[0][1]
+
+    async def _create_direct_session_for_agent(self, agent, owner_user_id: Optional[str] = None):
+        resolved_owner = self._tenant_for_owner(owner_user_id or getattr(agent, "owner_user_id", None))
+        existing = self._find_existing_direct_room_for_agent(agent, resolved_owner)
+        if existing is not None:
+            return existing
         try:
             from .persistence import db_manager
             from .server import bridge, socket_manager
@@ -1196,7 +1558,7 @@ class ProactiveHeartbeatScheduler:
             return None
 
         room = self.hub.create_room(getattr(agent, "name", None) or "AI")
-        room.owner_user_id = getattr(agent, "owner_user_id", None)
+        room.owner_user_id = resolved_owner
         room.add_agent(bridge)
         room.add_agent(agent)
 
@@ -1244,18 +1606,36 @@ class ProactiveHeartbeatScheduler:
         heartbeat_history: str = "",
         recent_activity: Optional[list] = None,
         recent_moments: Optional[list] = None,
+        chat_enabled: bool = True,
         moments_enabled: bool = True,
         tree_block: str = "",
         feed_moments: Optional[list] = None,
+        muted_topics: Optional[List[Dict[str, str]]] = None,
     ) -> str:
-        if moments_enabled:
+        agent_name = getattr(agent, "name", "") or "你"
+        if chat_enabled and moments_enabled:
             channel_rules = (
                 "你可以在 no / chat / moment 三者中选一个。朋友圈是给这位用户本人看的个性化信息流："
                 "写跟他有关、对他有用的内容，但只交付最终成品，不引用聊天原话。"
             )
+        elif chat_enabled:
+            channel_rules = (
+                f"当前不可向朋友圈发布（已关闭或今日朋友圈额度已用完），所以「{agent_name}」只能在 chat 和 no 之间选。"
+            )
         else:
-            channel_rules = "用户当前不允许「{name}」发朋友圈，所以你只能在 chat 和 no 之间选。".format(
-                name=getattr(agent, "name", "") or "你"
+            channel_rules = (
+                f"当前私聊通道处于冷却或今日私聊额度已用完，所以「{agent_name}」只能在 moment 和 no 之间选。"
+                "朋友圈是给这位用户本人看的个性化信息流：只交付最终成品，不引用聊天原话。"
+            )
+        if muted_topics:
+            muted_lines = [
+                f"- {item.get('topicKey') or item.get('summary')}"
+                + (f"（{item['summary']}）" if item.get("topicKey") and item.get("summary") else "")
+                for item in muted_topics[:8]
+            ]
+            channel_rules += (
+                "\n\n【用户明确不希望再提的话题（严禁以任何方式重提）】\n"
+                + "\n".join(muted_lines)
             )
         return (MOMENT_TRIAGE_PROMPT
                 .replace("{agent_name}", getattr(agent, "name", "") or getattr(agent, "id", "AI"))
@@ -1272,10 +1652,15 @@ class ProactiveHeartbeatScheduler:
     _TREE_FALLBACK_TASK = "我是谁 个人背景 兴趣 关注领域 正在进行的项目 目标 近期计划"
 
     @classmethod
-    def _tree_block(cls, agent, recent_activity: Optional[list]) -> str:
+    def _tree_block(cls, agent, recent_activity: Optional[list], tenant_owner: Optional[str] = None) -> str:
         """Load the user's global instruction document (``~/.eden/EDEN.md``),
         which includes Tree Skill's synced always-on personal context block.
+
+        In hosted multi-tenant mode, skip loading the host machine's personal
+        EDEN.md for non-local tenants to avoid cross-tenant leakage.
         """
+        if not is_local_dev_mode() and tenant_owner and tenant_owner != LOCAL_TENANT_ID:
+            return ""
         try:
             from ahub.eden_instructions import load_eden_instructions
 
@@ -1440,14 +1825,18 @@ class ProactiveHeartbeatScheduler:
         prompt: str,
         *,
         terminal=None,
+        allow_context_tools: bool = False,
         allow_research_tools: bool = False,
     ) -> Optional[str]:
         kwargs: Dict[str, Any] = {"terminal": terminal}
         try:
             sig = inspect.signature(self._ask)
-            if "allow_research_tools" in sig.parameters or any(
+            has_varkw = any(
                 p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
-            ):
+            )
+            if has_varkw or "allow_context_tools" in sig.parameters:
+                kwargs["allow_context_tools"] = allow_context_tools
+            if has_varkw or "allow_research_tools" in sig.parameters:
                 kwargs["allow_research_tools"] = allow_research_tools
         except (TypeError, ValueError):
             pass
@@ -1459,22 +1848,46 @@ class ProactiveHeartbeatScheduler:
         prompt: str,
         *,
         terminal=None,
+        allow_context_tools: bool = False,
         allow_research_tools: bool = False,
     ) -> Optional[str]:
         """One isolated probe turn. ``terminal`` (when given) tells the external
         path which replies count as the agent's real answer rather than
-        mid-turn narration; the native path supports optional read-only research tools."""
+        mid-turn narration; the native path supports optional read-only personal
+        context tools (Tree/chats/favorites) and external research tools."""
         from .llm_agent import LLMAgent
         if isinstance(agent, LLMAgent):
             return await self._ask_native(
-                agent, prompt, allow_research_tools=allow_research_tools
+                agent,
+                prompt,
+                allow_context_tools=allow_context_tools,
+                allow_research_tools=allow_research_tools,
             )
         return await self._ask_external(agent, prompt, terminal=terminal)
 
     _MUTATING_TOOL_RE = re.compile(
         r"(?:^|_)(write|edit|delete|remove|create|save|publish|send|deploy|shell|bash|exec|run|"
-        r"terminal|git_clone|install|register|cancel|reply|delegate|mark|post|add_comment|"
-        r"comment|upload|pay|order|buy|checkout|transfer|subscribe|unsubscribe|tweet|update|set|add)(?:_|$)"
+        r"terminal|git_clone|install|uninstall|register|cancel|reply|delegate|mark|post|add_comment|"
+        r"comment|upload|pay|order|buy|checkout|transfer|subscribe|unsubscribe|tweet|update|set|add|"
+        r"submit|like|unlike|follow|unfollow|push|kill|click|fill|favorite|unfavorite|coin|"
+        r"supplement|start|stop|close|open|manage|trigger|select|approve|reject)(?:_|$)"
+    )
+    _READ_ONLY_TOOL_PREFIXES = (
+        "get_",
+        "list_",
+        "search_",
+        "read_",
+        "inspect_",
+        "query_",
+        "fetch_",
+        "check_",
+        "view_",
+        "page_",
+        "find_",
+        "resolve_",
+        "analyze_",
+        "discover_",
+        "summarize_",
     )
     _ALLOWED_BUILTIN_RESEARCH_TOOLS = frozenset({
         "discover_community_content",
@@ -1488,19 +1901,55 @@ class ProactiveHeartbeatScheduler:
         "search_web",
     })
 
-    @classmethod
-    def _is_read_only_research_tool(cls, name: str) -> bool:
-        low = str(name or "").strip().lower()
-        if not low:
-            return False
-        if low in cls._ALLOWED_BUILTIN_RESEARCH_TOOLS:
-            return True
-        if low.startswith(("mcp__", "get_", "list_", "search_", "read_", "inspect_")):
-            return not bool(cls._MUTATING_TOOL_RE.search(low))
-        return False
+    @staticmethod
+    def _to_snake_case(name: str) -> str:
+        s = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", str(name or "").strip())
+        s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", s)
+        s = re.sub(r"[-\s]+", "_", s)
+        return s.lower()
 
     @classmethod
-    def _build_native_research_tools(cls, agent) -> tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    def _is_read_only_research_tool(cls, name: str) -> bool:
+        raw = str(name or "").strip()
+        if not raw:
+            return False
+        low = raw.lower()
+        if low in cls._ALLOWED_BUILTIN_RESEARCH_TOOLS:
+            return True
+        # Normalize camelCase -> snake_case before allow-list and mutation checks
+        # so MCP tools like mcp__scys__addFavorite or topicLike never slip through.
+        if low.startswith("mcp__"):
+            parts = raw.split("__")
+            tool_part = cls._to_snake_case(parts[-1]) if len(parts) >= 3 else cls._to_snake_case(raw[5:])
+            if not tool_part.startswith(cls._READ_ONLY_TOOL_PREFIXES):
+                return False
+            return not bool(cls._MUTATING_TOOL_RE.search(tool_part))
+        snake = cls._to_snake_case(raw)
+        if snake.startswith(cls._READ_ONLY_TOOL_PREFIXES):
+            return not bool(cls._MUTATING_TOOL_RE.search(snake))
+        return False
+
+    _PERSONAL_CONTEXT_TOOL_NAMES = (
+        "list_tree_pages",
+        "read_tree_page",
+        "list_favorites",
+        "search_chat_messages",
+        "list_rooms",
+        "get_room_transcript",
+    )
+    _EXTERNAL_RESEARCH_TOOL_NAMES = (
+        "discover_community_content",
+        "inspect_community_url",
+    )
+
+    @classmethod
+    def _build_native_research_tools(
+        cls,
+        agent,
+        *,
+        include_context: bool = True,
+        include_external: bool = True,
+    ) -> tuple[List[Dict[str, Any]], Dict[str, Any]]:
         schemas: List[Dict[str, Any]] = []
         funcs: Dict[str, Any] = {}
         seen: set[str] = set()
@@ -1517,14 +1966,12 @@ class ProactiveHeartbeatScheduler:
 
         try:
             from ahub.skills.eden_system import tools as eden_tools
-            for name in (
-                "discover_community_content",
-                "inspect_community_url",
-                "list_tree_pages",
-                "read_tree_page",
-                "list_favorites",
-                "search_chat_messages",
-            ):
+            builtin_names: List[str] = []
+            if include_context:
+                builtin_names.extend(cls._PERSONAL_CONTEXT_TOOL_NAMES)
+            if include_external:
+                builtin_names.extend(cls._EXTERNAL_RESEARCH_TOOL_NAMES)
+            for name in builtin_names:
                 schema = eden_tools._TOOL_SCHEMAS_BY_NAME.get(name)
                 fn = eden_tools.TOOL_FUNCTIONS.get(name)
                 if schema and fn:
@@ -1532,15 +1979,16 @@ class ProactiveHeartbeatScheduler:
         except Exception:
             pass
 
-        try:
-            agent_tools = agent.get_tools() or []
-            agent_funcs = agent.get_functions() or {}
-            for schema in agent_tools:
-                t_name = (schema.get("function") or {}).get("name") or schema.get("name")
-                if t_name and t_name in agent_funcs:
-                    _register(schema, agent_funcs[t_name])
-        except Exception:
-            pass
+        if include_external:
+            try:
+                agent_tools = agent.get_tools() or []
+                agent_funcs = agent.get_functions() or {}
+                for schema in agent_tools:
+                    t_name = (schema.get("function") or {}).get("name") or schema.get("name")
+                    if t_name and t_name in agent_funcs:
+                        _register(schema, agent_funcs[t_name])
+            except Exception:
+                pass
 
         return schemas, funcs
 
@@ -1576,6 +2024,7 @@ class ProactiveHeartbeatScheduler:
         agent,
         prompt: str,
         *,
+        allow_context_tools: bool = False,
         allow_research_tools: bool = False,
     ) -> Optional[str]:
         from .core import active_agent
@@ -1602,24 +2051,35 @@ class ProactiveHeartbeatScheduler:
 
         tool_schemas: List[Dict[str, Any]] = []
         tool_funcs: Dict[str, Any] = {}
-        if allow_research_tools:
-            tool_schemas, tool_funcs = self._build_native_research_tools(agent)
+        if allow_context_tools or allow_research_tools:
+            tool_schemas, tool_funcs = self._build_native_research_tools(
+                agent,
+                include_context=allow_context_tools or allow_research_tools,
+                include_external=allow_research_tools,
+            )
 
         base_system_prompt = agent.system_prompt or "You are a helpful AI assistant."
         if allow_research_tools:
             if tool_schemas:
                 capability_note = (
-                    "\n\n[Eden 朋友圈推荐能力]\n"
-                    "当前轮次你已挂载只读外部社区与知识树检索工具。"
-                    "请根据用户上下文自主决定是否前往 GitHub、X、YouTube、B站、即刻、小宇宙、微信公众号或网页搜索，"
-                    "无需询问或让用户选择平台/关键词；只能使用工具真实返回的图文/视频/链接，严禁编造。"
+                    "\n\n[Eden 主动感知与检索能力]\n"
+                    "当前轮次你已挂载只读个人上下文工具（Tree 目录/页面、历史聊天、收藏夹）与外部社区检索工具。"
+                    "先按需查阅用户 Tree 近期在推事项或相关聊天线索，再自主决定是否前往 GitHub、X、YouTube、B站、即刻、小宇宙、微信公众号或网页搜索；"
+                    "只能使用工具真实返回的图文/视频/链接，严禁编造。"
                 )
             else:
                 capability_note = (
-                    "\n\n[Eden 朋友圈推荐能力]\n"
+                    "\n\n[Eden 主动感知与检索能力]\n"
                     "当前轮次你没有外部社区/联网搜索工具。"
                     "请不要尝试或假装外部搜索，也严禁编造外部链接；可仅基于你的独立思考与对话/Tree 上下文决定是否发布，没有合适内容就返回 no。"
                 )
+            system_content = base_system_prompt + capability_note
+        elif allow_context_tools and tool_schemas:
+            capability_note = (
+                "\n\n[Eden 个人上下文只读能力]\n"
+                "当前轮次你已挂载只读个人上下文工具（`list_tree_pages` / `read_tree_page` / `search_chat_messages` / `list_favorites`）。"
+                "判断前可先按需翻看用户近期 Tree 进展或历史聊天线索，再决定是否主动私聊；本轮没有外部搜索工具，严禁编造外部链接。"
+            )
             system_content = base_system_prompt + capability_note
         else:
             system_content = base_system_prompt
@@ -1631,7 +2091,13 @@ class ProactiveHeartbeatScheduler:
 
         if not tool_schemas:
             try:
-                result = await provider.chat(model=backend_model, messages=messages)
+                result = await asyncio.wait_for(
+                    provider.chat(model=backend_model, messages=messages),
+                    timeout=NATIVE_RESEARCH_TIMEOUT,
+                )
+            except asyncio.TimeoutError:
+                print(f"[AIHeartbeat] native probe timed out for {agent.name}", flush=True)
+                return None
             except Exception as e:
                 print(f"[AIHeartbeat] native probe failed for {agent.name}: {e}", flush=True)
                 return None
@@ -1717,17 +2183,14 @@ class ProactiveHeartbeatScheduler:
         return any(marker in lowered for marker in RUNTIME_ERROR_INDICATORS)
 
     async def _ask_external(self, agent, prompt: str, *, terminal=None) -> Optional[str]:
-        probe_room_id = f"__heartbeat__{agent.id}__{uuid.uuid4().hex[:8]}"
-        room = self.hub.create_room(probe_room_id, room_id=probe_room_id)
-        room.ephemeral = True
-        prior_room = getattr(agent, "current_room", None)
-        room.add_agent(agent)
-        msg = Message(
-            id=str(uuid.uuid4()),
+        from .agent_probe import probe_agent_privately
+
+        return await probe_agent_privately(
+            self.hub,
+            agent,
+            prompt,
+            room_prefix="__heartbeat__",
             sender_id="heartbeat-scheduler",
-            session_id=room.id,
-            type="chat",
-            content=prompt,
             metadata={
                 "silent": True,
                 "heartbeat": True,
@@ -1735,138 +2198,46 @@ class ProactiveHeartbeatScheduler:
                 "heartbeatProbe": True,
                 "ahub_channel": {"kind": "system_event", "durable": False, "promptable": True},
             },
+            timeout_seconds=EXTERNAL_PROCESS_TIMEOUT,
+            settle_seconds=REPLY_SETTLE_SECONDS,
+            patience_seconds=REPLY_PATIENCE_SECONDS,
+            terminal=terminal,
+            log_prefix="[AIHeartbeat]",
         )
-        started_at = datetime.now()
-        token = active_session_id.set(room.id)
-        try:
-            await asyncio.wait_for(agent.process(msg), timeout=EXTERNAL_PROCESS_TIMEOUT)
-            reply = self._reply_since(room, agent.id, started_at)
-            # When terminal is specified and not met, or when reply is absent, or when
-            # settle window is explicitly customized (e.g. tests validating multi-step settlement),
-            # wait for history to settle.
-            if reply is None or (terminal is not None and not terminal(reply)) or REPLY_SETTLE_SECONDS < 2.0:
-                # Gateway / server-backed adapters return from process() before
-                # their remote reply lands, so keep the room alive until a real
-                # answer arrives. A terminal reply already present here means
-                # process() blocked to the end of the turn.
-                remaining = EXTERNAL_PROCESS_TIMEOUT - (
-                    datetime.now() - started_at
-                ).total_seconds()
-                if remaining > 0:
-                    reply = await self._wait_for_external_reply(
-                        room, agent.id, started_at, remaining, terminal=terminal
-                    )
-            return reply
-        except asyncio.TimeoutError:
-            print(f"[AIHeartbeat] external probe timed out for {agent.name}", flush=True)
-            await self._abort_agent_probe(agent, room.id)
-            return None
-        except Exception as e:
-            print(f"[AIHeartbeat] external probe failed for {agent.name}: {e}", flush=True)
-            await self._abort_agent_probe(agent, room.id)
-            return None
-        finally:
-            active_session_id.reset(token)
-            room.remove_agent(agent.id)
-            if prior_room is not None:
-                agent.current_room = prior_room
-            self.hub.rooms.pop(room.id, None)
 
     @staticmethod
     async def _abort_agent_probe(agent, room_id: str) -> None:
-        """Cancel any ongoing work for an aborted or timed out probe."""
-        try:
-            if hasattr(agent, "cancel_generation"):
-                await agent.cancel_generation(room_id)
-            elif hasattr(agent, "cancel"):
-                res = agent.cancel(room_id)
-                if asyncio.iscoroutine(res):
-                    await res
-        except Exception as exc:
-            print(f"[AIHeartbeat] probe cancellation failed for {getattr(agent, 'name', agent)}: {exc}", flush=True)
+        from .agent_probe import abort_agent_probe
+
+        await abort_agent_probe(agent, room_id, log_prefix="[AIHeartbeat]")
 
     @classmethod
     async def _wait_for_external_reply(cls, room, agent_id: str, since_dt,
                                        timeout: float,
                                        terminal=None) -> Optional[str]:
-        """Wait for an early-returning adapter to finish its turn.
+        from .agent_probe import wait_for_agent_reply
 
-        Reached only when ``process()`` came back without a usable reply — CLI
-        adapters block until ``turn_end``, so a finished turn never lands here.
-
-        Some adapters post every line of a multi-step turn as its own durable
-        message (the raw-output fallback in ``UniversalAgent``). Taking the
-        newest message whenever history pauses would then read mid-turn
-        narration as the agent's answer, so when ``terminal`` is given we keep
-        waiting for a reply that actually satisfies it, and only fall back to
-        the newest text once the patience window runs out.
-        """
-        deadline = asyncio.get_running_loop().time() + timeout
-        last_len = None
-        settled_at = None
-        first_unusable_at = None
-
-        def usable(text: Optional[str]) -> bool:
-            return text is not None and (terminal is None or terminal(text))
-
-        while True:
-            now_mono = asyncio.get_running_loop().time()
-            reply = cls._reply_since(room, agent_id, since_dt)
-
-            if usable(reply):
-                current_len = len(room.history)
-                if current_len != last_len:
-                    last_len = current_len
-                    settled_at = now_mono
-                elif now_mono - settled_at >= REPLY_SETTLE_SECONDS:
-                    return cls._reply_since(room, agent_id, since_dt)
-            elif reply is None and cls._agent_turn_finished(room, agent_id, since_dt):
-                # The adapter answered — with a runtime error we discard on
-                # purpose. Waiting longer cannot turn that into text.
-                return None
-            elif reply is not None:
-                # Narration, not an answer. Wait, but not forever.
-                if first_unusable_at is None:
-                    first_unusable_at = now_mono
-                elif now_mono - first_unusable_at >= REPLY_PATIENCE_SECONDS:
-                    return reply
-
-            remaining = deadline - now_mono
-            if remaining <= 0:
-                final = cls._reply_since(room, agent_id, since_dt)
-                return final if usable(final) else None
-            await asyncio.sleep(min(0.1, remaining))
+        return await wait_for_agent_reply(
+            room,
+            agent_id,
+            since_dt,
+            timeout,
+            settle_seconds=REPLY_SETTLE_SECONDS,
+            patience_seconds=REPLY_PATIENCE_SECONDS,
+            terminal=terminal,
+        )
 
     @staticmethod
     def _agent_turn_finished(room, agent_id: str, since_dt: datetime) -> bool:
-        """Whether the agent has posted *anything* at/after the cutoff."""
-        for msg in reversed(room.history):
-            ts = getattr(msg, "timestamp", None)
-            if ts is not None and ts < since_dt:
-                break
-            if getattr(msg, "sender_id", None) == agent_id:
-                if (getattr(msg, "content", "") or "").strip():
-                    return True
-        return False
+        from .agent_probe import agent_turn_finished
+
+        return agent_turn_finished(room, agent_id, since_dt)
 
     @staticmethod
     def _reply_since(room, agent_id: str, since_dt: datetime) -> Optional[str]:
-        from .core import message_is_runtime_error
+        from .agent_probe import reply_since
 
-        for msg in reversed(room.history):
-            ts = getattr(msg, "timestamp", None)
-            if ts is not None and ts < since_dt:
-                break
-            if getattr(msg, "sender_id", None) == agent_id:
-                # Startup/auth/provider failures are diagnostic output from an
-                # adapter, not a heartbeat decision. Never promote them out of
-                # the ephemeral probe room into a user-visible chat.
-                if message_is_runtime_error(msg):
-                    continue
-                content = (getattr(msg, "content", "") or "").strip()
-                if content:
-                    return content
-        return None
+        return reply_since(room, agent_id, since_dt)
 
     def _message_from_decision(
         self,

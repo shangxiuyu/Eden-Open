@@ -2,6 +2,17 @@ import { fetchCloud, handleCloudResponse as handleResponse } from "./cloudClient
 
 let _localBackendMissingFriendsRoute = false;
 
+async function isMissingLocalRoute404(res) {
+  if (res.status !== 404) return false;
+  try {
+    const json = await res.clone().json();
+    // 只有 FastAPI 默认路由缺失会返回精确的 "Not Found"；业务 404（如"目标用户不存在"）不得触发降级
+    return json && (json.detail === "Not Found" || json.error === "Not Found");
+  } catch (_) {
+    return false;
+  }
+}
+
 async function requestWithFallback(path, options = {}) {
   // 如果已确定本地旧版安装包缺少好友路由，直接走云端，避免 405/404 错误
   if (_localBackendMissingFriendsRoute) {
@@ -12,8 +23,8 @@ async function requestWithFallback(path, options = {}) {
     const localRes = await fetch(path, options);
 
     // 1. 本地旧后端对不存在的 POST 路由返回 405 (Method Not Allowed)
-    // 2. 本地返回 404
-    if (localRes.status === 405 || localRes.status === 404) {
+    // 2. 本地旧后端路由缺失返回标准 {"detail":"Not Found"} 404（业务 404 直接透传）
+    if (localRes.status === 405 || (await isMissingLocalRoute404(localRes))) {
       _localBackendMissingFriendsRoute = true;
       return fetchCloud(path, options);
     }
@@ -38,7 +49,7 @@ async function requestWithFallback(path, options = {}) {
 
     return localRes;
   } catch (err) {
-    _localBackendMissingFriendsRoute = true;
+    // 偶发网络抖动仅本次回退云端，不永久锁死本地代理
     return fetchCloud(path, options);
   }
 }

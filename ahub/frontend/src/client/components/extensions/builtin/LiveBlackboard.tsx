@@ -226,14 +226,14 @@ export const LiveBlackboard: React.FC<SidecarExtensionProps> = ({
     [getSessionMeaningfulTitle, viewingSession]
   );
 
-  // 1. 初始化或切换查看会话时，拉取服务端便签状态
+  // 1. 初始化或切换查看会话时，拉取服务端插件状态
   useEffect(() => {
     if (viewingSessionId) {
       fetchMemos(viewingSessionId);
     }
   }, [viewingSessionId, fetchMemos]);
 
-  // 2. 当服务端便签更新时实时响应
+  // 2. 当服务端插件更新时实时响应
   useEffect(() => {
     if (serverMemo && typeof serverMemo.content === "string") {
       const serverText = serverMemo.content.trim();

@@ -335,28 +335,6 @@ def refresh_claude_gateway_base_url() -> Optional[str]:
     return str(path)
 
 
-def apply_gemini(model: str) -> Optional[str]:
-    """~/.gemini/settings.json `model` key."""
-    if not model:
-        return None
-    path = Path.home() / ".gemini" / "settings.json"
-    try:
-        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-        if not isinstance(data, dict):
-            data = {}
-    except Exception:
-        data = {}
-    _backup_once(path)
-    data["model"] = str(model)
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        return str(path)
-    except Exception as e:
-        print(f"[cli_model_apply] gemini write failed: {e}", flush=True)
-        return None
-
-
 def _opencode_config_path() -> Path:
     candidates = (
         Path.home() / ".config" / "opencode" / "opencode.json",
@@ -1141,6 +1119,90 @@ def _resolve_agent_credentials(
     return prov, b_url, key
 
 
+def apply_minimax_code(
+    model: str,
+    *,
+    provider: Optional[str] = None,
+    base_url: Optional[str] = None,
+    api_key: Optional[str] = None,
+    api_format: Optional[str] = None,
+) -> str:
+    """Write model/provider config into MiniMax Code's ~/.minimax/config.yaml (mode 0600)."""
+    import re
+    import yaml
+
+    data_dir = (
+        os.environ.get("MINIMAX_DATA_DIR")
+        or os.environ.get("MAVIS_DATA_DIR")
+        or str(Path.home() / ".minimax")
+    )
+    config_dir = Path(os.path.expanduser(data_dir))
+    config_dir.mkdir(parents=True, exist_ok=True)
+    path = config_dir / "config.yaml"
+
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except Exception:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+
+    if "/" in model and not base_url and not api_key:
+        data["defaultModel"] = model
+    else:
+        raw_prov = (provider or "eden").strip().lower()
+        prov_id = re.sub(r"[^a-z0-9_-]+", "-", raw_prov).strip("-") or "eden"
+        if prov_id in ("minimax_api", "minimax-api"):
+            prov_id = "eden-minimax"
+
+        custom_providers = data.get("custom_provider")
+        if not isinstance(custom_providers, dict):
+            custom_providers = {}
+        entry = custom_providers.get(prov_id)
+        if not isinstance(entry, dict):
+            entry = {}
+
+        effective_api = api_format
+        if not effective_api:
+            effective_api = (
+                "anthropic-messages"
+                if "anthropic" in raw_prov or "claude" in raw_prov
+                else "openai-completions"
+            )
+        entry.setdefault("name", prov_id)
+        entry["kind"] = "custom"
+        entry["enabled"] = True
+        entry["api"] = effective_api
+
+        options = entry.get("options")
+        if not isinstance(options, dict):
+            options = {}
+        options.setdefault("authMode", "api-key")
+        if base_url:
+            options["baseURL"] = base_url.rstrip("/")
+        if api_key:
+            options["apiKey"] = api_key
+        entry["options"] = options
+
+        models_map = entry.get("models")
+        if not isinstance(models_map, dict):
+            models_map = {}
+        models_map.setdefault(model, {})
+        entry["models"] = models_map
+
+        custom_providers[prov_id] = entry
+        data["custom_provider"] = custom_providers
+        data["defaultModel"] = f"custom_provider:{prov_id}/{model}"
+
+    rendered = yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
+    path.write_text(rendered, encoding="utf-8")
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return str(path)
+
+
 def apply_model_for_agent(agent, model: str, provider: Optional[str] = None,
                           base_url: Optional[str] = None,
                           api_key: Optional[str] = None,
@@ -1166,12 +1228,35 @@ def apply_model_for_agent(agent, model: str, provider: Optional[str] = None,
     meta = getattr(agent, "metadata", None) or {}
     runtime = meta.get("channelRuntime") if isinstance(meta.get("channelRuntime"), dict) else {}
     is_hermes = cls == "HermesAgent" or runtime.get("kind") == "hermes" or "hermes" in agent_name
+    is_minimax_code = (
+        runtime.get("kind") == "minimax-code"
+        or "minimax-code" in agent_name
+        or "minimax-code" in agent_id
+        or agent_name == "mcode"
+    )
     is_eden = is_eden_model(model) or provider in ("eden", "Eden 官方内置大模型")
 
     # Smart universal resolution for any non-Eden provider credentials
     if not is_eden:
         provider, base_url, api_key = _resolve_agent_credentials(
             agent, model, provider=provider, base_url=base_url, api_key=api_key
+        )
+
+    # 0. MiniMax Code CLI dispatch
+    if is_minimax_code:
+        if is_eden:
+            return apply_minimax_code(
+                model,
+                provider="eden",
+                base_url=gateway_base_url(),
+                api_key="eden-token",
+                api_format="openai-completions",
+            )
+        return apply_minimax_code(
+            model,
+            provider=provider,
+            base_url=base_url,
+            api_key=api_key,
         )
 
     # 1. Qwen Code CLI dispatch
@@ -1239,24 +1324,6 @@ def apply_model_for_agent(agent, model: str, provider: Optional[str] = None,
         # gateway is what resolves it -- and before this branch existed, an Eden
         # switch for Grok wrote nothing at all.
         return apply_grok(model)
-
-    if cls == "GeminiCLIAdapter" or "gemini" in agent_name:
-        if is_eden:
-            # Gemini CLI speaks Google's own generateContent, so reaching Eden's
-            # tiers would take a third translation layer, and how its
-            # oauth-personal login behaves against a custom base URL is
-            # unverified. Writing a Google model name here instead is what made
-            # the card claim a switch that never happened, so the refusal is
-            # reported rather than logged away.
-            message = (
-                "Gemini CLI 锁定 Google 官方接口，暂不支持切 Eden 内置模型；"
-                "请在 Gemini 内用 /model，或改回你的 Google 账号模型。"
-            )
-            print(f"[cli_model_apply] gemini skip: {message}", flush=True)
-            if notes is not None and message not in notes:
-                notes.append(message)
-            return None
-        return apply_gemini(model)
 
     if cls == "OpenCodeAdapter" or "opencode" in agent_name:
         if is_eden:

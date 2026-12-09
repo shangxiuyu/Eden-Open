@@ -212,20 +212,6 @@ def probe_grok(agent=None) -> Optional[Dict[str, Any]]:
     }
 
 
-def probe_gemini(agent=None) -> Optional[Dict[str, Any]]:
-    """Gemini CLI: ~/.gemini/settings.json model key, or GEMINI_MODEL env."""
-    settings = _read_json(Path.home() / ".gemini" / "settings.json")
-    model = settings.get("model")
-    if isinstance(model, dict):
-        model = model.get("name")
-    if model:
-        return {"model": model, "probe": "~/.gemini/settings.json"}
-    env_model = os.environ.get("GEMINI_MODEL")
-    if env_model:
-        return {"model": env_model, "probe": "GEMINI_MODEL 环境变量"}
-    return None
-
-
 def probe_opencode(agent=None) -> Optional[Dict[str, Any]]:
     """OpenCode: opencode.json model field ("provider/model")."""
     for path in (
@@ -330,11 +316,56 @@ def probe_qwen(agent=None) -> Optional[Dict[str, Any]]:
     return None
 
 
+def probe_minimax_code(agent=None) -> Optional[Dict[str, Any]]:
+    """MiniMax Code: ~/.minimax/config.yaml defaultModel + custom_provider."""
+    import yaml
+
+    data_dir = (
+        os.environ.get("MINIMAX_DATA_DIR")
+        or os.environ.get("MAVIS_DATA_DIR")
+        or str(Path.home() / ".minimax")
+    )
+    path = Path(os.path.expanduser(data_dir)) / "config.yaml"
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except Exception:
+        return None
+    if not isinstance(data, dict):
+        return None
+    raw_model = data.get("defaultModel") or data.get("default_model") or data.get("model")
+    if not isinstance(raw_model, str) or not raw_model.strip():
+        return None
+    raw_model = raw_model.strip()
+    provider = None
+    model = raw_model
+    if "/" in raw_model:
+        provider, model = raw_model.split("/", 1)
+        if provider.startswith("custom_provider:"):
+            provider = provider[len("custom_provider:"):]
+    base_url = None
+    custom_providers = data.get("custom_provider")
+    if provider and isinstance(custom_providers, dict):
+        prov_cfg = custom_providers.get(provider)
+        if isinstance(prov_cfg, dict):
+            opts = prov_cfg.get("options")
+            if isinstance(opts, dict):
+                base_url = opts.get("baseURL") or opts.get("baseUrl") or opts.get("base_url")
+    result: Dict[str, Any] = {
+        "model": model,
+        "probe": "~/.minimax/config.yaml",
+    }
+    if provider:
+        result["provider"] = provider
+    if base_url:
+        result["baseUrl"] = base_url
+        result["gateway"] = _is_local_gateway_url(base_url)
+    return result
+
+
 # Dispatch on the agent's class name (most adapters don't set a .type attr).
 _PROBES = {
     "ClaudeWrapperAgent": probe_claude,
     "CodexAdapter": probe_codex,
-    "GeminiCLIAdapter": probe_gemini,
     "OpenCodeAdapter": probe_opencode,
     "HermesAgent": probe_hermes,
     "KimiAdapter": probe_kimi,
@@ -342,6 +373,8 @@ _PROBES = {
     "qwen": probe_qwen,
     "qwen-code": probe_qwen,
     "QwenAdapter": probe_qwen,
+    "minimax-code": probe_minimax_code,
+    "mcode": probe_minimax_code,
 }
 
 
@@ -355,12 +388,17 @@ def probe_cli_model(agent) -> Optional[Dict[str, Any]]:
     else:
         key = getattr(agent, "type", None) or cls
         fn = _PROBES.get(cls) or _PROBES.get(str(key))
-    if not fn and (getattr(agent, "metadata", None) or {}).get("channelRuntime", {}).get("kind") == "hermes":
+    channel_kind = (getattr(agent, "metadata", None) or {}).get("channelRuntime", {}).get("kind")
+    if not fn and channel_kind == "hermes":
         fn = probe_hermes
+    elif not fn and channel_kind == "minimax-code":
+        fn = probe_minimax_code
     if not fn:
         name_lower = (getattr(agent, "name", "") or getattr(agent, "id", "")).lower()
         if "qwen" in name_lower:
             fn = probe_qwen
+        elif "minimax" in name_lower or "mcode" in name_lower:
+            fn = probe_minimax_code
         elif "claude" in name_lower:
             fn = probe_claude
         elif "codex" in name_lower:
@@ -371,8 +409,6 @@ def probe_cli_model(agent) -> Optional[Dict[str, Any]]:
             fn = probe_kimi
         elif "grok" in name_lower:
             fn = probe_grok
-        elif "gemini" in name_lower:
-            fn = probe_gemini
         elif "mimo" in name_lower:
             fn = probe_mimo
         elif "opencode" in name_lower:

@@ -33,11 +33,6 @@ DEFAULT_GLOBAL_SKILL_BASE = HOME / ".agents" / "skills"
 LOCAL_CLI_TIMEOUT_SECONDS = 60
 
 LOCAL_CLI_CANDIDATES = {
-    "gemini": {
-        "cmd": "gemini",
-        "args": lambda prompt: ["-y", "-p", prompt],
-        "name": "gemini-cli",
-    },
     "claude": {
         "cmd": "claude",
         "args": lambda prompt: ["-p", prompt],
@@ -51,8 +46,6 @@ LOCAL_CLI_CANDIDATES = {
 }
 
 LOCAL_CLI_ALIASES = {
-    "gemini": "gemini",
-    "gemini-cli": "gemini",
     "claude": "claude",
     "claude-code": "claude",
     "aichat": "aichat",

@@ -6,11 +6,21 @@ import type { Session } from "@shared/types";
 export function isSecretarySession(session?: Session | null): boolean {
   if (!session) return false;
   const s = session as any;
+  const agentId = String(s.agentId || "").toLowerCase();
+  const name = String(s.name || "").trim();
+  const memberIds: string[] = Array.isArray(s.metadata?.agent_ids) ? s.metadata.agent_ids : [];
   return (
-    s.agentId === "secretary@suhe.ai" ||
-    s.name === "秘书" ||
-    Boolean(s.metadata?.is_secretary) ||
-    Boolean(Array.isArray(s.metadata?.agent_ids) && s.metadata.agent_ids.includes("secretary@suhe.ai"))
+    agentId === "eden" ||
+    agentId.startsWith("eden@") ||
+    name.toLowerCase() === "eden" ||
+    Boolean(s.metadata?.is_primary) ||
+    memberIds.some((id) => {
+      const low = String(id || "").toLowerCase();
+      return low === "eden" || low.startsWith("eden@") || low === "secretary@suhe.ai";
+    }) ||
+    agentId === "secretary@suhe.ai" ||
+    name === "秘书" ||
+    Boolean(s.metadata?.is_secretary)
   );
 }
 
@@ -33,9 +43,9 @@ export function isTaskRelatedSession(
 }
 
 /**
- * 获取聊天室级别的持久化便签配置 Scope Key
+ * 获取聊天室级别的持久化插件配置 Scope Key
  * - 任务/支线会话：保持会话自身独立 Scope，避免被指派 Agent 的通用单聊全局覆盖
- * - 单聊：基于 Agent 唯一身份隔离 (e.g. "agent:alice")，同个 Agent 下新建/切换任何会话均保持便签配置不变
+ * - 单聊：基于 Agent 唯一身份隔离 (e.g. "agent:alice")，同个 Agent 下新建/切换任何会话均保持插件配置不变
  * - 群聊：基于 群成员组合或固定群标识 隔离 (e.g. "group:alice,bob")
  */
 export function getRoomScopeKey(session?: Session | null, fallbackId?: string): string {
@@ -68,7 +78,7 @@ export function getRoomScopeKey(session?: Session | null, fallbackId?: string): 
 }
 
 /**
- * 检查便签内容是否为系统自动生成的占位文本（未被写入真实业务内容）
+ * 检查插件内容是否为系统自动生成的占位文本（未被写入真实业务内容）
  */
 export function isSystemPlaceholderMemo(content?: string): boolean {
   if (!content || typeof content !== "string") return true;
@@ -86,7 +96,7 @@ export interface RoomExtensionContext {
 }
 
 /**
- * 解析当前可用的便签可见性映射（优先聊天室级 Key，回退单次会话 ID）
+ * 解析当前可用的插件可见性映射（优先聊天室级 Key，回退单次会话 ID）
  */
 export function resolveRoomExtensionMap(
   sessionExtensionVisibility: Record<string, Record<string, boolean>>,
@@ -107,7 +117,7 @@ export function resolveRoomExtensionMap(
   const hasSubstantiveTaskMemo = extraContext?.hasSubstantiveTaskMemo === true;
   const hasSubstantiveBlackboard = extraContext?.hasSubstantiveBlackboardMemo === true;
 
-  // 1. 服务端 session metadata 中持久化的便签挂载配置
+  // 1. 服务端 session metadata 中持久化的插件挂载配置
   const metadataMounted = (session as any)?.metadata?.mounted_extensions;
   const baseMap: Record<string, boolean> = {};
   if (Array.isArray(metadataMounted) && metadataMounted.length > 0) {
@@ -116,7 +126,7 @@ export function resolveRoomExtensionMap(
     });
   }
 
-  // 1.1 检查 session metadata 中是否已存有实质便签内容（数据驱动自动开启）
+  // 1.1 检查 session metadata 中是否已存有实质插件内容（数据驱动自动开启）
   const metaMemos = (session as any)?.metadata?.memos;
   if (metaMemos && typeof metaMemos === "object") {
     for (const [mId, mObj] of Object.entries(metaMemos)) {
@@ -127,7 +137,7 @@ export function resolveRoomExtensionMap(
     }
   }
 
-  // 支线任务会话、母会话（已派生子任务/秘书统筹/已有任务待办）天然挂载并启用「支线」便签
+  // 支线任务会话、母会话（已派生子任务/秘书统筹/已有任务待办）天然挂载并启用「支线」插件
   if (isTaskSession || isSecretary || hasChildTasks || hasSubstantiveTaskMemo) {
     baseMap["eden.builtin.task"] = true;
   }
@@ -150,7 +160,7 @@ export function resolveRoomExtensionMap(
     }
   }
 
-  // 默认装载服务端挂载或有实质内容的便签
+  // 默认装载服务端挂载或有实质内容的插件
   const finalMap: Record<string, boolean> = { ...baseMap };
 
   // 用户在本地明确设置的显式开关（包括主动关闭 false）优先覆盖默认值
@@ -163,7 +173,7 @@ export function resolveRoomExtensionMap(
   }
 
   // 核心保障：
-  // 1) 专项任务会话绝对点亮「支线」便签
+  // 1) 专项任务会话绝对点亮「支线」插件
   if (isTaskSession) {
     finalMap["eden.builtin.task"] = true;
   }

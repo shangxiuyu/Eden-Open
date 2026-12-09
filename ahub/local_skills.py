@@ -36,7 +36,6 @@ PROVIDER_BASES: Dict[str, List[Path]] = {
     "codex": [HOME / ".codex" / "skills"],
     "hermes": [HOME / ".hermes" / "skills"],
     "alice": [HOME / ".alice" / "skills"],
-    "gemini": [HOME / ".gemini" / "skills"],
     "kimi": [HOME / ".kimi-code" / "skills"],
 }
 
@@ -59,7 +58,6 @@ TYPE_TO_PROVIDERS: Dict[str, List[str]] = {
     "CodexAdapter": ["codex"], "codex": ["codex"],
     "HermesAgent": ["hermes"], "hermes": ["hermes"],
     "AliceAdapter": ["alice"], "alice": ["alice"],
-    "GeminiCLIAdapter": ["gemini"], "gemini_cli": ["gemini"],
     "KimiAdapter": ["kimi"], "kimi": ["kimi"],
     # grok 实测读取 claude 兼容的技能目录(available_commands 列出了 ~/.claude/skills 内容)
     "GrokAdapter": ["claude", "agents"], "grok": ["claude", "agents"],
@@ -70,12 +68,12 @@ TYPE_TO_PROVIDERS: Dict[str, List[str]] = {
 # when none are found). Everything else (llm / web / rest …) is a pure model or
 # service endpoint, marked "不支持技能". Keyed by class name + yaml alias.
 CLI_TYPES = {
-    "ClaudeWrapperAgent", "CodexAdapter", "GeminiCLIAdapter", "OpenCodeAdapter",
+    "ClaudeWrapperAgent", "CodexAdapter", "OpenCodeAdapter",
     "HermesAgent", "AliceAdapter", "AntigravityAdapter", "KratosAdapter", "PiCodingAgent",
     "KimiAdapter",
     "GrokAdapter",
     "EveAdapter",
-    "claude_wrapper", "codex", "gemini_cli", "opencode", "hermes",
+    "claude_wrapper", "codex", "opencode", "hermes",
     "alice", "antigravity", "kratos", "kimi", "grok", "socket", "stdio",
     "generic_agent", "genericagent", "GenericAgentAdapter",
     "pi_agent", "pi_coding_agent",

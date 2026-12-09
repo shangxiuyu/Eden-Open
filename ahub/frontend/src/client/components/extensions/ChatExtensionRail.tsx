@@ -77,7 +77,7 @@ export const ChatExtensionRail: React.FC<ChatExtensionRailProps> = ({ sessionId,
     return null;
   }, [messages]);
 
-  // 订阅持久化审批便签
+  // 订阅持久化审批插件
   const persistedQuestionMemo = useMemoStore((state) =>
     sessionId ? state.getMemo(sessionId, "eden.builtin.question") : undefined
   );
@@ -91,7 +91,7 @@ export const ChatExtensionRail: React.FC<ChatExtensionRailProps> = ({ sessionId,
           const parsed = JSON.parse(raw);
           if (parsed && !parsed.status) return true;
         } catch {
-          // 非 JSON 格式的自定义内容（如文本/Markdown 审批便签），只要未决断就视为 pending approval
+          // 非 JSON 格式的自定义内容（如文本/Markdown 审批插件），只要未决断就视为 pending approval
           return true;
         }
       }
@@ -123,14 +123,14 @@ export const ChatExtensionRail: React.FC<ChatExtensionRailProps> = ({ sessionId,
   });
 
 
-  // 会话切换时自动预拉取便签数据；若该会话便签内已有数据，自动激活展示对应侧边把手
+  // 会话切换时自动预拉取插件数据；若该会话插件内已有数据，自动激活展示对应侧边把手
   useEffect(() => {
     if (sessionId) {
       useMemoStore.getState().fetchMemos(sessionId);
     }
   }, [sessionId]);
 
-  // 自动将当前房间挂载的便签列表双向对齐并同步给服务端
+  // 自动将当前房间挂载的插件列表双向对齐并同步给服务端
   useEffect(() => {
     if (!sessionId || !currentSession) return;
     const currentMounted = visibleExtensions.map((e) => e.id);
@@ -252,7 +252,7 @@ export const ChatExtensionRail: React.FC<ChatExtensionRailProps> = ({ sessionId,
     }
   };
 
-  // 如果当前聊天室没有任何开启的便签，完全不渲染
+  // 如果当前聊天室没有任何开启的插件，完全不渲染
   if (visibleExtensions.length === 0) {
     return null;
   }
@@ -292,7 +292,7 @@ export const ChatExtensionRail: React.FC<ChatExtensionRailProps> = ({ sessionId,
                         unregisterExtension(ext.id);
                       }}
                       className="text-muted-foreground hover:text-destructive p-0.5 transition-colors"
-                      title="撕下此便签"
+                      title="移除此插件"
                     >
                       <Trash2 size={11} />
                     </button>
@@ -310,7 +310,7 @@ export const ChatExtensionRail: React.FC<ChatExtensionRailProps> = ({ sessionId,
                   title={
                     hasAwaitingQuestion
                       ? "AI 发起提问/审批，点击在右侧抽屉打开"
-                      : `${ext.name} 便签 (按住上下拖动)`
+                      : `${ext.name} 插件 (按住上下拖动)`
                   }
                   className={cn(
                     "h-7 px-2.5 rounded-l-md rounded-r-none border-0 shadow-sm transition-all duration-150 cursor-grab active:cursor-grabbing",

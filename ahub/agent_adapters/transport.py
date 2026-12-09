@@ -532,12 +532,8 @@ class StdioAdapter(UniversalAgent):
         # Pi keeps its own system prompt and session state. Forwarding AHub's
         # diagnostic room block as a user turn makes the model narrate it back.
         base_text = visible_text_from_runtime_prompt(content) if self.strip_runtime_context else content
-        is_sec = (
-            self.name == "秘书"
-            or getattr(self, "is_secretary", False)
-            or getattr(self, "agent_id", "") == "secretary@suhe.ai"
-            or (getattr(self, "metadata", {}) or {}).get("is_secretary")
-        )
+        from ahub.builtin_agents import is_primary_agent
+        is_sec = is_primary_agent(self)
         if is_sec:
             try:
                 from ahub.agent_roster import format_agent_roster_context

@@ -215,7 +215,7 @@ def create_blackboard_router(get_hub):
                 raw_markdown = re.sub(r"(?m)^[•·]\s*", "- ", raw_markdown)
                 raw_markdown = re.sub(r"([^\n])\s+[•·]\s+", r"\1\n- ", raw_markdown)
 
-                # 自动同步持久化至通用便签系统 (eden.builtin.blackboard) 并广播
+                # 自动同步持久化至通用插件系统 (eden.builtin.blackboard) 并广播
                 if payload.sessionId:
                     try:
                         from ahub.memo_manager import memo_manager

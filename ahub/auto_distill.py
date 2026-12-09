@@ -545,8 +545,15 @@ class AutoDistillCoordinator:
 
         db = self._get_db()
         if db is not None:
-            # 统一入口：每天定时先同步站内房间增量到 Seed，再由 Seed 单一管道统一蒸馏
+            # 统一入口：每天定时先同步站内房间与本机外部客户端增量到 Seed，再由 Seed 单一管道统一蒸馏
             await self._sync_rooms_to_seed(db)
+            try:
+                from ahub.external_seed_scanner import sync_external_histories_to_seed
+
+                excluded_rooms = set(config.get("excluded_room_ids") or [])
+                await sync_external_histories_to_seed(db, excluded_keys=excluded_rooms)
+            except Exception as err:
+                print(f"[AutoDistill] 同步外部本地客户端历史到 Seed 失败: {err}")
             await self._evaluate_seed_candidates(config)
             return
 
@@ -589,7 +596,12 @@ class AutoDistillCoordinator:
         excluded_rooms = set(config.get("excluded_room_ids") or [])
         excluded_convs = set(config.get("excluded_conversation_ids") or [])
 
-        from ahub.seed_intake import EDEN_ROOM_SOURCE_KIND, pending_conversations
+        from ahub.external_seed_scanner import EXTERNAL_CAPTURE_PREFIX, is_external_source_excluded
+        from ahub.seed_intake import (
+            EDEN_ROOM_SOURCE_KIND,
+            EXTERNAL_CLI_SOURCE_KIND,
+            pending_conversations,
+        )
 
         try:
             pending = await pending_conversations(
@@ -615,6 +627,12 @@ class AutoDistillCoordinator:
             if source_kind == EDEN_ROOM_SOURCE_KIND:
                 conv_room_id = str(candidate.get("conversationId") or "")
                 if conv_room_id in excluded_rooms or conv_room_id in self._in_progress_rooms:
+                    continue
+            elif source_kind == EXTERNAL_CLI_SOURCE_KIND:
+                cap_key = str(candidate.get("captureKey") or "")
+                ext_source = cap_key[len(EXTERNAL_CAPTURE_PREFIX):] if cap_key.startswith(EXTERNAL_CAPTURE_PREFIX) else cap_key
+                conv_ext_id = str(candidate.get("conversationId") or "")
+                if is_external_source_excluded(ext_source, excluded_rooms, conversation_id=conv_ext_id):
                     continue
 
             signal = int(candidate.get("pendingCount") or 0)
@@ -756,7 +774,7 @@ class AutoDistillCoordinator:
                 provider=provider,
                 model=model,
                 project_hint="",
-                agent_name="Adam",
+                agent_name="Eden",
                 source_type=source_type,
                 source_host="" if is_eden_room else str(conversation.get("sourceHost") or ""),
                 source_ref=conversation_pk,
@@ -783,9 +801,9 @@ class AutoDistillCoordinator:
                 self.note_failure(conversation_pk, pending_seen)
                 return None
             if applied_count > 0:
-                cursor_summary = f"Adam 增量提炼了 {applied_count} 个页面"
+                cursor_summary = f"Eden 增量提炼了 {applied_count} 个页面"
             elif skipped_count > 0:
-                cursor_summary = f"Adam 生成了 {skipped_count} 条待人工审阅提案"
+                cursor_summary = f"Eden 生成了 {skipped_count} 条待人工审阅提案"
             else:
                 cursor_summary = "已分析新增对话，暂无新结构化变更"
             await advance_cursor(
@@ -803,11 +821,11 @@ class AutoDistillCoordinator:
                     self._room_activity[target_room_id]["pending_count"] = 0
 
             if applied_count > 0:
-                summary = f"Adam 增量提炼并更新了 {applied_count} 个页面"
+                summary = f"Eden 增量提炼并更新了 {applied_count} 个页面"
             elif skipped_count > 0:
-                summary = f"Adam 生成 {skipped_count} 条待审阅提案（因锁定或冲突暂未自动写入）"
+                summary = f"Eden 生成 {skipped_count} 条待审阅提案（因锁定或冲突暂未自动写入）"
             else:
-                summary = "Adam 已分析新增对话，暂无新结构化变更"
+                summary = "Eden 已分析新增对话，暂无新结构化变更"
             if changed_paths:
                 summary += f" ({', '.join([Path(p).name for p in changed_paths[:3]])})"
 
@@ -839,7 +857,7 @@ class AutoDistillCoordinator:
                     "skipped_count": skipped_count,
                     "changed_paths": list(changed_paths),
                     "summary": summary,
-                    "agent": "Adam" if is_eden_room else None,
+                    "agent": "Eden" if is_eden_room else None,
                 }
             )
             return {
@@ -861,12 +879,12 @@ class AutoDistillCoordinator:
                 except Exception:
                     pass
 
-    def _adam_model_tier(self) -> str:
-        """Adam 绑定的模型档位（eden-code）。取自 agent 本身，取不到就退回默认。"""
+    def _eden_model_tier(self) -> str:
+        """Eden 绑定的模型档位（eden-code）。取自 agent 本身，取不到就退回默认。"""
         hub = self._hub_getter() if self._hub_getter else None
         if hub is not None and hasattr(hub, "get_agent"):
-            dynamic_adam = f"adam@{default_agent_domain()}"
-            for key in (dynamic_adam, "adam@suhe.ai", "adam"):
+            dynamic_eden = f"eden@{default_agent_domain()}"
+            for key in (dynamic_eden, "eden@suhe.ai", "eden"):
                 agent = hub.get_agent(key)
                 tier = getattr(agent, "model", None) if agent else None
                 if tier:
@@ -874,12 +892,12 @@ class AutoDistillCoordinator:
         return "eden-code"
 
     def _resolve_provider(self):
-        """取 Adam 的内置模型通道，返回 (provider, 后端模型名, 档位名)。
+        """取 Eden 的内置模型通道，返回 (provider, 后端模型名, 档位名)。
 
         档位名要单独带出来：计费按档位（eden-code）算，价格表里档位带官方加价，
-        跟后端模型名（deepseek-chat）不是一个价。Adam 自己的聊天也是按档位计的。
+        跟后端模型名（deepseek-chat）不是一个价。Eden 自己的聊天也是按档位计的。
 
-        Adam / Eve 只能走 Eden 官方内置模型，所以这里照 `agent_adapters/adam.py`
+        Eden / Eve 只能走 Eden 官方内置模型，所以这里照 `agent_adapters/eden.py`
         的同一套来：档位取自 agent 自己的绑定，通道与凭据交给
         `get_eden_builtin_credentials`（设备连了 Eden 账号就走 Eden 网关）。
 
@@ -889,7 +907,7 @@ class AutoDistillCoordinator:
         from ahub.eden_gateway import get_eden_builtin_credentials, is_eden_model
         from ahub.providers.openai_provider import OpenAIProvider
 
-        tier = self._adam_model_tier()
+        tier = self._eden_model_tier()
         if not is_eden_model(tier):
             tier = "eden-code"
         try:
@@ -962,13 +980,13 @@ class AutoDistillCoordinator:
                 )
                 return None
 
-            # 导入核心蒸馏方法（由 Adam 主导执行）
+            # 导入核心蒸馏方法（由 Eden 主导执行）
             from ahub.tree_distill import auto_apply_safe_patches, create_distill_run
 
             root = self.root
             ensure_tree(root)
 
-            # 执行抽取并标记由 Adam 提炼
+            # 执行抽取并标记由 Eden 提炼
             run = await create_distill_run(
                 root=root,
                 room_id=room_id,
@@ -977,7 +995,7 @@ class AutoDistillCoordinator:
                 provider=provider,
                 model=model,
                 project_hint="",
-                agent_name="Adam",
+                agent_name="Eden",
                 bill_tokens=True,
                 billing_model=billing_model,
             )
@@ -1008,11 +1026,11 @@ class AutoDistillCoordinator:
             ]
             recent_ids = [str(msg["id"]) for msg in all_messages[-50:] if msg.get("id")]
             if applied_count > 0:
-                summary = f"Adam 增量提炼并更新了 {applied_count} 个页面"
+                summary = f"Eden 增量提炼并更新了 {applied_count} 个页面"
             elif skipped_count > 0:
-                summary = f"Adam 生成 {skipped_count} 条待审阅提案（因锁定或冲突暂未自动写入）"
+                summary = f"Eden 生成 {skipped_count} 条待审阅提案（因锁定或冲突暂未自动写入）"
             else:
-                summary = "Adam 已分析新增对话，暂无新结构化变更"
+                summary = "Eden 已分析新增对话，暂无新结构化变更"
             if changed_paths:
                 summary += f" ({', '.join([Path(p).name for p in changed_paths[:3]])})"
 
@@ -1046,12 +1064,12 @@ class AutoDistillCoordinator:
                 "skipped_count": skipped_count,
                 "changed_paths": changed_paths,
                 "summary": summary,
-                "agent": "Adam",
+                "agent": "Eden",
                 "last_message_id": last_processed_msg_id,
             }
             self._append_history(hist_item)
 
-            print(f"[AutoDistill] 房间 {room_name} 自动增量收归完成（Adam）：{summary}")
+            print(f"[AutoDistill] 房间 {room_name} 自动增量收归完成（Eden）：{summary}")
             return hist_item
 
         except Exception as err:

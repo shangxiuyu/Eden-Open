@@ -18,7 +18,6 @@ from ahub.routers.user_settings_api import (
 )
 from ahub.agent_credentials_api import create_router as create_agent_credentials_router
 from ahub.agent_delete_api import create_router as create_agent_delete_router
-from ahub.agent_mail_api import create_router as create_agent_mail_router
 from ahub.agent_profile_api import create_router as create_agent_profile_router
 from ahub.avatar_api import create_router as create_avatar_router
 from ahub.blackboard_api import create_router as create_blackboard_router
@@ -56,7 +55,6 @@ __all__ = [
     "FavoriteContactSettingSchema",
     "create_agent_credentials_router",
     "create_agent_delete_router",
-    "create_agent_mail_router",
     "create_agent_profile_router",
     "create_avatar_router",
     "create_blackboard_router",

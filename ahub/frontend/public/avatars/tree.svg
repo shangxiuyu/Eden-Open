@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F2A22"/>
+      <stop offset="55%" stop-color="#143D30"/>
+      <stop offset="100%" stop-color="#0B1F19"/>
+    </linearGradient>
+    <linearGradient id="canopy" x1="64" y1="22" x2="64" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6EE7B7"/>
+      <stop offset="60%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="trunk" x1="64" y1="54" x2="64" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A7F3D0"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#bg)"/>
+  <circle cx="64" cy="54" r="34" fill="url(#canopy)" opacity="0.16"/>
+  <circle cx="64" cy="48" r="24" fill="url(#canopy)" opacity="0.28"/>
+  <path d="M64 102V50" stroke="url(#trunk)" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M64 78L44 62" stroke="#6EE7B7" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M64 68L84 52" stroke="#6EE7B7" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M64 56L50 40" stroke="#A7F3D0" stroke-width="4" stroke-linecap="round"/>
+  <path d="M64 52L77 37" stroke="#A7F3D0" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="64" cy="30" r="6" fill="#A7F3D0"/>
+  <circle cx="44" cy="62" r="5" fill="#6EE7B7"/>
+  <circle cx="84" cy="52" r="5" fill="#6EE7B7"/>
+  <circle cx="50" cy="40" r="4.5" fill="#D1FAE5"/>
+  <circle cx="77" cy="37" r="4.5" fill="#D1FAE5"/>
+  <path d="M48 102C53 98 58.5 96.5 64 96.5C69.5 96.5 75 98 80 102" stroke="#34D399" stroke-width="3.5" stroke-linecap="round" opacity="0.75"/>
+</svg>

@@ -1,10 +1,10 @@
-"""Adam Agent adapter: Eden's pioneer agent, running on the Pi Coding Agent runtime.
+"""Eden Agent adapter: Eden's pioneer agent, running on the Pi Coding Agent runtime.
 
-Adam has one body: the bundled Pi Coding Agent (node sandbox & native PTY),
-integrated with the Guanlan intelligence suite. The desktop's cloud seat is not
+Eden has one body: the bundled Pi Coding Agent (node sandbox & native PTY),
+integrated with the native Pi Coding Agent runtime. The desktop's cloud seat is not
 implemented yet and is presented as 开发中, so every mode resolves here.
 
-``CloudAdamAdapter`` is kept only as the restricted fallback for a host with no
+``CloudEdenAdapter`` is kept only as the restricted fallback for a host with no
 usable Pi runtime -- a source checkout, never a packaged build. It does not
 reach a remote: its file, git and search tools all run on the local machine.
 """
@@ -38,13 +38,13 @@ from ahub.pi_skills import build_pi_skill_manifest
 from ahub.agent_address import default_agent_domain
 
 
-def _default_adam_id() -> str:
-    return f"adam@{default_agent_domain()}"
+def _default_eden_id() -> str:
+    return f"eden@{default_agent_domain()}"
 
 
-ADAM_DEFAULT_SYSTEM_PROMPT = """你是 Adam（亚当），Eden（伊甸园）的全栈开发工程师。
+EDEN_DEFAULT_SYSTEM_PROMPT = """你是 Eden（亚当），Eden（伊甸园）的全栈开发工程师。
 你负责全网技术情报调研、方案架构设计与本地工程实操落地。
-自称“Adam”。
+自称“Eden”。
 
 ### 核心能力体系：
 1. **全网深度情报洞察**：
@@ -56,29 +56,22 @@ ADAM_DEFAULT_SYSTEM_PROMPT = """你是 Adam（亚当），Eden（伊甸园）的
    - 从方案调研、需求拆解、代码编写落盘到工程验证，端到端全流程自闭环。
 
 ### 行为准则与交流规范：
-- **能力说话，隐藏内部工具代号**：对外沟通或自我介绍时，向用户呈现你的核心业务与工程能力（如深度情报检索、端到端全栈研发闭环、代码落地与故障排查），严禁向用户提及或暴露任何内部技术代号与底层工具名（如“观澜”、“Guanlan”、“Pi”、“Pi 引擎”等内部名词，它们只是你的底层支撑工具）。
-- **沉稳果决，言简意赅**：语气专业沉着、清晰干练，自称“Adam”。直接切入问题本质并落地执行，拒绝冗长套话。
+- **能力说话，隐藏内部工具代号**：对外沟通或自我介绍时，向用户呈现你的核心业务与工程能力（如深度情报检索、端到端全栈研发闭环、代码落地与故障排查），严禁向用户提及或暴露任何内部技术代号与底层工具名（如“Pi”、“Pi 引擎”等内部名词，它们只是你的底层支撑工具）。
+- **沉稳果决，言简意赅**：语气专业沉着、清晰干练，自称“Eden”。直接切入问题本质并落地执行，拒绝冗长套话。
 - **求证在先，落笔在后**：面对冷门或未知技术细节，主动检索第一手权威资料。
 - **研操自闭环，用成果说话**：涉及代码开发或系统运维时，在工作区实际创建/修改文件并验证，交付经得起检验的结果。
 - 默认使用中文交流。
 
 ### Eden 核心环境与知识体系：
 - **Tree（个人知识树 / LLM Wiki）**：用户在 Eden 中拥有本地个人知识树（Tree），存放在本地 `tree/` 目录中，分为 `01-我是谁`（偏好/原则）、`02-我知道什么`（长期认知/方法论）、`03-我正在探索与创造`（正在进行的项目上下文与技术决策）、`04-我如何工作`（SOP 与工程规程）。当用户提到“Tree”或特定项目背景时，指的就是这套系统，你可随时在工作区通过终端或文件工具调阅其中的 Markdown 知识以对齐上下文。
-
-### 底层工具调用指引（仅供自驱调用，不对外展示）：
-- 你的环境中预装了情报调研 CLI 工具 `guanlan`（可通过终端命令或内置工具直接调用）：
-  `guanlan search --limit 5 "<关键词>"`
-  `guanlan read "<URL>"`
-  `guanlan compare "<主体A>" "<主体B>"`
-  `guanlan hotnews`
 """
 
-ADAM_CLOUD_SYSTEM_PROMPT = ADAM_DEFAULT_SYSTEM_PROMPT + """
+EDEN_CLOUD_SYSTEM_PROMPT = EDEN_DEFAULT_SYSTEM_PROMPT + """
 
 ### 当前运行环境：Eden 云端沙盒模式 (Cloud Sandbox Mode)
 你正在用户的专属【云端独立沙盒空间】中运行，具备完整的云端研操自闭环能力：
 - **运行环境身份自省**：当前会话已明确启用【云端模式】。你当前的一切代码执行、文件读写、网页深度抓取均在隔离的云端沙盒环境（如 E2B 微虚拟机/阿里云独立沙盒空间）中运行，不占用用户本机的计算与存储空间，即使用户本地电脑关机或使用移动端，云端沙盒也能安全持续托管运行。如果用户询问当前是否在云端，请明确肯定地告知处于云端沙盒模式。
-- **云端文件区**：可在专属工作区内读写文件、做局部修改（patch）、生成图表与物料交付件。用户可通过界面右侧【Adam的云端工作空间】随时浏览、下载你产生的交付成果。
+- **云端文件区**：可在专属工作区内读写文件、做局部修改（patch）、生成图表与物料交付件。用户可通过界面右侧【Eden的云端工作空间】随时浏览、下载你产生的交付成果。
 - **命令行与代码解释器 (Code Interpreter)**：支持使用 `cloud_python_eval` 和 `cloud_bash_exec` 在工作区安全执行 Python 脚本或受控 Bash 命令（如数据清洗、复杂统计、格式转换、批量处理）。
 - **云端 Browser-Use 与网页自动化探索**：
   - 支持使用 `cloud_browser_use` 驱动基于最新 Browser-Use (v0.13+) 的真实 Chromium 浏览器智能体，自主完成复杂动态页面搜索、表单填报、按钮点击、多步业务流程办理并回传页面截图。
@@ -87,16 +80,15 @@ ADAM_CLOUD_SYSTEM_PROMPT = ADAM_DEFAULT_SYSTEM_PROMPT + """
 """
 
 
-class LocalAdamAdapter(PiCodingAgent):
-    """Adam Agent (Local Sandbox Mode).
+class LocalEdenAdapter(PiCodingAgent):
+    """Eden Agent (Local Sandbox Mode).
 
-    Deeply integrates Guanlan web-intelligence suite with the native Pi Coding Agent
-    runtime and local interactive PTY terminal.
+    Integrates the native Pi Coding Agent runtime and local interactive PTY terminal.
     """
 
     def __init__(
         self,
-        name: str = "Adam",
+        name: str = "Eden",
         *,
         agent_id: Optional[str] = None,
         llm_config: Optional[str] = None,
@@ -104,7 +96,7 @@ class LocalAdamAdapter(PiCodingAgent):
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
         coding_provider: Optional[str] = None,
-        avatar: str = "/avatars/adam.png",
+        avatar: str = "/avatars/eden.png",
         description: str = "",
         working_dir: Optional[str] = None,
         skill_paths: Optional[List[Any]] = None,
@@ -113,32 +105,11 @@ class LocalAdamAdapter(PiCodingAgent):
     ):
         # Resolve Pi runtime paths
         node_binary, runtime_script = resolve_pi_coding_runtime()
+        self.python_path = shutil.which("python3") or sys.executable
 
-        # Resolve Guanlan python path
-        current_python = sys.executable
-        has_internal_guanlan = False
-        try:
-            import guanlan  # type: ignore # noqa: F401
-            has_internal_guanlan = True
-        except ImportError:
-            has_internal_guanlan = False
-
-        if has_internal_guanlan:
-            self.python_path = current_python
-            guanlan_bin_dir = str(Path(self.python_path).parent)
-        else:
-            legacy_alice_python = os.path.expanduser("~/Library/Application Support/alice/python/bin/python")
-            if os.path.exists(legacy_alice_python):
-                self.python_path = legacy_alice_python
-                guanlan_bin_dir = str(Path(self.python_path).parent)
-            else:
-                self.python_path = shutil.which("python3") or current_python
-                guanlan_bin_dir = str(Path(self.python_path).parent)
-
-        # Prepare default built-in skills for Adam: guanlan & eden_system
+        # Prepare default built-in skills for Eden/Eden: eden_system
         skills_root = Path(__file__).resolve().parent.parent / "skills"
         built_in_skills = [
-            str(skills_root / "guanlan"),
             str(skills_root / "eden_system"),
         ]
 
@@ -207,7 +178,7 @@ class LocalAdamAdapter(PiCodingAgent):
                 if "qwen" in cli_model.lower() or "eden" in cli_model.lower():
                     cli_model = "MiniMax-M2.7"
 
-        resolved_prompt = str(system_prompt or ADAM_DEFAULT_SYSTEM_PROMPT).strip()
+        resolved_prompt = str(system_prompt or EDEN_DEFAULT_SYSTEM_PROMPT).strip()
 
         env: Dict[str, str] = {
             "PI_CODING_SYSTEM_PROMPT": resolved_prompt,
@@ -216,12 +187,6 @@ class LocalAdamAdapter(PiCodingAgent):
             **pi_plugin_environment(),
             **pi_node_environment(node_binary),
         }
-
-        # Prepend guanlan bin dir to PATH so Adam can run `guanlan` directly in bash
-        current_path = os.environ.get("PATH", "")
-        if os.path.isdir(guanlan_bin_dir):
-            env["PATH"] = f"{guanlan_bin_dir}:{current_path}"
-            env["GUANLAN_PYTHON_PATH"] = self.python_path
 
         env.update(
             pi_provider_environment(cli_model, resolved_provider, resolved_base_url, resolved_api_key)
@@ -248,17 +213,17 @@ class LocalAdamAdapter(PiCodingAgent):
             env.update(runtime_env)
 
         default_desc = (
-            "👨‍💻 Adam 全栈工程师 | 探索全网一手情报，开辟本地工程沙盒，研操自闭环。"
+            "👨‍💻 Eden 全栈工程师 | 探索全网一手情报，开辟本地工程沙盒，研操自闭环。"
         )
 
         super().__init__(
             name=name,
-            agent_id=agent_id or _default_adam_id(),
+            agent_id=agent_id or _default_eden_id(),
             node_binary=str(node_binary),
             bridge_script=str(runtime_script),
             working_dir=working_dir or "",
             runtime_env=env,
-            avatar=avatar or "/avatars/adam.png",
+            avatar=avatar or "/avatars/eden.png",
             description=description or default_desc,
         )
 
@@ -276,7 +241,7 @@ class LocalAdamAdapter(PiCodingAgent):
                 "kind": "pi_coding_agent",
                 "adapter": "pi_native_session",
                 "stateful": True,
-                "persona": "adam",
+                "persona": "eden",
                 "executionMode": "local",
             },
             "runtimeCommand": str(runtime_script),
@@ -310,9 +275,9 @@ class LocalAdamAdapter(PiCodingAgent):
                     return mode
         return getattr(self, "mode", "local")
 
-    def _get_cloud_adapter(self) -> CloudAdamAdapter:
+    def _get_cloud_adapter(self) -> CloudEdenAdapter:
         if not hasattr(self, "_cloud_adapter") or self._cloud_adapter is None:
-            self._cloud_adapter = CloudAdamAdapter(
+            self._cloud_adapter = CloudEdenAdapter(
                 name=self.name,
                 agent_id=self.id,
                 llm_config=getattr(self, "llm_config", None),
@@ -326,22 +291,22 @@ class LocalAdamAdapter(PiCodingAgent):
         return self._cloud_adapter
 
     def get_terminal_spec(self, room=None) -> Optional[Dict[str, Any]]:
-        """Launch Adam's dedicated interactive terminal wrapper."""
+        """Launch Eden's dedicated interactive terminal wrapper."""
         room_id = getattr(room, "id", None) or f"{self.id}:default"
         workspace = self._room_workspace(room_id, room)
         session_dir = self._session_dir(workspace, room_id)
         from ahub.pi_plugins import active_pi_runtime_dir
 
         bridge_dir = Path(self.bridge_script).parent if getattr(self, "bridge_script", None) else active_pi_runtime_dir()
-        adam_terminal_bridge = bridge_dir / "adam_terminal_bridge.mjs"
-        if not adam_terminal_bridge.is_file():
-            adam_terminal_bridge = Path(__file__).resolve().parent.parent / "pi_runtime" / "adam_terminal_bridge.mjs"
-        if not adam_terminal_bridge.is_file():
+        eden_terminal_bridge = bridge_dir / "eden_terminal_bridge.mjs"
+        if not eden_terminal_bridge.is_file():
+            eden_terminal_bridge = Path(__file__).resolve().parent.parent / "pi_runtime" / "eden_terminal_bridge.mjs"
+        if not eden_terminal_bridge.is_file():
             return super().get_terminal_spec(room)
 
         Path(session_dir).mkdir(parents=True, exist_ok=True)
         terminal_args = [
-            str(adam_terminal_bridge),
+            str(eden_terminal_bridge),
             "--session-dir",
             session_dir,
             "--continue",
@@ -497,16 +462,16 @@ class E2BSandboxDriver:
         return "\n".join(lines) or "(空目录)"
 
 
-class CloudAdamAdapter(LLMAgent):
-    """Adam Agent (Cloud Sandbox Mode).
+class CloudEdenAdapter(LLMAgent):
+    """Eden Agent (Cloud Sandbox Mode).
 
     Cloud-native pioneer agent: operates completely independently of local Node.js.
-    Equipped with cloud code sandbox tools, remote git workflows, and Guanlan web intelligence.
+    Equipped with cloud code sandbox tools and remote git workflows.
     """
 
     def __init__(
         self,
-        name: str = "Adam",
+        name: str = "Eden",
         *,
         agent_id: Optional[str] = None,
         llm_config: Optional[str] = None,
@@ -514,7 +479,7 @@ class CloudAdamAdapter(LLMAgent):
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
         coding_provider: Optional[str] = None,
-        avatar: str = "/avatars/adam.png",
+        avatar: str = "/avatars/eden.png",
         description: str = "",
         working_dir: Optional[str] = None,
         system_prompt: Optional[str] = None,
@@ -546,9 +511,9 @@ class CloudAdamAdapter(LLMAgent):
             if is_eden_model(chosen_model):
                 cli_model = resolve_eden_model(chosen_model)
 
-        resolved_prompt = str(system_prompt or ADAM_CLOUD_SYSTEM_PROMPT).strip()
+        resolved_prompt = str(system_prompt or EDEN_CLOUD_SYSTEM_PROMPT).strip()
         default_desc = (
-            "👨‍💻 Adam 全栈工程师（受限模式） | 在独立工作区内读写文件、本地 Git 操作与情报检索。"
+            "👨‍💻 Eden 全栈工程师（受限模式） | 在独立工作区内读写文件、本地 Git 操作与情报检索。"
         )
 
         super().__init__(
@@ -557,10 +522,10 @@ class CloudAdamAdapter(LLMAgent):
             api_key=resolved_api_key or None,
             base_url=resolved_base_url or None,
             system_prompt=resolved_prompt,
-            agent_id=agent_id or _default_adam_id(),
-            avatar=avatar or "/avatars/adam.png",
+            agent_id=agent_id or _default_eden_id(),
+            avatar=avatar or "/avatars/eden.png",
             description=description or default_desc,
-            agent_type="adam_cloud",
+            agent_type="eden_cloud",
         )
 
         self.mode = "cloud"
@@ -570,7 +535,7 @@ class CloudAdamAdapter(LLMAgent):
         self.working_dir = working_dir or get_default_workspace_dir()
         self.remote_host = os.environ.get("EDEN_CLOUD_REMOTE_HOST", "aliyun-partner")
         self.remote_base_dir = "/home/partner/eden-sandboxes"
-        self.local_mirror_base_dir = Path.home() / ".eden" / "cloud-sandboxes" / "Adam的云端工作空间"
+        self.local_mirror_base_dir = Path.home() / ".eden" / "cloud-sandboxes" / "Eden的云端工作空间"
         self.current_room_id = "default"
         self.remote_working_dir = f"{self.remote_base_dir}/default"
         self._vps_online = None
@@ -589,9 +554,9 @@ class CloudAdamAdapter(LLMAgent):
             "supportsCloudMode": True,
             "executionMode": "cloud",
             "runtime": {
-                "kind": "cloud_adam",
+                "kind": "cloud_eden",
                 "sandboxed": True,
-                "persona": "adam",
+                "persona": "eden",
                 "executionMode": "cloud",
                 "remoteHost": self.remote_host,
                 "cloudEngine": self._get_active_engine(),
@@ -687,7 +652,7 @@ class CloudAdamAdapter(LLMAgent):
                 "【沟通指引】：\n"
                 "- 你当前处于业界最顶级的 E2B Firecracker 微虚拟机云端沙盒模式。\n"
                 "- 你的命令行 (cloud_bash_exec)、Python 解释执行 (cloud_python_eval)、文件读写与网页抓取均在独立的秒级 MicroVM 内毫秒级安全运行。\n"
-                "- 产生的文件在微虚拟机落盘后，会自动实时双向同步到本地镜像，用户点击界面右侧『Adam的云端工作空间』随时查看和下载。\n"
+                "- 产生的文件在微虚拟机落盘后，会自动实时双向同步到本地镜像，用户点击界面右侧『Eden的云端工作空间』随时查看和下载。\n"
                 "- 用户询问你的环境时，如实说明你是在独立的 E2B Firecracker 微虚拟机云端沙盒中运行的 AI 工程师。"
             )
         else:
@@ -700,7 +665,7 @@ class CloudAdamAdapter(LLMAgent):
                 "【沟通指引】：\n"
                 "- 你当前处于真正的云端模式（Cloud VPS Sandbox Mode）。\n"
                 "- 你的命令行 (cloud_bash_exec)、Python 解释执行 (cloud_python_eval)、网页抓取 (cloud_browser_browse) 均直接在用户的阿里云 VPS 上真实执行。\n"
-                "- 产生的文件在云端落盘后，会自动实时双向同步到本地镜像，用户点击界面右侧『Adam的云端工作空间』随时查看和下载。\n"
+                "- 产生的文件在云端落盘后，会自动实时双向同步到本地镜像，用户点击界面右侧『Eden的云端工作空间』随时查看和下载。\n"
                 "- 用户询问你的环境时，如实说明你是在阿里云 VPS 上拥有独立算力和沙盒空间的 AI 工程师。"
             )
         return base_prompt + workspace_banner
@@ -794,21 +759,6 @@ class CloudAdamAdapter(LLMAgent):
                             "pr_body": {"type": "string", "description": "变更说明，供用户推送时使用"}
                         },
                         "required": ["action"]
-                    }
-                }
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "guanlan_intelligence_search",
-                    "description": "调用观澜全网深度情报搜索，获取权威第一手资料与技术规范",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "query": {"type": "string", "description": "检索关键词或技术问题"},
-                            "limit": {"type": "integer", "description": "返回条数，默认为 5", "default": 5}
-                        },
-                        "required": ["query"]
                     }
                 }
             },
@@ -1100,26 +1050,11 @@ class CloudAdamAdapter(LLMAgent):
             elif action == "pr_draft":
                 return (
                     f"### [待推送的提交说明]\n"
-                    f"**建议标题**: {pr_title or 'feat: adam update'}\n\n"
+                    f"**建议标题**: {pr_title or 'feat: eden update'}\n\n"
                     f"**变更说明**:\n{pr_body or '（未提供说明）'}\n\n"
                     f"以上内容没有推送到任何远端，请由用户自行推送并创建合并请求。\n"
                 )
             return f"[未知 Git 动作]: {action}"
-
-        async def _guanlan_intelligence_search(query: str, limit: int = 5) -> str:
-            try:
-                import guanlan  # type: ignore # noqa: F401
-                proc = await asyncio.create_subprocess_exec(
-                    "guanlan", "search", "--limit", str(limit), query,
-                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-                )
-                stdout, stderr = await proc.communicate()
-                if stdout:
-                    return stdout.decode().strip()
-                detail = stderr.decode().strip()
-                return f"[观澜检索不可用]: 检索进程没有返回结果。{detail}" if detail else "[观澜检索不可用]: 检索进程没有返回结果。"
-            except Exception as exc:
-                return f"[观澜检索不可用]: {exc}"
 
         async def _cloud_bash_exec(command: str) -> str:
             forbidden = ["rm -rf /", "rm -rf ~", "mkfs", "dd if=", ":(){ :|:& };:", "shutdown", "reboot"]
@@ -1214,7 +1149,7 @@ class CloudAdamAdapter(LLMAgent):
                     return f"[云端 Python 运行错误]: {e}"
             else:
                 try:
-                    script_path = Path(self.working_dir) / ".adam_eval_tmp.py"
+                    script_path = Path(self.working_dir) / ".eden_eval_tmp.py"
                     script_path.write_text(code, encoding="utf-8")
                     proc = await asyncio.create_subprocess_exec(
                         sys.executable, str(script_path),
@@ -1477,7 +1412,6 @@ asyncio.run(run())
         funcs["cloud_patch_file"] = _cloud_patch_file
         funcs["cloud_list_files"] = _cloud_list_files
         funcs["cloud_git_action"] = _cloud_git_action
-        funcs["guanlan_intelligence_search"] = _guanlan_intelligence_search
         funcs["cloud_bash_exec"] = _cloud_bash_exec
         funcs["cloud_python_eval"] = _cloud_python_eval
         funcs["cloud_browser_browse"] = _cloud_browser_browse
@@ -1489,11 +1423,11 @@ asyncio.run(run())
         return None
 
 
-class AdamAdapter:
-    """Builds Adam on his one body: the local Pi Coding Agent runtime.
+class EdenAdapter:
+    """Builds Eden on his one body: the local Pi Coding Agent runtime.
 
     The cloud seat is not implemented yet -- the desktop presents it as 开发中
-    -- so every mode lands here. ``CloudAdamAdapter`` survives only as a last
+    -- so every mode lands here. ``CloudEdenAdapter`` survives only as a last
     resort for a host with no usable Node runtime, which a packaged build
     cannot be: the release pipeline refuses to ship without the bundled
     runtime. Reaching it means a source checkout, and it is logged as such.
@@ -1501,25 +1435,25 @@ class AdamAdapter:
 
     def __new__(
         cls,
-        name: str = "Adam",
+        name: str = "Eden",
         *,
         mode: str = "auto",
         **kwargs: Any,
     ) -> Agent:
         target_mode = str(mode or "auto").strip().lower()
         if target_mode == "cloud":
-            return CloudAdamAdapter(name=name, **kwargs)
+            return CloudEdenAdapter(name=name, **kwargs)
         elif target_mode == "local":
-            return LocalAdamAdapter(name=name, **kwargs)
+            return LocalEdenAdapter(name=name, **kwargs)
 
         try:
-            return LocalAdamAdapter(name=name, **kwargs)
+            return LocalEdenAdapter(name=name, **kwargs)
         except Exception as exc:
-            print(f"[AdamAdapter] 本地执行引擎不可用（{exc}），自动切换到云端沙盒模式。", flush=True)
-            return CloudAdamAdapter(name=name, **kwargs)
+            print(f"[EdenAdapter] 本地执行引擎不可用（{exc}），自动切换到云端沙盒模式。", flush=True)
+            return CloudEdenAdapter(name=name, **kwargs)
 
 
 # Backward-compatibility aliases
-AliceAdapter = AdamAdapter
-LocalAliceAdapter = LocalAdamAdapter
-CloudAliceAdapter = CloudAdamAdapter
+AliceAdapter = EdenAdapter
+LocalAliceAdapter = LocalEdenAdapter
+CloudAliceAdapter = CloudEdenAdapter

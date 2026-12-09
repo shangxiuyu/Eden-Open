@@ -115,9 +115,154 @@ def _save_tags(tags):
     os.replace(tmp, TAGS_FILE)
 
 
+def _resolve_tree_root():
+    """Locate Tree vault root following TREE_HOME -> ~/.config/tree/home -> ~/Desktop/Tree -> ~/Tree."""
+    env_home = os.environ.get("TREE_HOME", "").strip()
+    if env_home and os.path.isdir(os.path.expanduser(env_home)):
+        return os.path.abspath(os.path.expanduser(env_home))
+
+    cfg_home = os.path.expanduser("~/.config/tree/home")
+    if os.path.isfile(cfg_home):
+        try:
+            with open(cfg_home, "r", encoding="utf-8") as f:
+                path_val = f.read().strip()
+            if path_val and os.path.isdir(os.path.expanduser(path_val)):
+                return os.path.abspath(os.path.expanduser(path_val))
+        except Exception:
+            pass
+
+    for candidate in ("~/Desktop/Tree", "~/Tree"):
+        expanded = os.path.abspath(os.path.expanduser(candidate))
+        if os.path.isdir(expanded):
+            return expanded
+    return os.path.abspath(os.path.expanduser("~/Desktop/Tree"))
+
+
+def _parse_yaml_list_inline(val):
+    val = val.strip()
+    if val.startswith("[") and val.endswith("]"):
+        inner = val[1:-1].strip()
+        if not inner:
+            return []
+        items = []
+        for part in inner.split(","):
+            item = part.strip().strip('"').strip("'").strip()
+            if item:
+                items.append(item)
+        return items
+    return []
+
+
+def _parse_daily_markdown(file_path, fallback_date=""):
+    """Parse a Tree outputs/daily/YYYY-MM-DD.md file into structured card metadata + raw markdown."""
+    try:
+        with open(file_path, "r", encoding="utf-8") as f:
+            raw = f.read()
+    except Exception as e:
+        print(f"[Calendar] read daily report error ({file_path}): {e}", flush=True)
+        return None
+
+    meta = {
+        "date": fallback_date,
+        "title": "",
+        "summary": "",
+        "tags": [],
+        "generated_at": "",
+        "updated_at": "",
+        "sources_ok": [],
+        "sources_skipped": [],
+    }
+    body = raw
+
+    if raw.startswith("---"):
+        parts = raw.split("---", 2)
+        if len(parts) >= 3:
+            fm_text = parts[1]
+            body = parts[2].lstrip("\r\n")
+            current_list_key = None
+            for line in fm_text.splitlines():
+                stripped = line.strip()
+                if not stripped:
+                    continue
+                if stripped.startswith("- ") and current_list_key in ("tags", "sources_ok", "sources_skipped"):
+                    item = stripped[2:].strip().strip('"').strip("'")
+                    if item:
+                        meta[current_list_key].append(item)
+                    continue
+                current_list_key = None
+                if ":" in line:
+                    k, v = line.split(":", 1)
+                    k = k.strip()
+                    v = v.strip()
+                    if k in ("tags", "sources_ok", "sources_skipped"):
+                        if v.startswith("["):
+                            meta[k] = _parse_yaml_list_inline(v)
+                        elif not v:
+                            current_list_key = k
+                    elif k in meta:
+                        meta[k] = v.strip('"').strip("'")
+
+    # Extract quick note (`> ...` right under `# YYYY-MM-DD · ...`) and section headings
+    quick_note = ""
+    sections = []
+    for line in body.splitlines():
+        s = line.strip()
+        if not quick_note and s.startswith("> "):
+            quick_note = s[2:].strip()
+        elif not meta["title"] and s.startswith("# "):
+            heading = s[2:].strip()
+            if "·" in heading:
+                meta["title"] = heading.split("·", 1)[1].strip()
+            else:
+                meta["title"] = heading
+        elif s.startswith("## "):
+            sections.append(s[3:].strip())
+
+    return {
+        "date": meta["date"] or fallback_date,
+        "title": meta["title"] or f"{fallback_date} 日报",
+        "summary": meta["summary"],
+        "quick_note": quick_note,
+        "tags": meta["tags"],
+        "generated_at": meta["generated_at"],
+        "updated_at": meta["updated_at"],
+        "sources_ok": meta["sources_ok"],
+        "sources_skipped": meta["sources_skipped"],
+        "sections": sections,
+        "content": body.strip(),
+        "raw": raw,
+        "file_path": file_path,
+    }
+
+
+def _load_daily_reports(start_date=None, end_date=None):
+    tree_root = _resolve_tree_root()
+    daily_dir = os.path.join(tree_root, "outputs", "daily")
+    reports = []
+    if not os.path.isdir(daily_dir):
+        return reports, tree_root
+
+    date_pattern = re.compile(r"^(\d{4}-\d{2}-\d{2})\.md$")
+    for fname in sorted(os.listdir(daily_dir)):
+        m = date_pattern.match(fname)
+        if not m:
+            continue
+        d_str = m.group(1)
+        if start_date and d_str < start_date:
+            continue
+        if end_date and d_str > end_date:
+            continue
+        parsed = _parse_daily_markdown(os.path.join(daily_dir, fname), fallback_date=d_str)
+        if parsed:
+            reports.append(parsed)
+
+    reports.sort(key=lambda x: x.get("date", ""), reverse=True)
+    return reports, tree_root
+
+
 def _parse_cron_to_time(schedule_expr):
     """Simple parser for common cron expressions like '0 20 * * *' -> ('20:00', 'daily')."""
-    parts = schedule_expr.strip().split()
+    parts = str(schedule_expr or "").strip().split()
     if len(parts) == 5:
         m, h, dom, mon, dow = parts
         try:
@@ -136,6 +281,55 @@ def _parse_cron_to_time(schedule_expr):
     return "09:00", "daily"
 
 
+def _parse_system_schedule(schedule_type, schedule_expr):
+    """Map Eden scheduled task (cron/interval/once) to calendar projection metadata."""
+    s_type = str(schedule_type or "").strip().lower()
+    s_expr = str(schedule_expr or "").strip()
+    if s_type == "interval":
+        return "", "interval"
+    if s_type == "once":
+        dt = _parse_time_str(s_expr)
+        if dt is not None:
+            return dt.strftime("%H:%M"), f"once:{dt.strftime('%Y-%m-%d')}"
+        return "09:00", "once"
+    return _parse_cron_to_time(s_expr)
+
+
+def _eden_api_base():
+    return (os.environ.get("AHUB_BASE") or "http://127.0.0.1:8000").rstrip("/")
+
+
+def _call_eden_scheduled_task_api(method, raw_task_id, suffix="", auth_header=None):
+    """Forward sys-* task control operations to Eden's canonical /api/scheduled-tasks API."""
+    encoded_id = urllib.parse.quote(str(raw_task_id or "").strip(), safe="")
+    url = f"{_eden_api_base()}/api/scheduled-tasks/{encoded_id}{suffix}"
+    headers = {"Content-Type": "application/json"}
+    if auth_header:
+        headers["Authorization"] = auth_header
+    req = urllib.request.Request(url, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return True, resp.status, json.loads(raw) if raw.strip() else {"success": True}
+    except urllib.error.HTTPError as exc:
+        body = ""
+        try:
+            body = exc.read().decode("utf-8", errors="replace")
+        except Exception:
+            pass
+        detail = body or str(exc)
+        try:
+            parsed = json.loads(body) if body.strip() else {}
+            detail = parsed.get("detail") or parsed.get("error") or detail
+        except Exception:
+            pass
+        print(f"[Calendar] Eden scheduled task API HTTP {exc.code} ({method} {url}): {detail}", flush=True)
+        return False, exc.code, {"error": detail}
+    except Exception as exc:
+        print(f"[Calendar] Eden scheduled task API error ({method} {url}): {exc}", flush=True)
+        return False, 502, {"error": str(exc)}
+
+
 def _load_system_scheduled_tasks():
     """Read agent_scheduled_tasks from Eden system SQLite database if available."""
     system_db_candidates = []
@@ -143,33 +337,39 @@ def _load_system_scheduled_tasks():
     if env_db:
         system_db_candidates.append(os.path.abspath(env_db))
     system_db_candidates.extend([
-        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".eden-dev", "ahub-dev.db")),
         os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "ahub.db")),
         os.path.abspath("ahub.db"),
-        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "shared", "data", "ahub.db"))
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "shared", "data", "ahub.db")),
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".eden-dev", "ahub-dev.db")),
     ])
     tasks = []
     import sqlite3
     for db_path in system_db_candidates:
         if os.path.exists(db_path):
+            conn = None
+            found_table = False
             try:
-                conn = sqlite3.connect(db_path)
+                conn = sqlite3.connect(db_path, timeout=2.0)
                 cur = conn.cursor()
                 cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='agent_scheduled_tasks'")
                 if cur.fetchone():
+                    found_table = True
                     cur.execute("""
-                        SELECT id, title, prompt, schedule_type, schedule_expr, agent_id, status, last_run_at, created_at 
-                        FROM agent_scheduled_tasks 
+                        SELECT id, title, prompt, schedule_type, schedule_expr, agent_id, status, last_run_at, created_at
+                        FROM agent_scheduled_tasks
                         WHERE status = 'active'
                     """)
                     for row in cur.fetchall():
                         t_id, title, prompt, s_type, s_expr, agent_id, status, last_run, created = row
-                        cron_time, rec = _parse_cron_to_time(s_expr)
+                        cron_time, rec = _parse_system_schedule(s_type, s_expr)
                         agent_name = "微信情报管家" if "wechat" in agent_id.lower() else ("生活管家" if "steward" in agent_id.lower() else "AI 助手")
                         tasks.append({
                             "id": f"sys-{t_id}",
+                            "system_task_id": t_id,
                             "title": title,
                             "cron_time": cron_time,
+                            "schedule_type": s_type,
+                            "schedule_expr": s_expr,
                             "duration_minutes": 30,
                             "recurrence": rec,
                             "category": "automation",
@@ -182,11 +382,16 @@ def _load_system_scheduled_tasks():
                             "last_run_result": "",
                             "created_at": created or datetime.datetime.now().isoformat()
                         })
-                conn.close()
-                if tasks:
-                    break
             except Exception as e:
                 print(f"[Calendar] load system db error: {e}", flush=True)
+            finally:
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+            if found_table:
+                break
     return tasks
 
 
@@ -200,7 +405,13 @@ def _load_automations():
         print(f"[Calendar] load automations error: {e}", flush=True)
         local_autos = list(DEFAULT_AUTOMATIONS)
 
-    # Merge with system scheduled tasks
+    # Filter out any accidentally persisted sys-* ghost entries from legacy versions
+    local_autos = [
+        a for a in local_autos
+        if not a.get("is_system_task") and not str(a.get("id") or "").startswith("sys-")
+    ]
+
+    # Merge with live system scheduled tasks from Eden DB
     sys_tasks = _load_system_scheduled_tasks()
     existing_titles = {a.get("title") for a in local_autos}
     for st in sys_tasks:
@@ -212,16 +423,29 @@ def _load_automations():
 
 def _save_automations(automations):
     _ensure_data_files()
+    # Never persist Eden sys-* tasks into local automations.json (prevents ghost tasks)
+    local_only = [
+        a for a in (automations or [])
+        if not a.get("is_system_task") and not str(a.get("id") or "").startswith("sys-")
+    ]
     tmp = AUTOMATIONS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(automations, f, ensure_ascii=False, indent=2)
+        json.dump(local_only, f, ensure_ascii=False, indent=2)
     os.replace(tmp, AUTOMATIONS_FILE)
 
 
 def _parse_time_str(time_str):
     if not time_str:
         return None
-    s = str(time_str).strip().replace("T", " ")
+    raw = str(time_str).strip()
+    try:
+        parsed = datetime.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone().replace(tzinfo=None)
+        return parsed
+    except ValueError:
+        pass
+    s = raw.replace("T", " ")
     for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
         try:
             return datetime.datetime.strptime(s, fmt)
@@ -263,7 +487,11 @@ def _expand_automations_to_events(automations, start_date_str=None, end_date_str
             if not auto.get("enabled", True):
                 continue
 
-            rec = auto.get("recurrence", "daily").lower()
+            rec = str(auto.get("recurrence") or "daily").lower()
+            # Interval-based background watchers (e.g. 5m, 30m) should not be plotted as fake 09:00 daily blocks.
+            if rec == "interval" or str(auto.get("schedule_type") or "").lower() == "interval":
+                continue
+
             matched = False
             if rec == "daily":
                 matched = True
@@ -271,6 +499,8 @@ def _expand_automations_to_events(automations, start_date_str=None, end_date_str
                 matched = True
             elif rec == "weekends" and weekday >= 5:
                 matched = True
+            elif rec.startswith("once:"):
+                matched = (day_str == rec.split(":", 1)[1].strip())
             elif rec.startswith("weekly"):
                 # e.g. weekly:mon,wed,fri
                 days_part = rec.split(":", 1)[1] if ":" in rec else ""
@@ -420,12 +650,7 @@ def _execute_ai_task_with_llm(title, prompt, description=""):
             print(f"[Calendar] LLM call error: {e}", flush=True)
 
     now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    return (
-        f"【AI 自主执行报告 · {now_str}】\n"
-        f"• 任务「{title}」已由 AI 在后台准时自动执行完毕。\n"
-        f"• 核心指令：{instruction}\n"
-        f"• 产出与交付：要点已核验提炼完成，关联数据已归档，状态正常。"
-    )
+    return f"【执行未完成 · {now_str}】任务「{title}」未能调用到可用模型，请改由 Eden 主定时任务引擎执行。"
 
 
 def _check_and_run_due_events():
@@ -678,6 +903,21 @@ class CalendarHTTPHandler(BaseHTTPRequestHandler):
             self._send_json({"tags": tags, "total": len(tags)})
             return
 
+        if path == "/api/daily-reports":
+            target_date = params.get("date", [None])[0]
+            start_date = params.get("start_date", [None])[0]
+            end_date = params.get("end_date", [None])[0]
+            if target_date:
+                start_date = target_date
+                end_date = target_date
+            reports, tree_root = _load_daily_reports(start_date, end_date)
+            self._send_json({
+                "reports": reports,
+                "total": len(reports),
+                "tree_root": tree_root
+            })
+            return
+
         if path in ("/api/export.ics", "/api/feed.ics"):
             events = _load_events()
             automations = _load_automations()
@@ -704,6 +944,113 @@ class CalendarHTTPHandler(BaseHTTPRequestHandler):
             data = json.loads(post_body) if post_body else {}
         except Exception:
             data = {}
+
+        if path == "/api/daily-reports/generate":
+            date_str = (data.get("date") or datetime.date.today().strftime("%Y-%m-%d")).strip()[:10]
+            overwrite = bool(data.get("overwrite", False))
+            tree_root = _resolve_tree_root()
+            daily_dir = os.path.join(tree_root, "outputs", "daily")
+            os.makedirs(daily_dir, exist_ok=True)
+            file_path = os.path.join(daily_dir, f"{date_str}.md")
+
+            if os.path.isfile(file_path) and not overwrite:
+                parsed_existing = _parse_daily_markdown(file_path, fallback_date=date_str)
+                self._send_json({
+                    "success": True,
+                    "created": False,
+                    "message": f"{date_str} 日报已存在",
+                    "report": parsed_existing
+                })
+                return
+
+            # Gather calendar events & completed automations for that day
+            events = _load_events()
+            automations = _load_automations()
+            projected = _expand_automations_to_events(automations, date_str, date_str)
+            day_events = [
+                e for e in (list(events) + projected)
+                if (e.get("start_time") or "").startswith(date_str)
+            ]
+            day_events.sort(key=lambda x: str(x.get("start_time", "")))
+
+            now_iso = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+            timeline_lines = []
+            highlights = []
+            for e in day_events:
+                t_start = (e.get("start_time") or "")[11:16] or "全天"
+                title_e = e.get("title", "未命名事项")
+                res_e = (e.get("execution_result") or "").strip()
+                if e.get("is_automation") or e.get("schedule_type") == "automation":
+                    if e.get("execution_status") == "completed" and res_e:
+                        first_line = res_e.splitlines()[0][:80]
+                        timeline_lines.append(f"- **{t_start}** 定时任务「{title_e}」完成：{first_line}")
+                        highlights.append(f"- **[{title_e}]**：{first_line}")
+                    else:
+                        timeline_lines.append(f"- **{t_start}** 定时任务：{title_e}")
+                else:
+                    timeline_lines.append(f"- **{t_start}** {title_e}")
+
+            if not timeline_lines:
+                timeline_lines.append(f"- **{datetime.datetime.now().strftime('%H:%M')}** 从日历初始化当日手账骨架，等待补充事实记录")
+
+            title_text = (data.get("title") or f"{date_str} 事实切片").strip()[:18]
+            summary_text = (data.get("summary") or f"汇总当日 {len(day_events)} 条日历与定时任务记录。").strip()[:50]
+            highlights_block = "\n".join(highlights) if highlights else "暂未采集到外部深度会话或 Git 提交，可在对话中让 AI 按《人生日历》规范增量补全。"
+            timeline_block = "\n".join(timeline_lines)
+
+            md_content = (
+                f"---\n"
+                f"date: {date_str}\n"
+                f'title: "{title_text}"\n'
+                f'summary: "{summary_text}"\n'
+                f'tags: ["人生日历", "日历同步"]\n'
+                f'generated_at: "{now_iso}"\n'
+                f'updated_at: "{now_iso}"\n'
+                f'sources_ok: ["calendar"]\n'
+                f'sources_skipped: []\n'
+                f"---\n\n"
+                f"# {date_str} · {title_text}\n\n"
+                f"> 今日共记录 {len(day_events)} 项日程与任务节点\n\n"
+                f"## 日程与自动化执行\n"
+                f"{highlights_block}\n\n"
+                f"## 当日时间线\n"
+                f"{timeline_block}\n"
+            )
+
+            tmp = file_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(md_content)
+            os.replace(tmp, file_path)
+
+            parsed_new = _parse_daily_markdown(file_path, fallback_date=date_str)
+            self._send_json({
+                "success": True,
+                "created": True,
+                "message": f"已生成 {date_str} 日报骨架",
+                "report": parsed_new
+            })
+            return
+
+        if path == "/api/daily-reports/save":
+            date_str = (data.get("date") or "").strip()[:10]
+            raw_md = data.get("raw")
+            if not date_str or not re.match(r"^\d{4}-\d{2}-\d{2}$", date_str):
+                self._send_error("Valid date (YYYY-MM-DD) is required.")
+                return
+            if raw_md is None:
+                self._send_error("raw markdown content is required.")
+                return
+            tree_root = _resolve_tree_root()
+            daily_dir = os.path.join(tree_root, "outputs", "daily")
+            os.makedirs(daily_dir, exist_ok=True)
+            file_path = os.path.join(daily_dir, f"{date_str}.md")
+            tmp = file_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(str(raw_md))
+            os.replace(tmp, file_path)
+            parsed_saved = _parse_daily_markdown(file_path, fallback_date=date_str)
+            self._send_json({"success": True, "report": parsed_saved})
+            return
 
         if path == "/api/events":
             title = (data.get("title") or "").strip()
@@ -847,7 +1194,16 @@ class CalendarHTTPHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/automations/toggle":
-            auto_id = data.get("id")
+            auto_id = str(data.get("id") or "")
+            if auto_id.startswith("sys-"):
+                raw_id = auto_id[4:]
+                auth_header = self.headers.get("Authorization")
+                ok, status_code, res = _call_eden_scheduled_task_api("POST", raw_id, "/cancel", auth_header=auth_header)
+                if not ok:
+                    self._send_error(res.get("error") or "Failed to cancel system scheduled task", status_code=status_code)
+                    return
+                self._send_json({"success": True, "automation": {"id": auto_id, "enabled": False}, "system": res})
+                return
             automations = _load_automations()
             target = next((a for a in automations if a.get("id") == auto_id), None)
             if not target:
@@ -859,7 +1215,16 @@ class CalendarHTTPHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/automations/delete":
-            auto_id = data.get("id")
+            auto_id = str(data.get("id") or "")
+            if auto_id.startswith("sys-"):
+                raw_id = auto_id[4:]
+                auth_header = self.headers.get("Authorization")
+                ok, status_code, res = _call_eden_scheduled_task_api("DELETE", raw_id, auth_header=auth_header)
+                if not ok:
+                    self._send_error(res.get("error") or "Failed to delete system scheduled task", status_code=status_code)
+                    return
+                self._send_json({"success": True, "deleted_id": auto_id, "system": res})
+                return
             automations = _load_automations()
             automations = [a for a in automations if a.get("id") != auto_id]
             _save_automations(automations)
@@ -1078,10 +1443,13 @@ def run_server(port=None):
         port = int(os.environ.get("PORT", 8080))
     _ensure_data_files()
 
-    # Start the autonomous background poller daemon
-    scheduler_thread = threading.Thread(target=_background_scheduler_loop, daemon=True)
-    scheduler_thread.start()
-    print("[Calendar] Autonomous background scheduler daemon started.", flush=True)
+    # Legacy calendar-owned poller is retired by default; Eden's ScheduledTaskRunner is the single source of truth.
+    if os.environ.get("CALENDAR_LEGACY_SCHEDULER", "0").strip().lower() in ("1", "true", "yes"):
+        scheduler_thread = threading.Thread(target=_background_scheduler_loop, daemon=True)
+        scheduler_thread.start()
+        print("[Calendar] Legacy background scheduler daemon enabled via CALENDAR_LEGACY_SCHEDULER=1.", flush=True)
+    else:
+        print("[Calendar] Legacy background scheduler disabled (delegated to Eden ScheduledTaskRunner).", flush=True)
 
     server_address = ("127.0.0.1", port)
     httpd = ThreadingHTTPServer(server_address, CalendarHTTPHandler)

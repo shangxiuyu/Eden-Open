@@ -22,7 +22,7 @@ CAPABILITIES: dict[str, dict[str, Any]] = {
         "tools": ("deploy_mini_program",),
     },
     "session_memo": {
-        "label": "会话便签",
+        "label": "会话插件",
         "summary": "读写黑板（纪要与待办）、支线（任务规约底稿）与 Tree 维基；写入后自动激活前端右侧把手。",
         "tools": ("list_session_memos", "read_session_memo", "save_session_memo"),
     },
@@ -38,21 +38,8 @@ CAPABILITIES: dict[str, dict[str, Any]] = {
     },
     "task_session": {
         "label": "专项任务会话",
-        "summary": "从当前讨论派生干净的任务会话并写入 Task 规约。",
-        "tools": ("create_task_session",),
-    },
-    "agent_mail": {
-        "label": "AI 邮箱与任务委派",
-        "summary": "查阅邮箱、寻找其他 AI、发送留言或委派任务。",
-        "tools": (
-            "list_my_mail",
-            "read_mail",
-            "mark_mail_read",
-            "send_mail",
-            "list_my_agents",
-            "delegate_task",
-            "reply_task",
-        ),
+        "summary": "查看可协作 AI 名录，从当前讨论派生干净的专项任务会话并写入 Task 规约。",
+        "tools": ("list_my_agents", "create_task_session"),
     },
     "create_agent_connection": {
         "label": "创建或连接 Agent",

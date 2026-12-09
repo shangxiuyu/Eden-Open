@@ -149,14 +149,17 @@ export function getTargetLocalAgentsForGroupMessage(
     const myMentioned = matchedBasicOnly.filter((m: any) => m.isMine);
     const friendMentioned = matchedBasicOnly.filter((m: any) => !m.isMine);
 
-    // 只有我的 AI 匹配到此名字，没有好友同名 AI
-    if (myMentioned.length > 0 && friendMentioned.length === 0) {
-      return { shouldTriggerLocal: true, targetAgentIds: myMentioned.map((a: any) => a.id) };
-    }
-
-    // 存在同名重名智能体（既有我的 Adam，又有好友的 Adam）
-    if (myMentioned.length > 0 && friendMentioned.length > 0) {
-      // 检查是否特别写了属于当前用户的别名
+    if (myMentioned.length > 0) {
+      const friendNames = new Set(
+        friendMentioned.map((m: any) => String(m.name || "").trim().toLowerCase()).filter(Boolean)
+      );
+      const unambiguousMine = myMentioned.filter(
+        (m: any) => !friendNames.has(String(m.name || "").trim().toLowerCase())
+      );
+      if (unambiguousMine.length > 0) {
+        return { shouldTriggerLocal: true, targetAgentIds: unambiguousMine.map((a: any) => a.id) };
+      }
+      // 真正存在同名重名智能体（既有我的 Eden，又有好友的 Eden）
       const myOwnerAliases = getAgentOwnerAliases(myMentioned[0], userMembers);
       if (myOwnerAliases.some((alias) => containsExactMention(content, alias))) {
         return { shouldTriggerLocal: true, targetAgentIds: myMentioned.map((a: any) => a.id) };
@@ -266,43 +269,52 @@ export async function checkAndDispatchBackgroundGroupAgents(groups: any[]): Prom
       const memberIds: string[] = g.memberIds || [];
       const groupOwnerUserId = g.ownerUserId;
 
-      // 汇总群内所有智能体 ID（来自 g.agents 以及 g.memberIds）
-      const allAgentIds = new Set<string>();
-      rawAgents.forEach((a: any) => {
-        const aid = a.agentId || a.id;
-        if (aid && !isUserIdentifier(aid)) allAgentIds.add(aid);
-      });
-      memberIds.forEach((mid: string) => {
-        if (mid && !isUserIdentifier(mid)) {
-          const isKnown =
-            allAgents.some((a) => a.id === mid || a.id.startsWith(mid) || mid.startsWith(a.id)) ||
-            rawAgents.some((a: any) => (a.agentId || a.id) === mid);
-          if (isKnown) allAgentIds.add(mid);
-        }
-      });
-
-      // 构建归属于本地与好友的 agent 列表
+      // 构建归属于本地与好友的 agent 列表（按 agentId + ownerUserId 联合去重，支持两位好友各自拉入同名内置 AI）
       const agentMembers: any[] = [];
-      allAgentIds.forEach((aid) => {
-        if (isUserIdentifier(aid)) return;
+      const seenAgentKeys = new Set<string>();
+
+      rawAgents.forEach((rawMeta: any) => {
+        const aid = rawMeta?.agentId || rawMeta?.id;
+        if (!aid || isUserIdentifier(aid)) return;
         const found = allAgents.find((ag: any) => ag.id === aid || ag.id.startsWith(aid) || aid.startsWith(ag.id));
-        const rawMeta = rawAgents.find((a: any) => (a.agentId || a.id) === aid);
-        const effectiveOwnerUserId = rawMeta?.ownerUserId || (found ? currentUserId : groupOwnerUserId);
+        const effectiveOwnerUserId = rawMeta?.ownerUserId || (found ? currentUserId : groupOwnerUserId) || "";
         const isMine =
           rawMeta?.isMine !== undefined
             ? Boolean(rawMeta.isMine)
-            : found
-              ? true
-              : (effectiveOwnerUserId ? effectiveOwnerUserId === currentUserId : false);
+            : effectiveOwnerUserId
+              ? effectiveOwnerUserId === currentUserId
+              : Boolean(found);
+        const key = `${aid}::${effectiveOwnerUserId || (isMine ? currentUserId : "other")}`;
+        if (seenAgentKeys.has(key)) return;
+        seenAgentKeys.add(key);
 
         agentMembers.push({
-          id: found?.id || rawMeta?.agentId || rawMeta?.id || aid,
-          name: found?.name || rawMeta?.name || aid,
-          avatar: found?.avatar || rawMeta?.avatar,
+          id: (isMine && found?.id) || rawMeta?.agentId || rawMeta?.id || aid,
+          name: (isMine && found?.name) || rawMeta?.name || aid,
+          avatar: (isMine && found?.avatar) || rawMeta?.avatar,
           description: isMine ? "我的智能体" : "好友的智能体",
           type: "agent",
-          ownerUserId: effectiveOwnerUserId,
+          ownerUserId: effectiveOwnerUserId || undefined,
           isMine,
+        });
+      });
+
+      memberIds.forEach((mid: string) => {
+        if (!mid || isUserIdentifier(mid)) return;
+        if (rawAgents.some((a: any) => (a.agentId || a.id) === mid)) return;
+        const found = allAgents.find((ag: any) => ag.id === mid || ag.id.startsWith(mid) || mid.startsWith(ag.id));
+        if (!found) return;
+        const key = `${found.id}::${currentUserId}`;
+        if (seenAgentKeys.has(key)) return;
+        seenAgentKeys.add(key);
+        agentMembers.push({
+          id: found.id,
+          name: found.name || mid,
+          avatar: found.avatar,
+          description: "我的智能体",
+          type: "agent",
+          ownerUserId: currentUserId,
+          isMine: true,
         });
       });
 
@@ -325,10 +337,10 @@ export async function checkAndDispatchBackgroundGroupAgents(groups: any[]): Prom
 
       if (!hasUnread && !isNewMessage && !lastMsgFromOther) continue;
 
-      // 拉取该群最新 50 条消息进行判定（与 ChatWindow 保持一致）
+      // 拉取该群全话题（含子话题）最新 50 条消息进行判定，避免漏掉子话题里的 @AI
       let msgs: any[] = [];
       try {
-        msgs = await groupsAPI.fetchMessages(g.id, 50);
+        msgs = await groupsAPI.fetchMessages(g.id, 50, null, "all");
       } catch (err) {
         console.debug("[groupAgentDispatcher] fetchMessages failed for", g.id, err);
         continue;
@@ -378,42 +390,65 @@ export async function checkAndDispatchBackgroundGroupAgents(groups: any[]): Prom
 
         if (isFromOtherUser && cloudMsg.content) {
           if (!forwardedGroupMsgIds.has(cloudMsg.id)) {
+            const msgThreadId = cloudMsg.threadId || "default";
+            const sameThreadHistory = msgs
+              .slice(0, i)
+              .filter((m) => (m?.threadId || "default") === msgThreadId);
+
             const { shouldTriggerLocal, targetAgentIds } = getTargetLocalAgentsForGroupMessage(
               cloudMsg.content,
               sessionMembers,
-              msgs.slice(0, i)
+              sameThreadHistory
             );
 
             if (shouldTriggerLocal && targetAgentIds.length > 0) {
-              const hasSubsequentAiReply = msgs.slice(i + 1).some(
-                (subsequent) =>
-                  subsequent.isAi ||
-                  subsequent.sender === "agent" ||
-                  (subsequent as any).sender_type === "agent" ||
-                  allAgents.some((a) => a.id === subsequent.senderId || a.name === subsequent.senderName)
-              );
+              const subsequentSameThread = msgs
+                .slice(i + 1)
+                .filter((m) => (m?.threadId || "default") === msgThreadId);
+
+              // 逐个检查目标本地 AI 是否已回复，避免好友的 AI 先回后误把自己的 AI 静默掉
+              const pendingTargetAgentIds = targetAgentIds.filter((tid) => {
+                const targetAgentObj = myAgents.find((a) => a.id === tid);
+                const alreadyReplied = subsequentSameThread.some((subsequent) => {
+                  const isAgentMsg =
+                    subsequent.isAi ||
+                    subsequent.sender === "agent" ||
+                    (subsequent as any).sender_type === "agent";
+                  if (!isAgentMsg) return false;
+                  const subOwner = subsequent.agentOwnerUserId || subsequent.extra?.agentOwnerUserId;
+                  if (subOwner && subOwner !== currentUserId) return false;
+                  return (
+                    subsequent.senderId === tid ||
+                    (targetAgentObj?.name && subsequent.senderName === targetAgentObj.name && (!subOwner || subOwner === currentUserId))
+                  );
+                });
+                return !alreadyReplied;
+              });
 
               const isRecent = Date.now() - (cloudMsg.timestamp || 0) < 600000;
-              if (!hasSubsequentAiReply && isRecent) {
+              if (pendingTargetAgentIds.length > 0 && isRecent) {
                 recordForwardedGroupMsgId(cloudMsg.id);
+                const dispatchSessionId =
+                  msgThreadId !== "default" ? `${g.id}::${msgThreadId}` : g.id;
                 console.log("[groupAgentDispatcher] 🤖 后台自动触发本地 AI 回复群聊消息:", {
                   groupId: g.id,
+                  threadId: msgThreadId,
                   msgId: cloudMsg.id,
                   sender: cloudMsg.senderName,
                   content: cloudMsg.content,
-                  targets: targetAgentIds,
+                  targets: pendingTargetAgentIds,
                 });
 
                 wsClient.sendMessage({
                   id: cloudMsg.id,
-                  sessionId: g.id,
+                  sessionId: dispatchSessionId,
                   senderName: cloudMsg.senderName || "好友",
                   content: cloudMsg.content,
-                  agentIds: targetAgentIds,
+                  agentIds: pendingTargetAgentIds,
                   users: activeUsers,
                 } as any);
 
-                useEdenStore.getState().setSessionRunningState?.(g.id, targetAgentIds[0]);
+                useEdenStore.getState().setSessionRunningState?.(dispatchSessionId, pendingTargetAgentIds[0]);
                 dispatched = true;
                 break; // 本轮派发一条，保证顺序执行
               } else {

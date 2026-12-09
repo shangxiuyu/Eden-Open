@@ -16,7 +16,7 @@ export interface MemoRecord {
 }
 
 interface MemoStoreState {
-  // 会话便签树: { [sessionId]: { [memoId]: MemoRecord } }
+  // 会话插件树: { [sessionId]: { [memoId]: MemoRecord } }
   memos: Record<string, Record<string, MemoRecord>>;
   loadingSession: Record<string, boolean>;
 
@@ -34,7 +34,7 @@ interface MemoStoreState {
 }
 
 /**
- * 只要便签存在实质内容（非空、非系统占位提示），自动为当前会话激活该便签在右侧的展示开关与把手
+ * 只要插件存在实质内容（非空、非系统占位提示），自动为当前会话激活该插件在右侧的展示开关与把手
  */
 function autoEnableExtensionIfHasContent(sessionId: string, memoId: string, content?: string) {
   if (!sessionId || !memoId) return;
@@ -69,7 +69,7 @@ export const useMemoStore = create<MemoStoreState>((set, get) => ({
 
   fetchMemos: async (sessionId: string) => {
     if (!sessionId) return [];
-    // 云端多端群聊、好友私聊与本地临时乐观会话不请求便签，避免向本地请求引发 404
+    // 云端多端群聊、好友私聊与本地临时乐观会话不请求插件，避免向本地请求引发 404
     if (
       sessionId.startsWith("grp_") ||
       sessionId.startsWith("friend_dm_") ||
@@ -92,10 +92,10 @@ export const useMemoStore = create<MemoStoreState>((set, get) => ({
           data.memos.forEach((item: MemoRecord) => {
             if (item && item.memoId) {
               map[item.memoId] = item;
-              // 自动检测并开启已有数据的便签
+              // 自动检测并开启已有数据的插件
               autoEnableExtensionIfHasContent(sessionId, item.memoId, item.content);
 
-              // 如果有未决审批便签，自动在右侧抽屉激活展开
+              // 如果有未决审批插件，自动在右侧抽屉激活展开
               if (item.memoId === "eden.builtin.question" && item.content && !isSystemPlaceholderMemo(item.content)) {
                 try {
                   const parsed = item.content.trim().startsWith("{") ? JSON.parse(item.content.trim()) : null;
@@ -178,7 +178,7 @@ export const useMemoStore = create<MemoStoreState>((set, get) => ({
               },
             };
           });
-          // 写入成功后，自动打开该便签开关并呈现把手
+          // 写入成功后，自动打开该插件开关并呈现把手
           autoEnableExtensionIfHasContent(sessionId, memoId, saved.content);
           return saved;
         }
@@ -213,7 +213,7 @@ export const useMemoStore = create<MemoStoreState>((set, get) => ({
     if (!deleted && content) {
       autoEnableExtensionIfHasContent(sessionId, memoId, content);
 
-      // 如果写入的是审批便签（eden.builtin.question），且尚未决断，自动将右侧抽屉展开到审批卡片！
+      // 如果写入的是审批插件（eden.builtin.question），且尚未决断，自动将右侧抽屉展开到审批卡片！
       if (memoId === "eden.builtin.question" || memoId === "approval") {
         const realId = "eden.builtin.question";
         const session = useEdenStore.getState().sessions.find((s) => s.id === sessionId);

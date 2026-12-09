@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { UnreadCountBadge } from "@/components/ui/UnreadCountBadge";
 import { MobileBackButton } from "@/components/common/MobileBackButton";
 import { LifestyleAgentSwitcher } from "../../chat/LifestyleAgentSwitcher";
+import { ContextUsagePill } from "../../chat/ContextUsagePill";
 import {
   SESSION_TAB_TITLE_MAX_LENGTH,
   sessionTabTitle,
@@ -124,7 +125,7 @@ export function ChatWindowTopBar({
         <div
           className={`min-w-0 ${showDirectSessionTabs ? "shrink-0 max-w-28 sm:max-w-[30%]" : "flex-1 px-2 md:px-0"}`}
         >
-          <div className="flex items-center min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
             {isLifestyleCurrentSession ? (
               <LifestyleAgentSwitcher
                 session={session}
@@ -150,6 +151,19 @@ export function ChatWindowTopBar({
                   </span>
                 )}
               </h2>
+            )}
+            {!isFavoritesSession && !isDirectFriendSession && (
+              <ContextUsagePill
+                sessionId={sessionId}
+                isRunning={
+                  sessionRunningStates.get(sessionId)?.status === "generating" ||
+                  Boolean(
+                    allSessionMessages?.get(sessionId)?.some(
+                      (message: any) => !message.isUser && message.sender !== "user" && message.isStreaming
+                    )
+                  )
+                }
+              />
             )}
           </div>
         </div>

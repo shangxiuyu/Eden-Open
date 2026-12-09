@@ -8,7 +8,7 @@
 import { BrowserRouter, Routes, Route, useLocation, Navigate, useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import { Loader2 } from "lucide-react";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useAuthStore, installAuthFetch } from "@/store/authStore";
 import { useEdenStore } from "@/store/useEdenStore";
@@ -106,6 +106,8 @@ function AppContent() {
   const location = useLocation();
   const navigate = useNavigate();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const authToken = useAuthStore((state) => state.token);
+  const [cloudAuthNotice, setCloudAuthNotice] = useState(null);
   const theme = useThemeStore((state) => state.theme);
   const themePreference = useThemeStore((state) => state.themePreference);
   const applySystemTheme = useThemeStore((state) => state.applySystemTheme);
@@ -135,19 +137,152 @@ function AppContent() {
     useAuthStore.getState().bootstrap();
   }, []);
 
-  // Initialize WebSocket connection & start background cloud group auto-responder when authenticated
+  // Initialize WebSocket connection & event-driven cloud group sync when authenticated
   useEffect(() => {
     if (!isAuthenticated) return;
     webSocketService.init();
 
-    // 全局启动群聊同步与后台 AI 派发定时器，基于 Web Worker 运行，彻底解决 Chromium 处于后台时强制 60 秒降频的问题
-    useEdenStore.getState().syncCloudGroups();
-    const timerId = workerTimer.setInterval(() => {
-      useEdenStore.getState().syncCloudGroups();
-    }, 2000);
+    // 终极事件驱动同步：
+    // - ok_push：本地后端已连上 VPS SSE 推送（cloud_groups_updated 经本地 WS 秒推），彻底停掉定时轮询；
+    // - ok_poll：兼容尚未升级 /api/social/events 的旧版 VPS，平滑降级为 5s 低频兜底；
+    // - unauthenticated：纯本地未登云端，静默停止，0 请求；
+    // - token_expired：登录态过期，停止同步并弹一次轻提示；
+    // - error：网络抖动按指数退避（4s → 8s → 16s → 32s → 60s）。
+    let cancelled = false;
+    let timerId = null;
+    let inFlight = false;
+    let pausedForAuth = false;
+    let pushModeActive = false;
+    let expiredNotified = false;
+    let consecutiveFailures = 0;
+    let lastSyncedAt = 0;
+    const FALLBACK_POLL_MS = 5000;
+    const ERROR_BASE_MS = 4000;
+    const MAX_BACKOFF_MS = 60000;
+    const FOCUS_RESYNC_MIN_INTERVAL_MS = 60000;
 
-    return () => workerTimer.clearInterval(timerId);
-  }, [isAuthenticated]);
+    const clearScheduled = () => {
+      if (timerId !== null) {
+        workerTimer.clearTimeout(timerId);
+        timerId = null;
+      }
+    };
+
+    const scheduleNext = (delayMs) => {
+      if (cancelled) return;
+      clearScheduled();
+      timerId = workerTimer.setTimeout(runSync, delayMs);
+    };
+
+    const runSync = async () => {
+      if (cancelled || inFlight) return;
+      inFlight = true;
+      let status = "error";
+      try {
+        status = await useEdenStore.getState().syncCloudGroups();
+      } finally {
+        inFlight = false;
+      }
+      if (cancelled) return;
+
+      if (status === "unauthenticated" || status === "token_expired") {
+        pausedForAuth = true;
+        pushModeActive = false;
+        clearScheduled();
+        if (status === "token_expired" && !expiredNotified) {
+          expiredNotified = true;
+          setCloudAuthNotice("云端登录态已过期，已暂停云端群聊同步，请重新登录云端账号");
+        }
+        return;
+      }
+
+      pausedForAuth = false;
+      if (status === "ok_push" || status === "ok_poll") {
+        consecutiveFailures = 0;
+        lastSyncedAt = Date.now();
+        if (expiredNotified) {
+          expiredNotified = false;
+          setCloudAuthNotice(null);
+        }
+        if (status === "ok_push") {
+          // 推送通道在线，彻底关闭定时轮询
+          pushModeActive = true;
+          clearScheduled();
+        } else {
+          pushModeActive = false;
+          scheduleNext(FALLBACK_POLL_MS);
+        }
+      } else {
+        pushModeActive = false;
+        consecutiveFailures = Math.min(consecutiveFailures + 1, 4);
+        const backoffMs = Math.min(MAX_BACKOFF_MS, ERROR_BASE_MS * Math.pow(2, consecutiveFailures - 1));
+        scheduleNext(backoffMs);
+      }
+    };
+
+    const handleResumeProbe = () => {
+      if (cancelled) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      if (pausedForAuth) {
+        runSync();
+        return;
+      }
+      if (pushModeActive && Date.now() - lastSyncedAt >= FOCUS_RESYNC_MIN_INTERVAL_MS) {
+        runSync();
+      }
+    };
+
+    const handleExternalSyncSuccess = (e) => {
+      if (cancelled) return;
+      const pushActive = Boolean(e?.detail?.pushActive);
+      pausedForAuth = false;
+      consecutiveFailures = 0;
+      lastSyncedAt = Date.now();
+      if (expiredNotified) {
+        expiredNotified = false;
+        setCloudAuthNotice(null);
+      }
+      if (pushActive) {
+        pushModeActive = true;
+        clearScheduled();
+      } else if (!pushModeActive && timerId === null) {
+        scheduleNext(FALLBACK_POLL_MS);
+      }
+    };
+
+    const handleCloudAuthExpired = () => {
+      if (cancelled) return;
+      pausedForAuth = true;
+      pushModeActive = false;
+      clearScheduled();
+      if (!expiredNotified) {
+        expiredNotified = true;
+        setCloudAuthNotice("云端登录态已过期，已暂停云端群聊同步，请重新登录云端账号");
+      }
+    };
+
+    window.addEventListener("focus", handleResumeProbe);
+    document.addEventListener("visibilitychange", handleResumeProbe);
+    window.addEventListener("eden:cloud-groups-synced", handleExternalSyncSuccess);
+    window.addEventListener("eden:cloud-auth-expired", handleCloudAuthExpired);
+
+    runSync();
+
+    return () => {
+      cancelled = true;
+      clearScheduled();
+      window.removeEventListener("focus", handleResumeProbe);
+      document.removeEventListener("visibilitychange", handleResumeProbe);
+      window.removeEventListener("eden:cloud-groups-synced", handleExternalSyncSuccess);
+      window.removeEventListener("eden:cloud-auth-expired", handleCloudAuthExpired);
+    };
+  }, [isAuthenticated, authToken]);
+
+  useEffect(() => {
+    if (!cloudAuthNotice) return;
+    const t = window.setTimeout(() => setCloudAuthNotice(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [cloudAuthNotice]);
 
   useEffect(() => {
     window.ahubDesktop?.setRoute?.(location.pathname);
@@ -459,6 +594,24 @@ function AppContent() {
 
       {/* 全局图片放大预览弹窗（Lightbox） */}
       <ImagePreviewModal />
+
+      {/* 云端登录态过期一次性轻提示 */}
+      {cloudAuthNotice && (
+        <div
+          role="status"
+          className="fixed top-4 right-4 z-[9999] flex items-center gap-3 rounded-xl border border-amber-500/30 bg-background/95 px-4 py-2.5 text-sm text-foreground shadow-lg backdrop-blur"
+        >
+          <span>{cloudAuthNotice}</span>
+          <button
+            type="button"
+            onClick={() => setCloudAuthNotice(null)}
+            className="text-xs text-muted-foreground hover:text-foreground"
+            aria-label="关闭提示"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* 方案三：隐藏式网页背景桥接调度器 */}
       {/* {isAuthenticated && <BackgroundWebviewBridge />} */}

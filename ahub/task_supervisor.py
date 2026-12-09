@@ -337,18 +337,11 @@ class TaskSupervisor:
         if not parent_room:
             return
 
-        secretary = None
-        for ag in parent_room.agents.values():
-            if getattr(ag, "metadata", {}).get("is_secretary") or ag.name == "秘书":
-                secretary = ag
-                break
+        from ahub.builtin_agents import find_primary_agent
+
+        secretary = find_primary_agent(parent_room.agents)
         if not secretary and self._hub:
-            sec = self._hub.get_agent("secretary@suhe.ai")
-            if not sec and hasattr(self._hub, "agents"):
-                for ag in self._hub.agents.values():
-                    if getattr(ag, "metadata", {}).get("is_secretary") or ag.name == "秘书":
-                        sec = ag
-                        break
+            sec = find_primary_agent(self._hub)
             if sec:
                 parent_room.add_agent(sec)
                 secretary = sec

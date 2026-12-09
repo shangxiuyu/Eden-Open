@@ -1,4 +1,4 @@
-"""Agent ownership, remote agents, agent mail, mini-programs, and harness profile ORM models."""
+"""Agent ownership, remote agents, mini-programs, and harness profile ORM models."""
 
 from datetime import datetime
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
@@ -54,62 +54,6 @@ class AgentDeletionRecord(Base):
     owner_user_id = synonym("tenant_id")
     agent_name = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.now)
-
-
-class AgentMailRecord(Base):
-    """A local, addressable mailbox for each agent."""
-
-    __tablename__ = "agent_mails"
-
-    id = Column(String, primary_key=True)
-    from_address = Column(String, nullable=False, index=True)
-    from_name = Column(String, nullable=True)
-    to_address = Column(String, nullable=False, index=True)
-    to_agent_id = Column(String, nullable=True, index=True)
-    subject = Column(String, nullable=True)
-    body = Column(Text, nullable=False)
-    status = Column(String, default="unread", nullable=False)
-    delivery_status = Column(String, default="inbox", nullable=False)
-    source = Column(String, default="same_user_agent", nullable=False)
-    trust_level = Column(String, default="same_user", nullable=False)
-    risk_flags_json = Column(JSON, default=list)
-    tenant_id = Column(String, nullable=False, index=True)
-    owner_user_id = synonym("tenant_id")
-    metadata_json = Column(JSON, default=dict)
-    created_at = Column(DateTime, default=datetime.now)
-    read_at = Column(DateTime, nullable=True)
-    human_read_at = Column(DateTime, nullable=True)
-
-
-class AgentMailJobRecord(Base):
-    """Durable delivery job for actionable agent mail."""
-
-    __tablename__ = "agent_mail_jobs"
-
-    id = Column(String, primary_key=True)
-    mail_id = Column(String, ForeignKey("agent_mails.id"), nullable=False, unique=True, index=True)
-    task_id = Column(String, nullable=False, index=True)
-    thread_id = Column(String, nullable=False, index=True)
-    kind = Column(String, nullable=False)
-    sender_agent_id = Column(String, nullable=True, index=True)
-    recipient_agent_id = Column(String, nullable=False, index=True)
-    tenant_id = Column(String, nullable=False, index=True)
-    owner_user_id = synonym("tenant_id")
-    origin_session_id = Column(String, nullable=True, index=True)
-    parent_task_id = Column(String, nullable=True, index=True)
-    status = Column(String, default="pending", nullable=False, index=True)
-    attempt_count = Column(Integer, default=0, nullable=False)
-    max_attempts = Column(Integer, default=3, nullable=False)
-    delegation_depth = Column(Integer, default=0, nullable=False)
-    max_delegation_depth = Column(Integer, default=2, nullable=False)
-    next_run_at = Column(DateTime, default=datetime.now, nullable=False, index=True)
-    lease_until = Column(DateTime, nullable=True, index=True)
-    timeout_at = Column(DateTime, nullable=True)
-    result_mail_id = Column(String, nullable=True)
-    last_error = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.now, nullable=False)
-    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now, nullable=False)
-    completed_at = Column(DateTime, nullable=True)
 
 
 class MiniProgramOwnershipRecord(Base):

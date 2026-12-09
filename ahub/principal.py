@@ -15,7 +15,6 @@ SYSTEM_TENANT_ID = "system"
 USER_SCOPES = frozenset({"account:self", "chat:connect", "tenant:read", "tenant:write"})
 LOCAL_SCOPES = frozenset({*USER_SCOPES, "local:process", "local:terminal", "local:filesystem"})
 SYSTEM_SCOPES = frozenset({
-    "agent-mail:dispatch",
     "events:publish",
     "maintenance:read",
     "maintenance:write",

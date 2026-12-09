@@ -7,7 +7,7 @@ LandingPage.jsx: 采用 MotherDuck 风格（Neo-Brutalism + 暖色工匠主义�
 AboutEdenPage.jsx: 关于 Eden 页面组件，从「我的」进入，解释 Eden 的本地优先 AI 工作间、Agent 社区、Seed、MCP/技能与内容流
 LoginPage.jsx: 登录页组件
 MinePage.jsx: 「我的」入口页组件，聚合 Tree、Seed、钱包、模型、MCP、AI 心跳等设置行
-SeedPage.jsx: Seed（种子：对话采集）页面组件，按 AI 来源管理采集授权、按对话展示与检索采集数据；PC 为左来源右详情的双栏，移动端使用来源横滑、按需搜索和采集设置弹层。旧路由 /context 已重定向至此
+SeedPage.jsx: Seed（种子：对话采集）页面组件，顶部提供搜索、AI 来源、时间范围与沉淀状态筛选及来源采集管理弹窗，下方以响应式多列小卡片网格展示全源对话，点击卡片弹出完整对话阅读器。旧路由 /context 已重定向至此
 TreePage.jsx: Tree 本地知识树浏览与编辑页组件，含文件树、Markdown 编辑器、蒸馏建议审核面板、自动沉淀设置与回滚历史
 WalletPage.jsx: Token 钱包页面组件
 ModelsPage.jsx: 模型与密钥管理页面组件

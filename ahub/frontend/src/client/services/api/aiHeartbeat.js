@@ -1,7 +1,15 @@
+async function parseJsonResponse(res) {
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error(data?.error || `HTTP ${res.status}`);
+  }
+  return data;
+}
+
 export const aiHeartbeatAPI = {
   async get() {
     const res = await fetch("/api/ai-heartbeat");
-    return res.json();
+    return parseJsonResponse(res);
   },
 
   async update(payload) {
@@ -10,6 +18,6 @@ export const aiHeartbeatAPI = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    return res.json();
+    return parseJsonResponse(res);
   },
 };

@@ -207,7 +207,8 @@ class PiCodingAgent(Agent):
                 parts.append(f"[Eden 全局指令 (~/.eden/EDEN.md)]\n{eden_md}")
         except Exception:
             pass
-        if self.id == "secretary@suhe.ai" or self.name == "秘书" or (getattr(self, "metadata", {}) or {}).get("is_secretary"):
+        from ahub.builtin_agents import is_primary_agent
+        if is_primary_agent(self):
             try:
                 from ahub.agent_roster import format_agent_roster_context
                 roster_text = format_agent_roster_context(hub=getattr(self, "hub", None) or getattr(room, "hub", None))
@@ -226,10 +227,11 @@ class PiCodingAgent(Agent):
         workspace = self._room_workspace(room_id, room)
         session_dir = self._session_dir(workspace, room_id)
         bridge_dir = Path(self.bridge_script).parent
-        adam_bridge = bridge_dir / "adam_terminal_bridge.mjs"
+        eden_bridge = bridge_dir / "eden_terminal_bridge.mjs"
         default_cli = bridge_dir / "node_modules" / "@earendil-works" / "pi-coding-agent" / "dist" / "cli.js"
-        if adam_bridge.is_file() and ("adam" in self.id.lower() or "adam" in self.name.lower()):
-            coding_cli = adam_bridge
+        from ahub.builtin_agents import is_primary_agent
+        if eden_bridge.is_file() and is_primary_agent(self):
+            coding_cli = eden_bridge
         else:
             coding_cli = default_cli
         if not coding_cli.is_file():
@@ -649,7 +651,8 @@ class PiCodingAgent(Agent):
         visible_content = visible_text_from_runtime_prompt(
             external_prompt_text(message, base_content=message.content)
         )
-        if self.id == "secretary@suhe.ai" or self.name == "秘书" or (getattr(self, "metadata", {}) or {}).get("is_secretary"):
+        from ahub.builtin_agents import is_primary_agent
+        if is_primary_agent(self):
             try:
                 from ahub.agent_roster import format_agent_roster_context
                 roster_block = format_agent_roster_context(hub=getattr(self, "hub", None))

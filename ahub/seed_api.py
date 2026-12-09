@@ -74,6 +74,90 @@ def create_router(db: DatabaseGetter) -> APIRouter:
             return {"success": False, "error": str(exc)}
         return {"success": True, **result}
 
+    @router.get("/api/seed/external/sources")
+    async def list_external_seed_sources(refresh: bool = False):
+        _require_local_seed()
+        from ahub.external_seed_scanner import list_external_sources
+
+        try:
+            data = await list_external_sources(force_refresh=refresh)
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            return {"success": False, "error": str(exc), "sources": []}
+        return {"success": True, **data}
+
+    @router.get("/api/seed/external/conversations")
+    async def list_external_seed_conversations(
+        source: str = "",
+        q: str = "",
+        offset: int = 0,
+        limit: int = 50,
+        refresh: bool = False,
+    ):
+        _require_local_seed()
+        from ahub.external_seed_scanner import scan_external_conversations
+
+        try:
+            data = await scan_external_conversations(
+                source=source,
+                query=q,
+                offset=offset,
+                limit=limit,
+                force_refresh=refresh,
+            )
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            return {
+                "success": False,
+                "error": str(exc),
+                "sources": [],
+                "conversations": [],
+                "total": 0,
+                "offset": offset,
+                "limit": limit,
+                "hasMore": False,
+                "sourceCounts": {},
+            }
+        return {"success": True, **data}
+
+    @router.get("/api/seed/external/conversations/{source}/{conv_id:path}")
+    async def get_external_seed_conversation(source: str, conv_id: str):
+        _require_local_seed()
+        from ahub.external_seed_scanner import read_external_conversation_messages
+
+        try:
+            detail = await read_external_conversation_messages(source, conv_id)
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            return {"success": False, "error": str(exc)}
+        return {"success": True, **detail}
+
+    @router.post("/api/seed/external/sync")
+    async def sync_external_seed_conversations(payload: dict | None = None):
+        _require_local_seed()
+        import sys
+        from ahub.external_seed_scanner import sync_external_histories_to_seed
+
+        body = payload if isinstance(payload, dict) else {}
+        excluded_keys: list[str] = []
+        app_server = sys.modules.get("ahub.server")
+        coordinator = getattr(app_server, "auto_distill_coordinator", None) if app_server else None
+        if coordinator is not None:
+            try:
+                cfg = coordinator.get_config()
+                excluded_keys = list(cfg.get("excluded_room_ids") or [])
+            except Exception:
+                excluded_keys = []
+        try:
+            stats = await sync_external_histories_to_seed(
+                db(),
+                excluded_keys=excluded_keys,
+                max_per_source=int(body.get("maxPerSource", 15)),
+                max_total=int(body.get("maxTotal", 80)),
+                days=int(body.get("days", 30)),
+                force_refresh=bool(body.get("refresh", False)),
+            )
+        except (OSError, TypeError, ValueError, RuntimeError) as exc:
+            return {"success": False, "error": str(exc)}
+        return {"success": True, "stats": stats}
+
     @router.get("/api/seed/conversations/{conversation_pk}")
     async def get_seed_conversation(conversation_pk: str, includeSuperseded: bool = False):
         _require_local_seed()

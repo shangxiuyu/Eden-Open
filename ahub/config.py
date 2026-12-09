@@ -46,9 +46,28 @@ class ConfigLoader:
                 print(f"[Config] Skipping invalid agent config: {agent_cfg}")
                 continue
 
-            # 核心内置秘书：动态从 builtin_agents 刷新最新系统指令与调度门禁，杜绝静态 yaml 锁死旧 prompt
+            # 核心主 AI（Eden）及兼容旧内置秘书/Tree：动态从 builtin_agents 刷新最新系统指令与技能，杜绝静态 yaml 锁死旧 prompt
             agent_id = agent_cfg.get("agent_id")
-            if agent_id == "secretary@suhe.ai" or name == "秘书" or (agent_cfg.get("metadata") or {}).get("is_secretary"):
+            meta_cfg = agent_cfg.get("metadata") or {}
+            if (
+                (isinstance(agent_id, str) and agent_id.lower().startswith("eden@"))
+                or (isinstance(name, str) and name.strip().lower() == "eden")
+                or meta_cfg.get("is_primary")
+            ):
+                try:
+                    from .builtin_agents import _get_eden_primary_config
+                    fresh_eden = _get_eden_primary_config()
+                    agent_type = fresh_eden["type"]
+                    agent_cfg["type"] = fresh_eden["type"]
+                    agent_cfg["system_prompt"] = fresh_eden["system_prompt"]
+                    agent_cfg["description"] = fresh_eden["description"]
+                    agent_cfg["skill_paths"] = fresh_eden["skill_paths"]
+                    agent_cfg["skills"] = fresh_eden["skills"]
+                    if not agent_cfg.get("avatar") or agent_cfg.get("avatar") in ("/avatars/eve.png", "/avatars/eden.svg"):
+                        agent_cfg["avatar"] = fresh_eden["avatar"]
+                except Exception as e:
+                    print(f"[Config] Failed to refresh Eden primary config: {e}")
+            elif agent_id == "secretary@suhe.ai" or name == "秘书" or meta_cfg.get("is_secretary"):
                 try:
                     from .builtin_agents import _get_secretary_config
                     fresh_sec = _get_secretary_config()
@@ -56,6 +75,17 @@ class ConfigLoader:
                     agent_cfg["description"] = fresh_sec["description"]
                 except Exception as e:
                     print(f"[Config] Failed to refresh secretary config: {e}")
+            elif name == "Tree" or meta_cfg.get("is_tree_gardener"):
+                try:
+                    from .builtin_agents import _get_tree_agent_config
+                    fresh_tree = _get_tree_agent_config()
+                    agent_cfg["system_prompt"] = fresh_tree["system_prompt"]
+                    agent_cfg["description"] = fresh_tree["description"]
+                    agent_cfg["skill_paths"] = fresh_tree["skill_paths"]
+                    if not agent_cfg.get("avatar") or agent_cfg.get("avatar") == "/avatars/tree.svg":
+                        agent_cfg["avatar"] = fresh_tree["avatar"]
+                except Exception as e:
+                    print(f"[Config] Failed to refresh Tree agent config: {e}")
 
             # Unified dispatch: a single factory builds the agent for both
             # ahub.yaml (`type`) and external_agents (`adapter`). See
@@ -76,7 +106,15 @@ class ConfigLoader:
                 if not hasattr(agent, "metadata") or agent.metadata is None:
                     agent.metadata = {}
                 if isinstance(agent_cfg.get('metadata'), dict):
+                    existing_cr = agent.metadata.get("channelRuntime")
+                    existing_cli = agent.metadata.get("cliRuntime")
                     agent.metadata.update(agent_cfg['metadata'])
+                    if isinstance(existing_cr, dict) and existing_cr.get("adapter") == "local_runtime_v2":
+                        agent.metadata["channelRuntime"] = existing_cr
+                    if isinstance(existing_cli, dict) and existing_cli.get("transcriptSync"):
+                        merged_cli = dict(agent.metadata.get("cliRuntime") or {}) if isinstance(agent.metadata.get("cliRuntime"), dict) else {}
+                        merged_cli.update(existing_cli)
+                        agent.metadata["cliRuntime"] = merged_cli
                 # Preserve local filesystem hints for feature scanners (skills,
                 # native memory, etc.). These are config-level fields rather
                 # than agent runtime state, so keep a copy in metadata.

@@ -185,6 +185,40 @@ export function AgentDesktopDetailPanel({
   latestAgentMomentText,
   agentAddedDate,
 }) {
+  useEffect(() => {
+    if (!selectedAgent?.id) return;
+    const isV2 = selectedAgent?.metadata?.channelRuntime?.adapter === "local_runtime_v2";
+    if (!isV2 || selectedAgent?.metadata?.localModel) return;
+    let cancelled = false;
+    fetch(`/api/local-runtime/agents/${encodeURIComponent(selectedAgent.id)}/models`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.currentModel) return;
+        const cur = String(data.currentModel).trim();
+        if (!cur) return;
+        useEdenStore.setState((state) => ({
+          agents: (state.agents || []).map((a) => {
+            if (a.id !== selectedAgent.id) return a;
+            const boundCfg = a.metadata?.llm_config || a.llm_config;
+            const isNativeMode = !boundCfg || boundCfg === "__native__";
+            return {
+              ...a,
+              model: isNativeMode ? cur : a.model,
+              metadata: {
+                ...(a.metadata || {}),
+                localModel: cur,
+                ...(isNativeMode ? { model: cur } : {}),
+              },
+            };
+          }),
+        }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedAgent?.id, selectedAgent?.metadata?.channelRuntime?.adapter, selectedAgent?.metadata?.localModel]);
+
   return (
           // 右侧沉浸式详情资料卡 (Detail View) - 独立圆角浮动卡片
           <div className="flex-1 min-w-0 md:pt-2 md:pb-2 pr-0 md:pr-2 z-10 relative flex h-full">

@@ -125,10 +125,10 @@ def _agent_address(agent):
     return make_agent_address(getattr(agent, "name", "") or getattr(agent, "id", "agent"))
 
 
-@router.get("/api/system/mail/agents")
+@router.get("/api/system/agents")
 async def api_list_my_agents(agent_id: str, request: Request):
     """External-Skill version of list_my_agents, scoped by AHUB_AGENT_ID."""
-    from ahub.skills.eden_system.tools import _mail_agent_runtime
+    from ahub.skills.eden_system.tools import _agent_collaboration_runtime
     from ahub.persistence import db_manager
     actor, owner = await _request_agent(request, agent_id)
     if not actor or owner is None:
@@ -153,184 +153,9 @@ async def api_list_my_agents(agent_id: str, request: Request):
             "description": getattr(candidate, "description", "") or "",
             "capabilities": [str(item) for item in caps],
             "skills": list(getattr(candidate, "equipped_skills", None) or []),
-            "mailTaskRuntime": _mail_agent_runtime(candidate),
+            "runtime": _agent_collaboration_runtime(candidate),
         })
     return {"agents": agents}
-
-
-@router.get("/api/system/mail/inbox")
-async def api_list_my_mail(
-    request: Request,
-    agent_id: str,
-    unread_only: bool = True,
-    limit: int = 20,
-):
-    from ahub.core import active_agent
-    from ahub.skills.eden_system.tools import list_my_mail
-
-    actor, _owner = await _request_agent(request, agent_id)
-    if not actor:
-        return JSONResponse(status_code=400, content={"error": "无法识别 AI 身份或所有权。"})
-    token = active_agent.set(actor)
-    try:
-        result = await list_my_mail(unread_only=unread_only, limit=limit)
-    finally:
-        active_agent.reset(token)
-    return {"result": result, "success": not str(result).startswith("Error:")}
-
-
-@router.get("/api/system/mail/read")
-async def api_read_my_mail(
-    request: Request,
-    agent_id: str,
-    mail_id: str,
-    mark_read: bool = True,
-):
-    from ahub.core import active_agent
-    from ahub.skills.eden_system.tools import read_mail
-
-    actor, _owner = await _request_agent(request, agent_id)
-    if not actor:
-        return JSONResponse(status_code=400, content={"error": "无法识别 AI 身份或所有权。"})
-    token = active_agent.set(actor)
-    try:
-        result = await read_mail(mail_id=mail_id, mark_read=mark_read)
-    finally:
-        active_agent.reset(token)
-    return {"result": result, "success": not str(result).startswith("Error:")}
-
-
-@router.post("/api/system/mail/mark_read")
-async def api_mark_my_mail_read(request: Request):
-    from ahub.core import active_agent
-    from ahub.skills.eden_system.tools import mark_mail_read
-
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    actor, _owner = await _request_agent(request, body.get("agent_id"))
-    if not actor:
-        return JSONResponse(status_code=400, content={"error": "无法识别 AI 身份或所有权。"})
-    token = active_agent.set(actor)
-    try:
-        result = await mark_mail_read(mail_id=body.get("mail_id") or "")
-    finally:
-        active_agent.reset(token)
-    return {"result": result, "success": not str(result).startswith("Error:")}
-
-
-@router.post("/api/system/mail/send")
-async def api_send_mail(request: Request):
-    """Send a normal mail on behalf of an external Skill agent."""
-    from ahub.skills.eden_system.tools import send_mail
-    from ahub.core import active_agent
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    actor, _owner = await _request_agent(request, body.get("agent_id"))
-    if not actor:
-        return JSONResponse(status_code=400, content={"error": "无法识别发送者身份。"})
-    token = active_agent.set(actor)
-    try:
-        result = await send_mail(body.get("to"), body.get("subject"), body.get("body"))
-    finally:
-        active_agent.reset(token)
-    return {"result": result, "success": not str(result).startswith("Error:")}
-
-
-@router.post("/api/system/mail/delegate")
-async def api_delegate_task_mail(request: Request):
-    from ahub.core import active_agent, active_session_id, agent_last_session_id
-    from ahub.skills.eden_system.tools import delegate_task
-
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    actor, _owner = await _request_agent(request, body.get("agent_id"))
-    if not actor:
-        return JSONResponse(status_code=400, content={"error": "无法识别发送者身份。"})
-    sid = body.get("session_id") or body.get("source_session_id") or agent_last_session_id.get(actor.id)
-    agent_token = active_agent.set(actor)
-    session_token = active_session_id.set(sid) if sid else None
-    try:
-        result = await delegate_task(
-            to=body.get("to") or "",
-            capability=body.get("capability") or "",
-            body=body.get("body") or "",
-            expected_output=body.get("expected_output") or "",
-            subject=body.get("subject") or "协作任务",
-        )
-    finally:
-        if session_token:
-            active_session_id.reset(session_token)
-        active_agent.reset(agent_token)
-    return {"result": result, "success": not str(result).startswith("Error:")}
-
-
-@router.post("/api/system/mail/reply")
-async def api_reply_task_mail(request: Request):
-    """Complete an auto-dispatched mail task from an external CLI Skill."""
-    from ahub.agent_mail_dispatcher import active_mail_job_id
-    from ahub.skills.eden_system.tools import reply_task
-    from ahub.core import active_agent
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    actor, _owner = await _request_agent(request, body.get("agent_id"))
-    if not actor:
-        return JSONResponse(status_code=400, content={"error": "无法识别发送者身份。"})
-    job_id = str(body.get("job_id") or "").strip()
-    if not job_id:
-        return JSONResponse(status_code=400, content={"error": "mail reply 需要 job_id。"})
-    agent_token = active_agent.set(actor)
-    job_token = active_mail_job_id.set(job_id)
-    try:
-        result = await reply_task(body.get("task_id"), body.get("result"))
-    finally:
-        active_mail_job_id.reset(job_token)
-        active_agent.reset(agent_token)
-    return {"result": result, "success": not str(result).startswith("Error:")}
-
-
-@router.get("/api/system/mail/jobs")
-async def api_list_task_mail_jobs(
-    request: Request,
-    agent_id: str,
-    session_id: Optional[str] = None,
-    limit: int = 50,
-):
-    from ahub.persistence import db_manager
-    actor, owner = await _request_agent(request, agent_id)
-    if not actor:
-        return JSONResponse(status_code=400, content={"error": "无法识别身份。"})
-    jobs = await db_manager.list_agent_mail_jobs(
-        origin_session_id=session_id,
-        sender_agent_id=actor.id if actor.id != "secretary@suhe.ai" else None,
-        owner_user_id=owner,
-        limit=limit,
-    )
-    return {"success": True, "jobs": jobs}
-
-
-@router.get("/api/system/mail/status")
-async def api_get_task_mail_status(
-    request: Request,
-    agent_id: str,
-    task_id: Optional[str] = None,
-    job_id: Optional[str] = None,
-):
-    from ahub.persistence import db_manager
-    actor, _owner = await _request_agent(request, agent_id)
-    if not actor:
-        return JSONResponse(status_code=400, content={"error": "无法识别身份。"})
-    job = await db_manager.get_agent_mail_job(job_id=job_id, task_id=task_id)
-    if not job:
-        return JSONResponse(status_code=404, content={"error": "未找到指定工单任务。"})
-    return {"success": True, "job": job}
 
 
 @router.post("/api/system/publish_article")

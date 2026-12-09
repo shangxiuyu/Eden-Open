@@ -13,7 +13,6 @@ import DeepSeekColor from "@lobehub/icons/es/DeepSeek/components/Color";
 import DeepSeekMono from "@lobehub/icons/es/DeepSeek/components/Mono";
 import DoubaoColor from "@lobehub/icons/es/Doubao/components/Color";
 import GeminiColor from "@lobehub/icons/es/Gemini/components/Color";
-import GeminiCLIColor from "@lobehub/icons/es/GeminiCLI/components/Color";
 import HermesAgentMono from "@lobehub/icons/es/HermesAgent/components/Mono";
 import KimiColor from "@lobehub/icons/es/Kimi/components/Color";
 import LongCatColor from "@lobehub/icons/es/LongCat/components/Color";
@@ -40,7 +39,6 @@ type BrandKey =
   | "deepseekHarness"
   | "doubao"
   | "gemini"
-  | "geminiCli"
   | "hermes"
   | "kimi"
   | "longcat"
@@ -95,7 +93,6 @@ const BRAND_ICONS: Record<BrandKey, IconType> = {
   deepseekHarness: DeepSeekMono,
   doubao: DoubaoColor,
   gemini: GeminiColor,
-  geminiCli: GeminiCLIColor,
   hermes: HermesAgentMono,
   kimi: KimiColor,
   longcat: LongCatColor,
@@ -134,15 +131,18 @@ function identityText({ agentId, agentType, avatar, name, url }: AgentAvatarIden
     .toLowerCase();
 }
 
-const AVATAR_BUILTIN_CACHE_KEY = "20261110_lifesteward_v5";
+const AVATAR_BUILTIN_CACHE_KEY = "20261207_eden_apple_v5";
 
 export function resolveBrandKey(identity: AgentAvatarIdentity): BrandKey | undefined {
   const nameStr = stringValue(identity.name).toLowerCase();
   const idStr = stringValue(identity.agentId).toLowerCase();
   const avatarStr = stringValue(identity.avatar).toLowerCase();
 
-  // Adam and Alice have dedicated identity avatars, not generic Pi branding
+  // Eden, Adam, and Alice have dedicated identity avatars, not generic Pi branding
   if (
+    idStr === "eden" ||
+    idStr.startsWith("eden@") ||
+    nameStr === "eden" ||
     idStr.includes("adam") ||
     idStr.includes("alice") ||
     nameStr.includes("adam") ||
@@ -163,7 +163,6 @@ export function resolveBrandKey(identity: AgentAvatarIdentity): BrandKey | undef
   if (text.includes("codex")) return "codex";
   if (text.includes("antigravity")) return "antigravity";
   if (text.includes("hermes")) return "hermes";
-  if (text.includes("gemini_cli")) return "geminiCli";
   if (text.includes("gemini")) return "gemini";
   if (
     text.includes("deepseek-harness") ||
@@ -180,7 +179,7 @@ export function resolveBrandKey(identity: AgentAvatarIdentity): BrandKey | undef
   if (text.includes("doubao") || text.includes("豆包")) return "doubao";
   if (text.includes("yuanbao") || text.includes("元宝")) return "yuanbao";
   if (text.includes("chatglm") || text.includes("智谱")) return "chatglm";
-  if (text.includes("minimax")) return "minimax";
+  if (text.includes("minimax") || /\bmcode\b/.test(text)) return "minimax";
   if (text.includes("manus")) return "manus";
   if (text.includes("longcat")) return "longcat";
   if (text.includes("openrouter")) return "openrouter";
@@ -395,15 +394,37 @@ export function AgentAvatar({
   const isOpenbb =
     text.includes("openbb") ||
     text.includes("投资理财");
+  const nameLower = nameValue.trim().toLowerCase();
+  const idLower = stringValue(agentId).trim().toLowerCase();
+  const isEdenPrimary =
+    idLower === "eden" ||
+    idLower.startsWith("eden@") ||
+    idLower.startsWith("eden-coding-worker") ||
+    nameLower === "eden" ||
+    nameLower === "eden ai" ||
+    nameLower === "eden 工程引擎" ||
+    text === "eden" ||
+    text.startsWith("eden@") ||
+    text.includes("工作台常驻主 ai");
+  const isTree =
+    text === "tree" ||
+    text.startsWith("tree@") ||
+    text.includes("知识树园丁");
 
   const isGenericPlaceholder =
     !avatarValue ||
     avatarValue === "🤖" ||
     avatarValue.startsWith("/icons/default-avatar-");
 
+  const isLegacyEdenAvatar =
+    avatarValue === "/avatars/eve.png" ||
+    avatarValue === "/avatars/eden.svg";
+
   const dedicatedAvatar =
+    (isEdenPrimary ? "/avatars/eden.png" : "") ||
     (isSecretary ? SECRETARY_WITCH_HAT_AVATAR : "") ||
     (isLifeSteward ? "/avatars/life-steward.png" : "") ||
+    (isTree ? "/avatars/tree.png" : "") ||
     (isOpenmaic ? "/avatars/openmaic.png" : "") ||
     (isSmzdm ? "/avatars/smzdm.png" : "") ||
     (isWechat ? "/avatars/wechat.png" : "") ||
@@ -422,10 +443,12 @@ export function AgentAvatar({
     isSecretary
       ? SECRETARY_WITCH_HAT_AVATAR
       : isLifeSteward
-      ? "/avatars/life-steward.png"
-      : isGenericPlaceholder && dedicatedAvatar
-        ? dedicatedAvatar
-        : (avatarValue || dedicatedAvatar);
+        ? "/avatars/life-steward.png"
+        : isEdenPrimary && (isGenericPlaceholder || isLegacyEdenAvatar)
+          ? "/avatars/eden.png"
+          : isGenericPlaceholder && dedicatedAvatar
+            ? dedicatedAvatar
+            : (avatarValue || dedicatedAvatar);
 
   const botAvatar = parseBotAvatarUri(effectiveAvatar);
   if (botAvatar) {
@@ -461,7 +484,7 @@ export function AgentAvatar({
         loading="lazy"
         referrerPolicy="no-referrer"
         onError={() => {
-          if (!useCloudFallback && resolved.startsWith("/avatars/") && !resolved.includes("secretary") && !resolved.includes("dingdong") && !resolved.includes("jd") && !resolved.includes("taobao") && !resolved.includes("keep") && !resolved.includes("life-steward") && !resolved.includes("meituan") && !resolved.includes("wechat") && !resolved.includes("fliggy")) {
+          if (!useCloudFallback && resolved.startsWith("/avatars/") && !resolved.includes("eden.png") && !resolved.includes("secretary") && !resolved.includes("dingdong") && !resolved.includes("jd") && !resolved.includes("taobao") && !resolved.includes("keep") && !resolved.includes("life-steward") && !resolved.includes("meituan") && !resolved.includes("wechat") && !resolved.includes("fliggy")) {
             setUseCloudFallback(true);
           } else {
             setImageFailed(true);

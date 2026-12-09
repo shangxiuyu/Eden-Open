@@ -336,17 +336,6 @@ def _scan_cli_configs() -> List[Dict[str, Any]]:
         add(None, r.get("model"), r.get("baseUrl"), None,
             f"CLI 配置 {r.get('probe', 'codex')}")
 
-    # Gemini CLI — key may be in GEMINI_API_KEY (also caught by env scan).
-    r = _safe(probe.probe_gemini)
-    if r:
-        gemini_env = next(
-            (name for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY") if os.environ.get(name)),
-            None,
-        )
-        add("google", r.get("model"), None,
-            os.environ.get(gemini_env) if gemini_env else None,
-            f"CLI 配置 {r.get('probe', 'gemini')}", env_var=gemini_env)
-
     # OpenCode / MiMo — model is "provider/model". When the provider prefix is a
     # known vendor, strip it so the bare model id matches the openai-compatible
     # endpoint (and de-dupes against an existing same-model config).

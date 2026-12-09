@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Bot,
@@ -18,6 +18,7 @@ import { isFavoritesContactSession } from "~/constants/favoritesContact";
 import { fuzzyMatchFields } from "~/utils/fuzzySearch";
 import { cn } from "~/lib/utils";
 import { useEdenStore } from "~/store/useEdenStore";
+import { captureKeyForAgent } from "~/store/useSeedStore";
 import { AgentAvatar } from "@/components/common/AgentAvatar";
 
 export type ViewMode = "recent" | "ai" | "project";
@@ -302,18 +303,229 @@ export function SessionRecordPicker({
     [effectiveAgents]
   );
 
-  const candidates = useMemo(
+  // Seed 同步：本机其他 AI 客户端（后端分页 + SQL 检索）与桌面端网页 AI 采集
+  const EXTERNAL_PAGE_SIZE = 50;
+  const [extSourcesMeta, setExtSourcesMeta] = useState<any[]>([]);
+  const [extItems, setExtItems] = useState<any[]>([]);
+  const [extTotal, setExtTotal] = useState(0);
+  const [extHasMore, setExtHasMore] = useState(false);
+  const [extLoading, setExtLoading] = useState(false);
+  const [webCaptureSessions, setWebCaptureSessions] = useState<Session[]>([]);
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query.trim()), 200);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  // 映射：AI 筛选 id -> 对应的外部 source id 列表（支持同名合并，如 claude-code -> claude）
+  const extSourcesByAiId = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const src of extSourcesMeta) {
+      if (!src?.source) continue;
+      const mergeIds: string[] = Array.isArray(src.mergeAgentIds) ? src.mergeAgentIds : [];
+      const matched = mergeIds.find((id) => {
+        const a = agentsById.get(id);
+        return a && a.type !== "web" && (a as any).category !== "web";
+      });
+      const aiId = matched || `external:${src.source}`;
+      const list = map.get(aiId) || [];
+      if (!list.includes(src.source)) list.push(src.source);
+      map.set(aiId, list);
+    }
+    return map;
+  }, [extSourcesMeta, agentsById]);
+
+  const activeExternalSourceParam = useMemo(() => {
+    if (viewMode !== "ai" || aiFilterId === "all") return "";
+    const list = extSourcesByAiId.get(aiFilterId);
+    return list && list.length > 0 ? list.join(",") : "";
+  }, [viewMode, aiFilterId, extSourcesByAiId]);
+
+  const fetchExternalPage = useCallback(
+    async ({
+      source = "",
+      q = "",
+      offset = 0,
+      append = false,
+    }: {
+      source?: string;
+      q?: string;
+      offset?: number;
+      append?: boolean;
+    }) => {
+      setExtLoading(true);
+      try {
+        const qs = new URLSearchParams({
+          offset: String(offset),
+          limit: String(EXTERNAL_PAGE_SIZE),
+        });
+        if (source) qs.set("source", source);
+        if (q) qs.set("q", q);
+        const res = await fetch(`/api/seed/external/conversations?${qs.toString()}`);
+        const data = await res.json();
+        if (!data?.success) return;
+        if (Array.isArray(data.sources) && data.sources.length > 0) {
+          setExtSourcesMeta(data.sources);
+        }
+        const incoming = Array.isArray(data.conversations) ? data.conversations : [];
+        setExtItems((prev) => {
+          const base = append ? prev : [];
+          const seen = new Set(base.map((x) => `${x.source}:${x.convId}`));
+          const merged = [...base];
+          for (const item of incoming) {
+            const k = `${item.source}:${item.convId}`;
+            if (item?.convId && !seen.has(k)) {
+              seen.add(k);
+              merged.push(item);
+            }
+          }
+          return merged;
+        });
+        setExtTotal(Number(data.total || incoming.length));
+        setExtHasMore(Boolean(data.hasMore));
+      } catch {
+        /* 外部历史不可用时静默降级，仅展示 Eden 会话 */
+      } finally {
+        setExtLoading(false);
+      }
+    },
+    []
+  );
+
+  // 打开弹窗、切换 AI 筛选或输入搜索词时拉取对应外部历史第 1 页
+  useEffect(() => {
+    void fetchExternalPage({
+      source: activeExternalSourceParam,
+      q: debouncedQuery,
+      offset: 0,
+      append: false,
+    });
+  }, [activeExternalSourceParam, debouncedQuery, fetchExternalPage]);
+
+  // 读取桌面端已采集的网页 AI 会话
+  useEffect(() => {
+    const api = typeof window !== "undefined" ? (window as any).ahubCapture : undefined;
+    if (!api?.get) return;
+    const webAgents = effectiveAgents.filter(
+      (a) => a && (a.type === "web" || (a as any).category === "web")
+    );
+    if (webAgents.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const collected: Session[] = [];
+      for (const agent of webAgents) {
+        try {
+          const res = await api.get(captureKeyForAgent(agent.id));
+          const convs = Array.isArray(res?.conversations) ? res.conversations : [];
+          for (const conv of convs) {
+            const msgs = Array.isArray(conv?.messages) ? conv.messages : [];
+            if (!conv?.convId || msgs.length === 0) continue;
+            const lastMsg = [...msgs].reverse().find((m: any) => String(m?.content || "").trim());
+            const firstUser = msgs.find(
+              (m: any) => (m?.role === "user" || m?.role === "human") && String(m?.content || "").trim()
+            );
+            const ts = new Date(conv.updatedAt || Date.now()).getTime() || Date.now();
+            const title = String(conv.title || firstUser?.content || agent.name || "网页对话")
+              .replace(/\s+/g, " ")
+              .trim()
+              .slice(0, 80);
+            collected.push({
+              id: `webcap:${agent.id}:${conv.convId}`,
+              name: title,
+              type: "direct",
+              agentId: agent.id,
+              avatar: agent.avatar,
+              createdAt: ts,
+              updatedAt: ts,
+              lastMessage: {
+                id: `webcap-last-${conv.convId}`,
+                content: String(lastMsg?.content || title).replace(/\s+/g, " ").trim().slice(0, 140),
+                senderName: agent.name,
+                timestamp: ts,
+              } as any,
+              metadata: {
+                agentId: agent.id,
+                agentName: agent.name,
+                seedOrigin: "web_capture",
+                webMessages: msgs,
+                readOnly: true,
+              },
+            } as Session);
+          }
+        } catch {
+          // ignore individual web capture failure
+        }
+      }
+      if (!cancelled) setWebCaptureSessions(collected);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveAgents]);
+
+  const externalSessions = useMemo<Session[]>(() => {
+    return extItems.map((raw) => {
+      const mergeIds: string[] = Array.isArray(raw.mergeAgentIds) ? raw.mergeAgentIds : [];
+      const matchedAgentId = mergeIds.find((id) => {
+        const a = agentsById.get(id);
+        return a && a.type !== "web" && (a as any).category !== "web";
+      });
+      const resolvedAgentId = matchedAgentId || `external:${raw.source}`;
+      const matchedAgent = matchedAgentId ? agentsById.get(matchedAgentId) : undefined;
+      const ts = new Date(raw.updatedAt || Date.now()).getTime() || Date.now();
+      const title = String(raw.title || `${raw.sourceLabel || raw.source} 对话`).trim();
+      return {
+        id: `ext:${raw.source}:${raw.convId}`,
+        name: title,
+        type: "direct",
+        agentId: resolvedAgentId,
+        avatar: matchedAgent?.avatar || "",
+        createdAt: ts,
+        updatedAt: ts,
+        lastMessage: {
+          id: `ext-last-${raw.convId}`,
+          content: String(raw.preview || title),
+          senderName: matchedAgent?.name || raw.sourceLabel || raw.source,
+          timestamp: ts,
+        } as any,
+        metadata: {
+          agentId: resolvedAgentId,
+          agentName: matchedAgent?.name || raw.sourceLabel || raw.source,
+          seedOrigin: "external",
+          externalSource: raw.source,
+          externalConvId: raw.convId,
+          sourceLabel: raw.sourceLabel || raw.source,
+          readOnly: true,
+        },
+      } as Session;
+    });
+  }, [extItems, agentsById]);
+
+  const edenCandidates = useMemo(
     () =>
-      sessions
-        .filter(
-          (session) =>
-            session.id !== currentSessionId &&
-            !session.id.startsWith("sess_ml") &&
-            !isFavoritesContactSession(session)
-        )
-        .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)),
+      sessions.filter(
+        (session) =>
+          session.id !== currentSessionId &&
+          !session.id.startsWith("sess_ml") &&
+          !isFavoritesContactSession(session)
+      ),
     [currentSessionId, sessions]
   );
+
+  const candidates = useMemo(() => {
+    const merged = [...edenCandidates, ...webCaptureSessions, ...externalSessions];
+    return merged.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+  }, [edenCandidates, webCaptureSessions, externalSessions]);
+
+  const totalKnownExternalCount = useMemo(
+    () => extSourcesMeta.reduce((sum, s) => sum + Number(s?.totalCount || 0), 0),
+    [extSourcesMeta]
+  );
+  const headerTotalCount = useMemo(() => {
+    const extCount = totalKnownExternalCount > 0 ? totalKnownExternalCount : extTotal;
+    return edenCandidates.length + webCaptureSessions.length + extCount;
+  }, [edenCandidates.length, webCaptureSessions.length, totalKnownExternalCount, extTotal]);
 
   // 1. 最近时间二级筛选胶囊
   const recentFilters = useMemo<RecencyFilter[]>(() => {
@@ -334,10 +546,10 @@ export function SessionRecordPicker({
     return list;
   }, [candidates]);
 
-  // 2. AI 二级筛选胶囊
+  // 2. AI 二级筛选胶囊（合并 Eden 会话、网页 AI 与本机全部外部来源的真实计数）
   const aiFilters = useMemo<AiFilter[]>(() => {
     const counts = new Map<string, { label: string; avatar: string; count: number }>();
-    candidates.forEach((session) => {
+    [...edenCandidates, ...webCaptureSessions].forEach((session) => {
       const ai = getSessionAiInfo(session, agentsById);
       const existing = counts.get(ai.id);
       if (existing) {
@@ -345,6 +557,26 @@ export function SessionRecordPicker({
         if (!existing.avatar && ai.avatar) existing.avatar = ai.avatar;
       } else {
         counts.set(ai.id, { label: ai.name, avatar: ai.avatar, count: 1 });
+      }
+    });
+    extSourcesMeta.forEach((src) => {
+      if (!src?.source) return;
+      const mergeIds: string[] = Array.isArray(src.mergeAgentIds) ? src.mergeAgentIds : [];
+      const matchedAgentId = mergeIds.find((id) => {
+        const a = agentsById.get(id);
+        return a && a.type !== "web" && (a as any).category !== "web";
+      });
+      const aiId = matchedAgentId || `external:${src.source}`;
+      const matchedAgent = matchedAgentId ? agentsById.get(matchedAgentId) : undefined;
+      const label = matchedAgent?.name || src.label || src.source;
+      const avatar = matchedAgent?.avatar || "";
+      const addCount = Number(src.totalCount || 0);
+      const existing = counts.get(aiId);
+      if (existing) {
+        existing.count += addCount;
+        if (!existing.avatar && avatar) existing.avatar = avatar;
+      } else if (addCount > 0) {
+        counts.set(aiId, { label, avatar, count: addCount });
       }
     });
 
@@ -357,8 +589,8 @@ export function SessionRecordPicker({
       }))
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "zh-CN"));
 
-    return [{ id: "all", label: "全部 AI", count: candidates.length, avatar: "" }, ...list];
-  }, [candidates, agentsById]);
+    return [{ id: "all", label: "全部 AI", count: headerTotalCount, avatar: "" }, ...list];
+  }, [edenCandidates, webCaptureSessions, extSourcesMeta, agentsById, headerTotalCount]);
 
   // 3. 项目二级筛选胶囊
   const projectFilters = useMemo<ProjectFilter[]>(() => {
@@ -634,21 +866,23 @@ export function SessionRecordPicker({
           </p>
         </div>
 
-        {/* Delete action */}
-        <button
-          type="button"
-          aria-label={`删除会话：${session.name || "未命名会话"}`}
-          title="删除会话"
-          disabled={dialogBusy}
-          onClick={(event) => {
-            event.stopPropagation();
-            setSessionPendingDelete(session);
-            setError("");
-          }}
-          className="flex size-7 flex-shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100"
-        >
-          <Trash2 size={14} />
-        </button>
+        {/* Delete action (hidden for read-only local/web Seed histories) */}
+        {!(session.metadata as any)?.readOnly && (
+          <button
+            type="button"
+            aria-label={`删除会话：${session.name || "未命名会话"}`}
+            title="删除会话"
+            disabled={dialogBusy}
+            onClick={(event) => {
+              event.stopPropagation();
+              setSessionPendingDelete(session);
+              setError("");
+            }}
+            className="flex size-7 flex-shrink-0 items-center justify-center rounded-md text-muted-foreground/60 transition-colors hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100"
+          >
+            <Trash2 size={14} />
+          </button>
+        )}
       </div>
     );
   };
@@ -673,7 +907,7 @@ export function SessionRecordPicker({
               聊天记录
             </h2>
             <span className="rounded-full bg-muted/80 px-2 py-0.5 text-xs text-muted-foreground tabular-nums">
-              共 {candidates.length} 条会话
+              共 {headerTotalCount} 条会话
             </span>
             {query && (
               <span className="text-xs text-muted-foreground truncate hidden sm:inline">
@@ -1012,6 +1246,31 @@ export function SessionRecordPicker({
                 {projectFiltered.map((session) => renderSessionItem(session))}
               </div>
             )
+          )}
+
+          {viewMode !== "project" && extHasMore && (
+            <div className="mt-3 flex justify-center pb-1">
+              <button
+                type="button"
+                disabled={extLoading}
+                onClick={() =>
+                  void fetchExternalPage({
+                    source: activeExternalSourceParam,
+                    q: debouncedQuery,
+                    offset: extItems.length,
+                    append: true,
+                  })
+                }
+                className="flex h-8 items-center gap-1.5 rounded-lg border border-border/70 bg-muted/30 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground disabled:opacity-50 cursor-pointer"
+              >
+                {extLoading && <Loader2 size={12} className="animate-spin" />}
+                <span>
+                  {extLoading
+                    ? "正在加载更多..."
+                    : `加载更多（剩余 ${Math.max(0, extTotal - extItems.length)} 条）`}
+                </span>
+              </button>
+            </div>
           )}
         </div>
 

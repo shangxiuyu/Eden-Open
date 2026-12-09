@@ -30,7 +30,12 @@ class WebSocketBridgeAgent(Agent):
     async def process(self, message: Message, is_streaming: bool = False):
         hub = self._resolve_hub()
         is_user = message.sender_id == "WebUser"
-        sender_type = "user" if is_user else "agent"
+        is_system = (
+            message.sender_id == "system"
+            or getattr(message, "type", "chat") == "system"
+            or bool((message.metadata or {}).get("is_system_notice"))
+        )
+        sender_type = "user" if is_user else ("system" if is_system else "agent")
 
         sender_name = None
         if not is_user:

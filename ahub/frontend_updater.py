@@ -203,8 +203,10 @@ async def check_for_frontend_update() -> Tuple[bool, Optional[Dict[str, Any]]]:
     current = get_active_frontend_info()
     current_version = current.get("version")
 
-    # Skip update if already on the same or newer version
+    # Skip update if already on a local dev sentinel version or the same/newer version
     if current_version:
+        if current_version.strip().lstrip("vV") in _SENTINEL_DEV_VERSIONS:
+            return False, data
         if current_version == cloud_version:
             return False, data
         cmp_result = _compare_versions(cloud_version, current_version)

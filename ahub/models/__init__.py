@@ -36,8 +36,6 @@ from .identity import (
 from .agents import (
     AgentConnectionCredentialRecord,
     AgentDeletionRecord,
-    AgentMailJobRecord,
-    AgentMailRecord,
     AgentOwnershipRecord,
     HarnessCommunityCandidateRecord,
     HarnessProfileRecord,
@@ -88,8 +86,6 @@ __all__ = [
     "AgentOwnershipRecord",
     "RemoteAgentRecord",
     "AgentDeletionRecord",
-    "AgentMailRecord",
-    "AgentMailJobRecord",
     "MiniProgramOwnershipRecord",
     "MiniProgramOrderRecord",
     "RefreshTokenRecord",

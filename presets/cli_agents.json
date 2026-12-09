@@ -67,23 +67,6 @@
       }
     },
     {
-      "key": "gemini",
-      "category": "cli",
-      "detect": [
-        "runtime",
-        "gemini-cli"
-      ],
-      "name": "gemini",
-      "type": "gemini_cli",
-      "llm_config": "google",
-      "description": "🌐 Google Gemini CLI 官方终端开发助手 | 具备完整的系统命令执行、本地文件读写与自主多步开发能力。",
-      "installer": {
-        "requires": "npm",
-        "cmd": "npm install -g @google/gemini-cli --registry=https://registry.npmmirror.com",
-        "label": "Google Gemini CLI"
-      }
-    },
-    {
       "key": "opencode",
       "category": "cli",
       "detect": [

@@ -1,27 +1,35 @@
 /**
  * INPUT: 无（读 useSeedStore / useEdenStore / window.ahubCapture）
- * OUTPUT: Seed（对话采集）来源授权、对话数据管理与查看页
+ * OUTPUT: Seed（对话采集）顶部筛选 + 多列小卡片网格 + 分页外部检索 + 来源采集管理与对话详情阅读页
  * POS: /seed 路由，从「我的」进入
  * PROTOCOL: 变更时更新头部并检查 pages/CLAUDE.md
  *
  * Seed = 把用户与已入驻 AI 的对话作为重要资源采集下来（仅存本机），作为 Tree 的种子。
  * 注意：开启 Tree 沉淀后，被沉淀的内容会随提炼请求发送给用户配置的模型服务。
- * 页面按 AI 来源管理授权，按对话展示与检索采集数据；移动端使用来源横滑、按需搜索和采集设置弹层。
+ * 布局：顶部整合搜索、AI 来源、时间范围、沉淀状态筛选与采集管理入口；下方为响应式多列小卡片网格，
+ * 外部客户端历史通过 /api/seed/external/sources 与 /api/seed/external/conversations 按需分页与全库检索。
  */
 import React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Clock3,
   Code2,
   Eye,
-  Layers,
+  Filter,
+  Loader2,
   MessageSquareText,
+  RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
-  Terminal,
   Trash2,
   X,
 } from "lucide-react";
@@ -38,16 +46,47 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { MarkdownView } from "@/components/common/MarkdownView";
-import { MobileBackButton } from "@/components/common/MobileBackButton";
-import { MobileIconButton } from "@/components/common/MobileIconButton";
 import { MobilePageHeader } from "@/components/common/MobilePageHeader";
-import { MobileSearchButton } from "@/components/common/MobileSearchButton";
-import { SearchField } from "@/components/common/SearchField";
 import { AgentAvatar as StandardAgentAvatar } from "@/components/common/AgentAvatar";
 
 const EDEN_ROOM_CAPTURE_KEY = "eden-room";
 const GROUP_SOURCE_ID = "__eden_groups__";
+const EXTERNAL_CAPTURE_PREFIX = "external:";
+const EXTERNAL_PAGE_SIZE = 60;
+
+const TIME_RANGE_OPTIONS = [
+  { key: "all", label: "全部时间" },
+  { key: "today", label: "今天" },
+  { key: "7d", label: "近 7 天" },
+  { key: "30d", label: "近 30 天" },
+  { key: "90d", label: "近 3 个月" },
+  { key: "year", label: "今年" },
+];
+
+const STATUS_FILTER_OPTIONS = [
+  { key: "all", label: "全部状态" },
+  { key: "todo", label: "待沉淀" },
+  { key: "partial", label: "有新内容" },
+  { key: "done", label: "已沉淀" },
+];
+
+const SOURCE_KIND_OPTIONS = [
+  { key: "all", label: "全部" },
+  { key: "cli", label: "本地" },
+  { key: "web", label: "网页 AI" },
+  { key: "group", label: "群聊" },
+];
+
+function externalMessageCacheKey(source, convId) {
+  return `${source || ""}\u001f${convId || ""}`;
+}
 
 function capApi() {
   return typeof window !== "undefined" ? window.ahubCapture : undefined;
@@ -57,9 +96,15 @@ function isWebAgent(agent) {
   return agent?.type === "web" || agent?.category === "web";
 }
 
-// 后端按「采集桶 + 会话 id」认一场对话，前端两个 id 拼起来就能对上
 function seedLookupKey(captureKey, convId) {
   return `${captureKey}\u001f${convId}`;
+}
+
+function conversationUniqueKey(item) {
+  if (!item) return "";
+  const agentPart = item.agent?.id || "unknown";
+  const capPart = item.captureKey || "";
+  return `${agentPart}\u001f${capPart}\u001f${item.convId || ""}`;
 }
 
 export function SeedPage() {
@@ -69,20 +114,48 @@ export function SeedPage() {
   const storeMessages = useEdenStore((s) => s.messages);
   const { enabled, setEnabled, disabledIds, setAuthorized } = useSeedStore();
 
-  const [filterTab, setFilterTab] = React.useState("all"); // "all" | "web" | "cli" | "group"
-  const [sourceData, setSourceData] = React.useState({}); // agentId -> conversations (web capture)
-  const [nativeMessagesMap, setNativeMessagesMap] = React.useState({}); // sessionId -> messages (local / group / seed fallback)
-  const [excludedRoomIds, setExcludedRoomIds] = React.useState([]);
-  const [selectedAgentId, setSelectedAgentId] = React.useState(null);
-  const [selectedConversationId, setSelectedConversationId] = React.useState(null);
-  const [detailOpen, setDetailOpen] = React.useState(false);
+  // 顶部筛选条件
+  const [sourceKind, setSourceKind] = React.useState("all"); // "all" | "web" | "cli" | "group"
+  const [selectedAgentId, setSelectedAgentId] = React.useState("all"); // "all" | agent.id
+  const [timeRange, setTimeRange] = React.useState("all");
+  const [statusFilter, setStatusFilter] = React.useState("all");
   const [query, setQuery] = React.useState("");
   const [submittedQuery, setSubmittedQuery] = React.useState("");
   const isComposingRef = React.useRef(false);
-  const [mobileSearchOpen, setMobileSearchOpen] = React.useState(false);
+
+  // 数据源状态
+  const [sourceData, setSourceData] = React.useState({}); // agentId -> conversations (web capture)
+  const [nativeMessagesMap, setNativeMessagesMap] = React.useState({}); // sessionId -> messages
+  const [externalSources, setExternalSources] = React.useState([]); // 本机外部客户端元信息（轻量）
+  const [externalFeedState, setExternalFeedState] = React.useState({
+    items: [],
+    total: 0,
+    hasMore: false,
+    loading: false,
+  });
+  const [externalPagesBySource, setExternalPagesBySource] = React.useState({}); // source -> { items, total, hasMore, loading }
+  const [externalSearchState, setExternalSearchState] = React.useState({
+    query: "",
+    sourceKey: "",
+    items: [],
+    total: 0,
+    hasMore: false,
+    sourceCounts: {},
+    loading: false,
+  });
+  const [externalMessagesMap, setExternalMessagesMap] = React.useState({});
+  const [externalLoading, setExternalLoading] = React.useState(false);
+  const [externalDetailLoadingKey, setExternalDetailLoadingKey] = React.useState(null);
+  const [excludedRoomIds, setExcludedRoomIds] = React.useState([]);
+  const [seedState, setSeedState] = React.useState({});
+  const [visibleConvLimit, setVisibleConvLimit] = React.useState(60);
+
+  // 弹窗状态
+  const [activeConvKey, setActiveConvKey] = React.useState(null);
+  const [detailOpen, setDetailOpen] = React.useState(false);
   const [captureSettingsOpen, setCaptureSettingsOpen] = React.useState(false);
 
-  // 输入即搜防抖（200ms），支持实时检索与输入法拼音合成保护
+  // 输入即搜防抖（200ms），支持输入法拼音合成保护
   React.useEffect(() => {
     if (isComposingRef.current) return;
     const trimmed = query.trim();
@@ -98,19 +171,16 @@ export function SeedPage() {
 
   const nativeAvailable = !!capApi();
 
-  // 所有入驻 Agent
   const allAgents = React.useMemo(
     () => (agents || []).filter((a) => a && a.id),
     [agents]
   );
 
-  // 网页 AI
   const webAgents = React.useMemo(
     () => allAgents.filter(isWebAgent),
     [allAgents]
   );
 
-  // 本地 CLI / 原生 Agent
   const cliAgents = React.useMemo(
     () => allAgents.filter((a) => !isWebAgent(a)),
     [allAgents]
@@ -135,9 +205,6 @@ export function SeedPage() {
     refreshCollections();
   }, [refreshCollections]);
 
-  // 后端 Seed 的沉淀进度（覆盖网页 AI、本地 CLI 与站内群聊全源上下文）
-  const [seedState, setSeedState] = React.useState({});
-
   const refreshSeedState = React.useCallback(async () => {
     try {
       const res = await fetch("/api/seed/conversations?limit=500");
@@ -149,13 +216,190 @@ export function SeedPage() {
       }
       setSeedState(next);
     } catch {
-      /* 沉淀进度只是附带信息，取不到就先不显示 */
+      /* 沉淀进度只是附带信息 */
     }
   }, []);
 
   React.useEffect(() => {
     refreshSeedState();
   }, [refreshSeedState]);
+
+  // 全局外部对话分页拉取（默认流）
+  const fetchExternalFeedPage = React.useCallback(async ({ offset = 0, append = false, refresh = false } = {}) => {
+    setExternalFeedState((prev) => ({
+      items: append ? prev.items : prev.items,
+      total: prev.total,
+      hasMore: prev.hasMore,
+      loading: true,
+    }));
+    try {
+      const qs = new URLSearchParams({
+        offset: String(offset),
+        limit: String(EXTERNAL_PAGE_SIZE),
+      });
+      if (refresh) qs.set("refresh", "true");
+      const res = await fetch(`/api/seed/external/conversations?${qs.toString()}`);
+      const data = await res.json();
+      if (!data?.success) return;
+      if (Array.isArray(data.sources)) {
+        setExternalSources(data.sources);
+      }
+      const incoming = Array.isArray(data.conversations) ? data.conversations : [];
+      setExternalFeedState((prev) => {
+        const base = append ? prev.items : [];
+        const seen = new Set(base.map((x) => `${x.source}:${x.convId}`));
+        const merged = [...base];
+        for (const item of incoming) {
+          const k = `${item.source}:${item.convId}`;
+          if (item?.convId && !seen.has(k)) {
+            seen.add(k);
+            merged.push(item);
+          }
+        }
+        return {
+          items: merged,
+          total: Number(data.total || merged.length),
+          hasMore: Boolean(data.hasMore),
+          loading: false,
+        };
+      });
+    } catch {
+      setExternalFeedState((prev) => ({ ...prev, loading: false }));
+    }
+  }, []);
+
+  // 按指定外部来源分页拉取
+  const fetchExternalSourcePage = React.useCallback(async (source, { offset = 0, append = false } = {}) => {
+    if (!source) return;
+    setExternalPagesBySource((prev) => ({
+      ...prev,
+      [source]: {
+        items: append ? (prev[source]?.items || []) : (prev[source]?.items || []),
+        total: prev[source]?.total || 0,
+        hasMore: prev[source]?.hasMore || false,
+        loading: true,
+      },
+    }));
+    try {
+      const qs = new URLSearchParams({
+        source,
+        offset: String(offset),
+        limit: String(EXTERNAL_PAGE_SIZE),
+      });
+      const res = await fetch(`/api/seed/external/conversations?${qs.toString()}`);
+      const data = await res.json();
+      if (!data?.success) return;
+      const incoming = Array.isArray(data.conversations) ? data.conversations : [];
+      setExternalPagesBySource((prev) => {
+        const base = append ? (prev[source]?.items || []) : [];
+        const seen = new Set(base.map((x) => x.convId));
+        const merged = [...base];
+        for (const item of incoming) {
+          if (item?.convId && !seen.has(item.convId)) {
+            seen.add(item.convId);
+            merged.push(item);
+          }
+        }
+        return {
+          ...prev,
+          [source]: {
+            items: merged,
+            total: Number(data.total || merged.length),
+            hasMore: Boolean(data.hasMore),
+            loading: false,
+          },
+        };
+      });
+    } catch {
+      setExternalPagesBySource((prev) => ({
+        ...prev,
+        [source]: { ...(prev[source] || { items: [], total: 0, hasMore: false }), loading: false },
+      }));
+    }
+  }, []);
+
+  // 后端全库外部搜索分页拉取
+  const fetchExternalSearchPage = React.useCallback(
+    async (q, { sourceKey = "", offset = 0, append = false } = {}) => {
+      const trimmed = String(q || "").trim();
+      if (!trimmed) {
+        setExternalSearchState({
+          query: "",
+          sourceKey: "",
+          items: [],
+          total: 0,
+          hasMore: false,
+          sourceCounts: {},
+          loading: false,
+        });
+        return;
+      }
+      setExternalSearchState((prev) => ({
+        ...prev,
+        query: trimmed,
+        sourceKey,
+        items: append ? prev.items : [],
+        loading: true,
+      }));
+      try {
+        const qs = new URLSearchParams({
+          q: trimmed,
+          offset: String(offset),
+          limit: String(EXTERNAL_PAGE_SIZE),
+        });
+        if (sourceKey) qs.set("source", sourceKey);
+        const res = await fetch(`/api/seed/external/conversations?${qs.toString()}`);
+        const data = await res.json();
+        if (!data?.success) return;
+        const incoming = Array.isArray(data.conversations) ? data.conversations : [];
+        setExternalSearchState((prev) => {
+          if (prev.query !== trimmed || prev.sourceKey !== sourceKey) return prev;
+          const base = append ? prev.items : [];
+          const seen = new Set(base.map((x) => `${x.source}:${x.convId}`));
+          const merged = [...base];
+          for (const item of incoming) {
+            const k = `${item.source}:${item.convId}`;
+            if (item?.convId && !seen.has(k)) {
+              seen.add(k);
+              merged.push(item);
+            }
+          }
+          return {
+            query: trimmed,
+            sourceKey,
+            items: merged,
+            total: Number(data.total || merged.length),
+            hasMore: Boolean(data.hasMore),
+            sourceCounts: data.sourceCounts || prev.sourceCounts || {},
+            loading: false,
+          };
+        });
+      } catch {
+        setExternalSearchState((prev) => ({ ...prev, loading: false }));
+      }
+    },
+    []
+  );
+
+  // 初始化 & 强制刷新外部来源 + 首页外部对话流
+  const refreshExternalHistories = React.useCallback(
+    async (forceRefresh = false) => {
+      setExternalLoading(true);
+      try {
+        if (forceRefresh) {
+          setExternalPagesBySource({});
+        }
+        await fetchExternalFeedPage({ offset: 0, append: false, refresh: forceRefresh });
+      } finally {
+        setExternalLoading(false);
+      }
+    },
+    [fetchExternalFeedPage]
+  );
+
+  React.useEffect(() => {
+    refreshExternalHistories(false);
+  }, [refreshExternalHistories]);
 
   React.useEffect(() => {
     fetch("/api/tree/auto-distill/config")
@@ -185,6 +429,9 @@ export function SeedPage() {
   const seedRecordFor = React.useCallback(
     (agent, conversation) => {
       if (!agent || !conversation) return null;
+      if (conversation.isExternal && conversation.captureKey) {
+        return seedState[seedLookupKey(conversation.captureKey, conversation.convId)] || null;
+      }
       if (!isWebAgent(agent)) {
         return seedState[seedLookupKey(EDEN_ROOM_CAPTURE_KEY, conversation.convId)] || null;
       }
@@ -193,31 +440,6 @@ export function SeedPage() {
     [seedState]
   );
 
-  // Tree 里「来源」链接指回这里（/seed?conversation=<pk>），选中对应来源与对话并展开详情。
-  const [searchParams, setSearchParams] = useSearchParams();
-  const conversationParam = searchParams.get("conversation");
-  React.useEffect(() => {
-    if (!conversationParam || !Object.keys(seedState).length) return;
-    const record = Object.values(seedState).find((item) => item.id === conversationParam);
-    if (!record) return;
-    if (record.captureKey === EDEN_ROOM_CAPTURE_KEY) {
-      const targetAgent =
-        record.metadata?.roomType === "group" || !record.metadata?.agentId
-          ? GROUP_SOURCE_ID
-          : record.metadata.agentId;
-      setSelectedAgentId(targetAgent);
-    } else {
-      const agentId = String(record.captureKey || "").replace(/^web-agent:/, "");
-      if (agentId) setSelectedAgentId(agentId);
-    }
-    setSelectedConversationId(record.conversationId);
-    setDetailOpen(true);
-    const next = new URLSearchParams(searchParams);
-    next.delete("conversation");
-    setSearchParams(next, { replace: true });
-  }, [conversationParam, seedState]);
-
-  // 重置是唯一一处明知会让同一批内容二次进 Tree 的操作，所以只由用户显式触发
   const [seedResetting, setSeedResetting] = React.useState(false);
   const resetSeedCursor = React.useCallback(
     async (conversationPk) => {
@@ -229,7 +451,7 @@ export function SeedPage() {
         });
         await refreshSeedState();
       } catch {
-        /* 重置失败就维持原状，用户可以再点一次 */
+        /* 重置失败维持原状 */
       } finally {
         setSeedResetting(false);
       }
@@ -258,16 +480,18 @@ export function SeedPage() {
       } else if (Array.isArray(cachedMsgs) && cachedMsgs.length > 0) {
         messages = cachedMsgs;
       } else if (s?.lastMessage?.content) {
-        messages = [{
-          role: s.lastMessage.sender === "user" || s.lastMessage.isUser ? "user" : "assistant",
-          senderName: s.lastMessage.senderName || s.lastMessage.sender || "",
-          content: s.lastMessage.content,
-          timestamp: s.lastMessage.timestamp,
-        }];
+        messages = [
+          {
+            role: s.lastMessage.sender === "user" || s.lastMessage.isUser ? "user" : "assistant",
+            senderName: s.lastMessage.senderName || s.lastMessage.sender || "",
+            content: s.lastMessage.content,
+            timestamp: s.lastMessage.timestamp,
+          },
+        ];
       }
 
       const previewText =
-        s?.lastMessage?.content || s?.summary || (messages[messages.length - 1]?.content) || "";
+        s?.lastMessage?.content || s?.summary || messages[messages.length - 1]?.content || "";
       return {
         convId: sid,
         title: s?.name || seedRec?.title || (previewText ? previewText.slice(0, 40) : fallbackTitle),
@@ -280,33 +504,101 @@ export function SeedPage() {
     [nativeMessagesMap, storeMessages]
   );
 
-  // 全量来源数据组装（包含 网页 AI、本地 CLI / 原生 AI 与 站内群聊房间）
+  // 辅助：将外部原始会话映射为统一对象
+  const mapExternalRaw = React.useCallback(
+    (raw) => {
+      const cacheKey = externalMessageCacheKey(raw.source, raw.convId);
+      const cachedMsgs = externalMessagesMap[cacheKey];
+      return {
+        convId: raw.convId,
+        title: raw.title || `${raw.sourceLabel || raw.source} 对话`,
+        preview: raw.preview || raw.title || "",
+        updatedAt: raw.updatedAt || Date.now(),
+        isExternal: true,
+        externalSource: raw.source,
+        sourceLabel: raw.sourceLabel || raw.source,
+        captureKey: raw.captureKey || `${EXTERNAL_CAPTURE_PREFIX}${raw.source}`,
+        messages: Array.isArray(cachedMsgs) ? cachedMsgs : [],
+      };
+    },
+    [externalMessagesMap]
+  );
+
+  // 全量来源元信息 + 各自真实 count + 本地/网页会话组装
   const allSourceRows = React.useMemo(() => {
-    const activeSearch = submittedQuery.trim();
     const edenSeedRecords = Object.values(seedState).filter(
       (item) => item?.captureKey === EDEN_ROOM_CAPTURE_KEY
     );
+    const cliAgentIds = new Set(cliAgents.map((a) => a.id));
+
+    // 将全局 feed 与按源分页的数据都按 source 归桶（去重）
+    const extItemsBySource = new Map();
+    const pushExt = (raw) => {
+      if (!raw?.source || !raw?.convId) return;
+      let bucket = extItemsBySource.get(raw.source);
+      if (!bucket) {
+        bucket = new Map();
+        extItemsBySource.set(raw.source, bucket);
+      }
+      if (!bucket.has(raw.convId)) {
+        bucket.set(raw.convId, mapExternalRaw(raw));
+      }
+    };
+    for (const raw of externalFeedState.items) pushExt(raw);
+    for (const page of Object.values(externalPagesBySource)) {
+      for (const raw of page?.items || []) pushExt(raw);
+    }
+
+    const mergedExternalByAgentId = new Map();
+    const standaloneExternalSources = [];
+    for (const src of externalSources) {
+      if (!src?.source) continue;
+      const mergeIds = Array.isArray(src.mergeAgentIds) ? src.mergeAgentIds : [];
+      const targetAgentId = mergeIds.find((id) => cliAgentIds.has(id));
+      const loadedMap = extItemsBySource.get(src.source);
+      const loadedConvs = loadedMap ? Array.from(loadedMap.values()) : [];
+      if (targetAgentId) {
+        const bucket = mergedExternalByAgentId.get(targetAgentId) || {
+          sources: [],
+          captureKeys: [],
+          conversations: [],
+          totalExternalCount: 0,
+          latestUpdatedAt: null,
+        };
+        bucket.sources.push(src.source);
+        if (src.captureKey) bucket.captureKeys.push(src.captureKey);
+        bucket.conversations.push(...loadedConvs);
+        bucket.totalExternalCount += Number(src.totalCount || loadedConvs.length);
+        if (src.updatedAt) {
+          const curT = bucket.latestUpdatedAt ? new Date(bucket.latestUpdatedAt).getTime() : 0;
+          const nextT = new Date(src.updatedAt).getTime() || 0;
+          if (nextT > curT) bucket.latestUpdatedAt = src.updatedAt;
+        }
+        mergedExternalByAgentId.set(targetAgentId, bucket);
+      } else {
+        standaloneExternalSources.push(src);
+      }
+    }
+
     const agentRows = allAgents.map((agent) => {
       const isWeb = isWebAgent(agent);
       if (isWeb) {
         const conversations = sourceData[agent.id] || [];
-        const matchCount = activeSearch
-          ? conversations.filter((c) => matchConversation(c, activeSearch)).length
-          : null;
         return {
           agent,
           isWeb: true,
           isGroup: false,
+          isExternal: false,
+          externalSources: [],
+          externalCaptureKeys: [],
           kind: "web",
           authorized: !disabledIds.includes(agent.id),
           conversations,
           count: conversations.length,
-          matchCount,
           updatedAt: latestConversationTime(conversations),
         };
       }
 
-      // 本地 CLI / 原生 Agent：从 sessions 与后端 Seed 索引合并匹配该 agent 的会话
       const agentSessions = (sessions || []).filter(
         (s) => (s.type === "direct" && s.agentId === agent.id) || s.id === agent.id
       );
@@ -332,32 +624,82 @@ export function SeedPage() {
         }
       }
 
+      const nativeCount = convMap.size;
+      const mergedExt = mergedExternalByAgentId.get(agent.id);
+      const externalCaptureKeys = mergedExt ? mergedExt.captureKeys : [];
+      const extSourceIds = mergedExt ? mergedExt.sources : [];
+      if (mergedExt) {
+        for (const extConv of mergedExt.conversations) {
+          const mapKey = `${extConv.captureKey}:${extConv.convId}`;
+          if (!convMap.has(mapKey)) {
+            convMap.set(mapKey, extConv);
+          }
+        }
+      }
+
       const conversations = Array.from(convMap.values()).sort((a, b) => {
         const tA = new Date(a.updatedAt).getTime() || 0;
         const tB = new Date(b.updatedAt).getTime() || 0;
         return tB - tA;
       });
 
-      const roomKeys = [agent.id, ...conversations.map((c) => c.convId)];
+      const nativeConvIds = conversations.filter((c) => !c.isExternal).map((c) => c.convId);
+      const roomKeys = [agent.id, ...externalCaptureKeys, ...nativeConvIds];
       const authorized = !roomKeys.some((k) => excludedRoomIds.includes(k));
-      const matchCount = activeSearch
-        ? conversations.filter((c) => matchConversation(c, activeSearch)).length
-        : null;
+      const latestNative = latestConversationTime(conversations);
+      const latestAt =
+        mergedExt?.latestUpdatedAt &&
+        (!latestNative || new Date(mergedExt.latestUpdatedAt).getTime() > new Date(latestNative).getTime())
+          ? mergedExt.latestUpdatedAt
+          : latestNative;
 
       return {
         agent,
         isWeb: false,
         isGroup: false,
+        isExternal: false,
+        hasMergedExternal: externalCaptureKeys.length > 0,
+        externalSources: extSourceIds,
+        externalCaptureKeys,
         kind: "cli",
         authorized,
         conversations,
-        count: conversations.length,
-        matchCount,
-        updatedAt: latestConversationTime(conversations),
+        count: nativeCount + Number(mergedExt?.totalExternalCount || 0),
+        updatedAt: latestAt,
       };
     });
 
-    // 站内群聊房间（type === "group" 或后端 Seed 中标记为 group 的房间）
+    const standaloneExternalRows = standaloneExternalSources.map((src) => {
+      const loadedMap = extItemsBySource.get(src.source);
+      const conversations = loadedMap
+        ? Array.from(loadedMap.values()).sort((a, b) => {
+            const tA = new Date(a.updatedAt).getTime() || 0;
+            const tB = new Date(b.updatedAt).getTime() || 0;
+            return tB - tA;
+          })
+        : [];
+      const capKey = src.captureKey || `${EXTERNAL_CAPTURE_PREFIX}${src.source}`;
+      const authorized = !excludedRoomIds.includes(capKey) && !excludedRoomIds.includes(src.source);
+      return {
+        agent: {
+          id: capKey,
+          name: src.label || src.source,
+          type: "external",
+          externalSource: src.source,
+        },
+        isWeb: false,
+        isGroup: false,
+        isExternal: true,
+        externalSources: [src.source],
+        externalCaptureKeys: [capKey],
+        kind: "cli",
+        authorized,
+        conversations,
+        count: Number(src.totalCount || conversations.length),
+        updatedAt: src.updatedAt || latestConversationTime(conversations),
+      };
+    });
+
     const groupConvMap = new Map();
     const directIds = new Set(
       (sessions || [])
@@ -366,12 +708,12 @@ export function SeedPage() {
     );
     for (const s of (sessions || []).filter((item) => item.type === "group")) {
       const seedRec = seedState[seedLookupKey(EDEN_ROOM_CAPTURE_KEY, s.id)];
-      groupConvMap.set(s.id, buildSessionConversation(s, seedRec, "站内群聊"));
+      groupConvMap.set(s.id, buildSessionConversation(s, seedRec, "群聊"));
     }
     for (const rec of edenSeedRecords) {
       const isDirect = rec?.metadata?.roomType === "direct" || directIds.has(rec.conversationId);
       if (!isDirect && !groupConvMap.has(rec.conversationId)) {
-        groupConvMap.set(rec.conversationId, buildSessionConversation(null, rec, "站内群聊"));
+        groupConvMap.set(rec.conversationId, buildSessionConversation(null, rec, "群聊"));
       }
     }
     const groupConversations = Array.from(groupConvMap.values()).sort((a, b) => {
@@ -379,124 +721,319 @@ export function SeedPage() {
       const tB = new Date(b.updatedAt).getTime() || 0;
       return tB - tA;
     });
-    const groupMatchCount = activeSearch
-      ? groupConversations.filter((c) => matchConversation(c, activeSearch)).length
-      : null;
     const groupRow = {
-      agent: { id: GROUP_SOURCE_ID, name: "站内群聊", type: "group" },
+      agent: { id: GROUP_SOURCE_ID, name: "群聊", type: "group" },
       isWeb: false,
       isGroup: true,
+      isExternal: false,
+      externalSources: [],
+      externalCaptureKeys: [],
       kind: "group",
       authorized: ![GROUP_SOURCE_ID, ...groupConversations.map((c) => c.convId)].some((k) =>
         excludedRoomIds.includes(k)
       ),
       conversations: groupConversations,
       count: groupConversations.length,
-      matchCount: groupMatchCount,
       updatedAt: latestConversationTime(groupConversations),
     };
 
-    return [groupRow, ...agentRows];
+    const combined = [groupRow, ...standaloneExternalRows, ...agentRows];
+    return combined.sort((a, b) => {
+      if ((b.count > 0) !== (a.count > 0)) return b.count > 0 ? 1 : -1;
+      const tA = new Date(a.updatedAt || 0).getTime() || 0;
+      const tB = new Date(b.updatedAt || 0).getTime() || 0;
+      return tB - tA;
+    });
   }, [
     allAgents,
+    cliAgents,
     disabledIds,
     buildSessionConversation,
     excludedRoomIds,
+    externalFeedState.items,
+    externalPagesBySource,
+    externalSources,
+    mapExternalRaw,
     nativeMessagesMap,
     seedState,
     sessions,
     sourceData,
     storeMessages,
-    submittedQuery,
   ]);
 
-  // 全局搜索结果：跨越 Web AI、本地 CLI 与站内群聊的全部聊天记录
-  const globalSearchResults = React.useMemo(() => {
+  const selectedSourceRow = React.useMemo(
+    () => (selectedAgentId === "all" ? null : allSourceRows.find((r) => r.agent.id === selectedAgentId) || null),
+    [allSourceRows, selectedAgentId]
+  );
+
+  // 选中某个带外部来源的 AI 时，按需加载它的专属首页（确保 Cursor / DeepSeek / Hermes 等任意来源都能立刻展示）
+  React.useEffect(() => {
+    if (!selectedSourceRow || !selectedSourceRow.externalSources?.length) return;
+    for (const sid of selectedSourceRow.externalSources) {
+      if (!externalPagesBySource[sid]) {
+        fetchExternalSourcePage(sid, { offset: 0, append: false });
+      }
+    }
+  }, [selectedSourceRow, externalPagesBySource, fetchExternalSourcePage]);
+
+  // 搜索词或选中 AI 变化时，向后端发起全库外部对话搜索
+  const activeSearchExternalSourceKey = React.useMemo(() => {
+    if (selectedSourceRow) {
+      return (selectedSourceRow.externalSources || []).join(",");
+    }
+    return "";
+  }, [selectedSourceRow]);
+
+  React.useEffect(() => {
     const q = submittedQuery.trim();
-    if (!q) return [];
-    const results = [];
+    if (!q) {
+      setExternalSearchState({
+        query: "",
+        sourceKey: "",
+        items: [],
+        total: 0,
+        hasMore: false,
+        sourceCounts: {},
+        loading: false,
+      });
+      return;
+    }
+    // 选了纯网页 AI 或群聊时无需搜外部客户端
+    if (selectedSourceRow && selectedSourceRow.externalSources.length === 0) {
+      setExternalSearchState({
+        query: q,
+        sourceKey: "",
+        items: [],
+        total: 0,
+        hasMore: false,
+        sourceCounts: {},
+        loading: false,
+      });
+      return;
+    }
+    fetchExternalSearchPage(q, {
+      sourceKey: activeSearchExternalSourceKey,
+      offset: 0,
+      append: false,
+    });
+  }, [submittedQuery, activeSearchExternalSourceKey, selectedSourceRow, fetchExternalSearchPage]);
+
+  // 建立 externalSource -> row 映射，用于把后端搜索命中的外部对话挂回对应的来源展示
+  const rowByExternalSource = React.useMemo(() => {
+    const map = new Map();
     for (const row of allSourceRows) {
-      for (const conv of row.conversations) {
-        if (matchConversation(conv, q)) {
-          results.push({
-            ...conv,
-            agent: row.agent,
-            isWeb: row.isWeb,
-          });
+      for (const sid of row.externalSources || []) {
+        map.set(sid, row);
+      }
+    }
+    return map;
+  }, [allSourceRows]);
+
+  // 扁平化全源对话流（融合普通浏览与后端全库搜索结果）
+  const allConversations = React.useMemo(() => {
+    const q = submittedQuery.trim();
+    const seen = new Set();
+    const list = [];
+
+    const addItem = (row, conv) => {
+      const seedRec = seedRecordFor(row.agent, conv);
+      const item = {
+        ...conv,
+        agent: row.agent,
+        isWeb: row.isWeb,
+        isGroup: row.isGroup,
+        kind: row.kind,
+        authorized: row.authorized,
+        seedRecord: seedRec,
+        seedTone: seedProgress(seedRec)?.tone || null,
+      };
+      item.uniqueKey = conversationUniqueKey(item);
+      if (seen.has(item.uniqueKey)) return;
+      seen.add(item.uniqueKey);
+      list.push(item);
+    };
+
+    if (q) {
+      // 1. 本地 / 网页 / 群聊（非外部）前端精确检索
+      for (const row of allSourceRows) {
+        for (const conv of row.conversations) {
+          if (!conv.isExternal && matchConversation({ ...conv, agent: row.agent }, q)) {
+            addItem(row, conv);
+          }
+        }
+      }
+      // 2. 后端全库命中的外部对话
+      for (const raw of externalSearchState.items) {
+        const row = rowByExternalSource.get(raw.source) || {
+          agent: {
+            id: raw.captureKey || `${EXTERNAL_CAPTURE_PREFIX}${raw.source}`,
+            name: raw.sourceLabel || raw.source,
+            type: "external",
+            externalSource: raw.source,
+          },
+          isWeb: false,
+          isGroup: false,
+          kind: "cli",
+          authorized: true,
+        };
+        addItem(row, mapExternalRaw(raw));
+      }
+    } else {
+      for (const row of allSourceRows) {
+        for (const conv of row.conversations) {
+          addItem(row, conv);
         }
       }
     }
-    results.sort((a, b) => {
+
+    list.sort((a, b) => {
       const tA = new Date(a.updatedAt).getTime() || 0;
       const tB = new Date(b.updatedAt).getTime() || 0;
       return tB - tA;
     });
-    return results;
-  }, [allSourceRows, submittedQuery]);
+    return list;
+  }, [
+    allSourceRows,
+    externalSearchState.items,
+    mapExternalRaw,
+    rowByExternalSource,
+    seedRecordFor,
+    submittedQuery,
+  ]);
 
-  // 根据当前选择的 Tab 与搜索关键词进行过滤：搜索状态下仅展示有命中结果的来源
-  const filteredSourceRows = React.useMemo(() => {
-    let rows = allSourceRows;
-    if (submittedQuery.trim()) {
-      rows = rows.filter((r) => (r.matchCount || 0) > 0);
-    }
-    if (filterTab === "web") return rows.filter((r) => r.kind === "web");
-    if (filterTab === "cli") return rows.filter((r) => r.kind === "cli");
-    if (filterTab === "group") return rows.filter((r) => r.kind === "group");
-    return rows;
-  }, [allSourceRows, filterTab, submittedQuery]);
+  // 多维筛选后的对话列表
+  const filteredConversations = React.useMemo(() => {
+    const minTimestamp = getMinTimestampForRange(timeRange);
+
+    return allConversations.filter((item) => {
+      if (sourceKind !== "all" && item.kind !== sourceKind) return false;
+      if (selectedAgentId !== "all" && item.agent?.id !== selectedAgentId) return false;
+      if (minTimestamp !== null) {
+        const ts = new Date(item.updatedAt).getTime();
+        if (!Number.isFinite(ts) || ts < minTimestamp) return false;
+      }
+      if (statusFilter !== "all" && item.seedTone !== statusFilter) return false;
+      return true;
+    });
+  }, [allConversations, sourceKind, selectedAgentId, timeRange, statusFilter]);
 
   React.useEffect(() => {
-    if (filteredSourceRows.length === 0) {
-      setSelectedAgentId(null);
+    setVisibleConvLimit(60);
+  }, [sourceKind, selectedAgentId, timeRange, statusFilter, submittedQuery]);
+
+  // 判断后端是否还有更多可加载的外部对话
+  const remoteHasMore = React.useMemo(() => {
+    const q = submittedQuery.trim();
+    if (q) return externalSearchState.hasMore;
+    if (sourceKind === "web" || sourceKind === "group") return false;
+    if (selectedSourceRow) {
+      return (selectedSourceRow.externalSources || []).some(
+        (sid) => externalPagesBySource[sid]?.hasMore
+      );
+    }
+    return externalFeedState.hasMore;
+  }, [
+    submittedQuery,
+    externalSearchState.hasMore,
+    sourceKind,
+    selectedSourceRow,
+    externalPagesBySource,
+    externalFeedState.hasMore,
+  ]);
+
+  const remoteLoadingMore = React.useMemo(() => {
+    const q = submittedQuery.trim();
+    if (q) return externalSearchState.loading;
+    if (selectedSourceRow) {
+      return (selectedSourceRow.externalSources || []).some(
+        (sid) => externalPagesBySource[sid]?.loading
+      );
+    }
+    return externalFeedState.loading;
+  }, [
+    submittedQuery,
+    externalSearchState.loading,
+    selectedSourceRow,
+    externalPagesBySource,
+    externalFeedState.loading,
+  ]);
+
+  const handleLoadMore = React.useCallback(() => {
+    setVisibleConvLimit((n) => n + EXTERNAL_PAGE_SIZE);
+    const q = submittedQuery.trim();
+    if (q) {
+      if (externalSearchState.hasMore && !externalSearchState.loading) {
+        fetchExternalSearchPage(q, {
+          sourceKey: activeSearchExternalSourceKey,
+          offset: externalSearchState.items.length,
+          append: true,
+        });
+      }
       return;
     }
-    const stillExists = filteredSourceRows.some((row) => row.agent.id === selectedAgentId);
-    if (stillExists) return;
-    const preferred = filteredSourceRows.find((row) => row.authorized && row.count > 0) || filteredSourceRows[0];
-    setSelectedAgentId(preferred.agent.id);
-  }, [filteredSourceRows, selectedAgentId]);
+    if (selectedSourceRow && selectedSourceRow.externalSources?.length) {
+      for (const sid of selectedSourceRow.externalSources) {
+        const st = externalPagesBySource[sid];
+        if (st?.hasMore && !st.loading) {
+          fetchExternalSourcePage(sid, { offset: st.items.length, append: true });
+        }
+      }
+      return;
+    }
+    if (externalFeedState.hasMore && !externalFeedState.loading) {
+      fetchExternalFeedPage({ offset: externalFeedState.items.length, append: true });
+    }
+  }, [
+    submittedQuery,
+    externalSearchState,
+    activeSearchExternalSourceKey,
+    fetchExternalSearchPage,
+    selectedSourceRow,
+    externalPagesBySource,
+    fetchExternalSourcePage,
+    externalFeedState,
+    fetchExternalFeedPage,
+  ]);
 
-  const selectedRow =
-    filteredSourceRows.find((row) => row.agent.id === selectedAgentId) || filteredSourceRows[0] || null;
-  const selectedConversations = selectedRow?.conversations || [];
+  // Tree 里「来源」链接指回这里（/seed?conversation=<pk>）
+  const [searchParams, setSearchParams] = useSearchParams();
+  const conversationParam = searchParams.get("conversation");
+  React.useEffect(() => {
+    if (!conversationParam || !Object.keys(seedState).length || allConversations.length === 0) return;
+    const record = Object.values(seedState).find((item) => item.id === conversationParam);
+    if (!record) return;
+    const matched = allConversations.find((item) => {
+      if (item.convId !== record.conversationId) return false;
+      if (record.captureKey === EDEN_ROOM_CAPTURE_KEY) return !item.isWeb && !item.isExternal;
+      if (String(record.captureKey || "").startsWith(EXTERNAL_CAPTURE_PREFIX)) {
+        return item.captureKey === record.captureKey;
+      }
+      return item.isWeb && captureKeyForAgent(item.agent?.id) === record.captureKey;
+    });
+    if (matched) {
+      setActiveConvKey(matched.uniqueKey);
+      setDetailOpen(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete("conversation");
+      setSearchParams(next, { replace: true });
+    }
+  }, [conversationParam, seedState, allConversations, searchParams, setSearchParams]);
 
   const selectedConversation = React.useMemo(() => {
-    if (submittedQuery.trim()) {
-      if (selectedConversationId) {
-        const match = globalSearchResults.find((c) => c.convId === selectedConversationId);
-        if (match) return match;
-      }
-      return globalSearchResults[0] || null;
-    }
+    if (!activeConvKey) return null;
+    return (
+      filteredConversations.find((c) => c.uniqueKey === activeConvKey) ||
+      allConversations.find((c) => c.uniqueKey === activeConvKey) ||
+      null
+    );
+  }, [activeConvKey, filteredConversations, allConversations]);
 
-    if (selectedConversationId) {
-      const match = selectedConversations.find((c) => c.convId === selectedConversationId);
-      if (match) return match;
-    }
-    // 优先选取首个有消息的会话作为默认项
-    const firstWithMsg = selectedConversations.find((c) => Array.isArray(c.messages) && c.messages.length > 0);
-    return firstWithMsg || selectedConversations[0] || null;
-  }, [globalSearchResults, selectedConversationId, selectedConversations, submittedQuery]);
+  const activeConvIndex = React.useMemo(() => {
+    if (!activeConvKey) return -1;
+    return filteredConversations.findIndex((c) => c.uniqueKey === activeConvKey);
+  }, [activeConvKey, filteredConversations]);
 
-  const activeAgent = React.useMemo(() => {
-    if (submittedQuery.trim() && selectedConversation?.agent) {
-      return selectedConversation.agent;
-    }
-    return selectedRow?.agent || null;
-  }, [selectedConversation, selectedRow, submittedQuery]);
-
-  React.useEffect(() => {
-    if (!selectedConversation) {
-      setSelectedConversationId(null);
-      return;
-    }
-    if (selectedConversation.convId !== selectedConversationId) {
-      setSelectedConversationId(selectedConversation.convId);
-    }
-  }, [selectedConversation, selectedConversationId]);
-
-  // 批量预热并加载所有本地会话的历史消息，确保全局搜索能覆盖所有本地会话的多轮记录
+  // 批量预热本地会话消息，确保全局搜索覆盖多轮内容
   React.useEffect(() => {
     if (!sessions || sessions.length === 0) return;
     const sessionIds = sessions.map((s) => s.id).filter(Boolean);
@@ -526,31 +1063,23 @@ export function SeedPage() {
           return changed ? next : prev;
         });
       })
-      .catch((err) => {
-        console.warn("[Seed] Failed to preload local sessions from IndexedDB:", err);
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, [sessions]);
 
-  // 异步按需加载选中的本地会话完整历史：双通道（WebSocket 请求后端持久库 + IndexedDB 缓存兜底）
+  // 详情弹窗打开时，按需加载选中本地会话完整历史
   React.useEffect(() => {
-    if (!selectedConversationId) return;
-    const isNative = selectedConversation?.isNativeSession;
-    if (!isNative) return;
-
-    // 1. 发起 WebSocket 请求向 Eden 后端获取权威历史消息
+    if (!detailOpen || !selectedConversation?.isNativeSession || !selectedConversation?.convId) return;
+    const convId = selectedConversation.convId;
     try {
-      wsClient.getMessageHistory(selectedConversationId);
-    } catch (err) {
-      console.warn("[Seed] wsClient.getMessageHistory failed:", err);
-    }
-
-    // 2. 本地缓存读取兜底
-    if (!nativeMessagesMap[selectedConversationId]) {
+      wsClient.getMessageHistory(convId);
+    } catch {}
+    if (!nativeMessagesMap[convId]) {
       let cancelled = false;
-      sessionHistoryDB.getMessages(selectedConversationId, { limit: 300 })
+      sessionHistoryDB
+        .getMessages(convId, { limit: 300 })
         .then((msgs) => {
           if (cancelled || !Array.isArray(msgs) || msgs.length === 0) return;
           const mapped = msgs.map((m) => ({
@@ -562,20 +1091,60 @@ export function SeedPage() {
             toolResults: m.toolResults,
             reasoning: m.reasoning,
           }));
-          setNativeMessagesMap((prev) => ({ ...prev, [selectedConversationId]: mapped }));
+          setNativeMessagesMap((prev) => ({ ...prev, [convId]: mapped }));
         })
-        .catch((err) => {
-          console.warn("[Seed] Failed to load cached session messages:", err);
-        });
+        .catch(() => {});
       return () => {
         cancelled = true;
       };
     }
-  }, [selectedConversationId, selectedConversation?.isNativeSession, nativeMessagesMap]);
+  }, [detailOpen, selectedConversation?.convId, selectedConversation?.isNativeSession, nativeMessagesMap]);
 
-  // 完整解析当前选中的会话：实时响应 storeMessages 与 nativeMessagesMap
+  // 详情弹窗打开时，按需加载外部客户端对话完整历史
+  React.useEffect(() => {
+    if (
+      !detailOpen ||
+      !selectedConversation?.isExternal ||
+      !selectedConversation?.externalSource ||
+      !selectedConversation?.convId
+    ) {
+      return;
+    }
+    const cacheKey = externalMessageCacheKey(selectedConversation.externalSource, selectedConversation.convId);
+    if (Array.isArray(externalMessagesMap[cacheKey]) && externalMessagesMap[cacheKey].length > 0) {
+      return;
+    }
+    let cancelled = false;
+    setExternalDetailLoadingKey(cacheKey);
+    fetch(
+      `/api/seed/external/conversations/${encodeURIComponent(selectedConversation.externalSource)}/${encodeURIComponent(selectedConversation.convId)}`
+    )
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled || !data?.success || !Array.isArray(data.messages)) return;
+        setExternalMessagesMap((prev) => ({ ...prev, [cacheKey]: data.messages }));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) {
+          setExternalDetailLoadingKey((cur) => (cur === cacheKey ? null : cur));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [detailOpen, selectedConversation, externalMessagesMap]);
+
   const activeConversationWithDetails = React.useMemo(() => {
     if (!selectedConversation) return null;
+    if (selectedConversation.isExternal) {
+      const cacheKey = externalMessageCacheKey(selectedConversation.externalSource, selectedConversation.convId);
+      const cachedExt = externalMessagesMap[cacheKey];
+      if (Array.isArray(cachedExt) && cachedExt.length > 0) {
+        return { ...selectedConversation, messages: cachedExt };
+      }
+      return selectedConversation;
+    }
     if (selectedConversation.isNativeSession) {
       const sMsgs = storeMessages?.get(selectedConversation.convId);
       if (Array.isArray(sMsgs) && sMsgs.length > 0) {
@@ -593,7 +1162,10 @@ export function SeedPage() {
           })),
         };
       }
-      if (Array.isArray(nativeMessagesMap[selectedConversation.convId]) && nativeMessagesMap[selectedConversation.convId].length > 0) {
+      if (
+        Array.isArray(nativeMessagesMap[selectedConversation.convId]) &&
+        nativeMessagesMap[selectedConversation.convId].length > 0
+      ) {
         return {
           ...selectedConversation,
           messages: nativeMessagesMap[selectedConversation.convId],
@@ -601,11 +1173,11 @@ export function SeedPage() {
       }
     }
     return selectedConversation;
-  }, [selectedConversation, storeMessages, nativeMessagesMap]);
+  }, [selectedConversation, storeMessages, nativeMessagesMap, externalMessagesMap]);
 
-  // 若选中的站内/群聊会话还没有完整消息（如历史房间或重启前对话），直接从 Seed 后端补齐消息
+  // 补齐站内/群聊会话的后端 Seed 消息
   React.useEffect(() => {
-    if (!selectedConversation?.isNativeSession || !selectedConversation?.convId) return;
+    if (!detailOpen || !selectedConversation?.isNativeSession || !selectedConversation?.convId) return;
     const convId = selectedConversation.convId;
     const seedRec = seedState[seedLookupKey(EDEN_ROOM_CAPTURE_KEY, convId)];
     if (!seedRec?.id) return;
@@ -634,7 +1206,7 @@ export function SeedPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedConversation, seedState, activeConversationWithDetails?.messages?.length]);
+  }, [detailOpen, selectedConversation, seedState, activeConversationWithDetails?.messages?.length]);
 
   const handleSourceAuthorizedChange = React.useCallback(
     async (row, value) => {
@@ -645,8 +1217,15 @@ export function SeedPage() {
       }
       const targetIds = new Set([
         row.isGroup ? GROUP_SOURCE_ID : row.agent.id,
-        ...(row.conversations || []).map((c) => c.convId).filter(Boolean),
+        ...(row.externalCaptureKeys || []),
+        ...(row.conversations || [])
+          .filter((c) => !c.isExternal)
+          .map((c) => c.convId)
+          .filter(Boolean),
       ]);
+      if (row.agent?.externalSource) {
+        targetIds.add(row.agent.externalSource);
+      }
       const nextExcluded = value
         ? excludedRoomIds.filter((id) => !targetIds.has(id))
         : Array.from(new Set([...excludedRoomIds, ...targetIds]));
@@ -657,22 +1236,27 @@ export function SeedPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ excluded_room_ids: nextExcluded }),
         });
-      } catch {
-        /* 保存失败不阻塞交互 */
-      }
+      } catch {}
     },
     [excludedRoomIds, setAuthorized]
   );
 
   const clearRecords = async (agent) => {
     if (!agent) return;
+    if (agent.type === "external") {
+      window.alert(`${agent.name} 的本地记录为只读扫描，不会删除原客户端历史。`);
+      return;
+    }
     if (isWebAgent(agent)) {
+      const confirmed = window.confirm(`确定清空 ${agent.name} 已采集的网页对话记录吗？`);
+      if (!confirmed) return;
       await capApi()?.clear?.(captureKeyForAgent(agent.id));
       setSourceData((current) => ({ ...current, [agent.id]: [] }));
-      setSelectedConversationId(null);
       refreshCollections();
     } else {
-      const confirmed = window.confirm(`确定清空与 ${agent.name} 的本地会话记录吗？`);
+      const confirmed = window.confirm(
+        `确定清空与 ${agent.name} 的会话记录吗？（原客户端本地历史文件不会被删除）`
+      );
       if (!confirmed) return;
       const agentSessions = (sessions || []).filter((s) =>
         agent.id === GROUP_SOURCE_ID
@@ -684,751 +1268,944 @@ export function SeedPage() {
         useEdenStore.getState().deleteSession?.(s.id);
       }
       setNativeMessagesMap({});
-      setSelectedConversationId(null);
     }
   };
 
-  const totalConversations = allSourceRows.reduce((sum, row) => sum + row.count, 0);
-  const webAuthorizedCount = allSourceRows.filter((row) => row.isWeb && row.authorized).length;
-  const cliCount = cliAgents.length;
-  const latestAt = latestConversationTime(allSourceRows.flatMap((row) => row.conversations));
+  const hasActiveFilters =
+    sourceKind !== "all" ||
+    selectedAgentId !== "all" ||
+    timeRange !== "all" ||
+    statusFilter !== "all" ||
+    Boolean(submittedQuery.trim());
 
-  const tabCounts = React.useMemo(() => {
-    const isSearching = Boolean(submittedQuery.trim());
-    const baseRows = isSearching ? allSourceRows.filter((r) => (r.matchCount || 0) > 0) : allSourceRows;
-    return {
-      all: baseRows.length,
-      web: baseRows.filter((r) => r.kind === "web").length,
-      cli: baseRows.filter((r) => r.kind === "cli").length,
-      group: baseRows.filter((r) => r.kind === "group").length,
-    };
-  }, [allSourceRows, submittedQuery]);
+  const resetAllFilters = () => {
+    setSourceKind("all");
+    setSelectedAgentId("all");
+    setTimeRange("all");
+    setStatusFilter("all");
+    setQuery("");
+    setSubmittedQuery("");
+  };
 
-  const sourcePanelDetail = React.useMemo(() => {
-    const isSearching = Boolean(submittedQuery.trim());
-    if (isSearching) {
-      const matchRows = allSourceRows.filter((r) => (r.matchCount || 0) > 0);
-      const totalMatches = matchRows.reduce((sum, r) => sum + (r.matchCount || 0), 0);
-      return `${matchRows.length} 个命中来源 · ${totalMatches} 条结果`;
-    }
-    return `${allSourceRows.length} 个来源 · ${totalConversations} 对话`;
-  }, [allSourceRows, submittedQuery, totalConversations]);
+  // 真实总对话数（来自各来源 totalCount 汇总）
+  const totalConversations = React.useMemo(
+    () => allSourceRows.reduce((sum, row) => sum + (row.count || 0), 0),
+    [allSourceRows]
+  );
+  const authorizedSourcesCount = allSourceRows.filter((r) => r.authorized).length;
+  const activeTimeLabel = TIME_RANGE_OPTIONS.find((t) => t.key === timeRange)?.label || "全部时间";
+  const activeStatusLabel = STATUS_FILTER_OPTIONS.find((s) => s.key === statusFilter)?.label || "全部状态";
+
+  const showLoadMore = filteredConversations.length > visibleConvLimit || remoteHasMore;
 
   return (
     <div className="h-full w-full flex flex-col bg-background overflow-hidden">
+      {/* 移动端固定顶栏 */}
       <MobilePageHeader
-        title={detailOpen ? "会话详情" : "Seed"}
-        onBack={detailOpen ? () => setDetailOpen(false) : () => navigate("/mine")}
-        backLabel={detailOpen ? "返回对话列表" : "返回"}
+        title="Seed"
+        onBack={() => navigate("/mine")}
+        backLabel="返回"
         className="fixed inset-x-0 top-0 z-[80] h-12 px-3 lg:hidden"
         titleClassName="text-[18px]"
         right={
-          !detailOpen ? (
-            <div className="flex items-center gap-0.5">
-              <MobileSearchButton
-                active={mobileSearchOpen || !!query}
-                onClick={() => setMobileSearchOpen((open) => !open)}
-                label={mobileSearchOpen ? "收起搜索" : "搜索对话"}
-              />
-              <MobileIconButton
-                icon={ShieldCheck}
-                active={captureSettingsOpen}
-                onClick={() => setCaptureSettingsOpen(true)}
-                label="采集设置"
-              />
-            </div>
-          ) : null
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                refreshExternalHistories(true);
+                refreshSeedState();
+              }}
+              disabled={externalLoading}
+              className="h-8 w-8 rounded-lg text-muted-foreground"
+              aria-label="重新扫描"
+            >
+              <RefreshCw size={15} className={externalLoading ? "animate-spin" : ""} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setCaptureSettingsOpen(true)}
+              className="h-8 w-8 rounded-lg text-muted-foreground"
+              aria-label="采集与来源管理"
+            >
+              <SlidersHorizontal size={15} />
+            </Button>
+          </div>
         }
       />
       <div className="h-12 shrink-0 lg:hidden" aria-hidden="true" />
+
+      {/* 桌面端顶栏：紧凑合并标题、隐私标识与全局采集控制 */}
       <MobilePageHeader
         title="Seed"
         onBack={() => navigate("/mine")}
         className="hidden h-14 shrink-0 px-4 lg:flex"
+        right={
+          <div className="flex items-center gap-2.5">
+            <span
+              className="hidden xl:inline-flex items-center gap-1.5 rounded-full bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground"
+              title="采集内容仅保存在本机；开启 Tree 沉淀后，被沉淀的内容会发送给你配置的模型服务"
+            >
+              <ShieldCheck size={12} className="text-primary shrink-0" />
+              仅存本机 · {allSourceRows.length} 个来源 · {totalConversations} 条对话
+            </span>
+            {!nativeAvailable && (
+              <span className="hidden xl:inline-flex items-center gap-1 text-xs text-destructive">
+                <AlertTriangle size={12} /> 需桌面端
+              </span>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                refreshExternalHistories(true);
+                refreshSeedState();
+              }}
+              disabled={externalLoading}
+              className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+              title="重新扫描本机对话"
+              aria-label="重新扫描本机对话"
+            >
+              <RefreshCw size={14} className={externalLoading ? "animate-spin" : ""} />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCaptureSettingsOpen(true)}
+              className="h-8 gap-1.5 rounded-lg border-border/60 bg-card/60 px-2.5 text-xs font-medium text-foreground/90 hover:bg-muted/50"
+            >
+              <SlidersHorizontal size={13} className="text-muted-foreground" />
+              <span>来源管理</span>
+              <span className="rounded bg-muted/80 px-1 py-0.2 text-[10px] text-muted-foreground">
+                {authorizedSourcesCount}/{allSourceRows.length}
+              </span>
+            </Button>
+            <div className="h-4 w-px bg-border/60" aria-hidden="true" />
+            <label
+              className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground/85 select-none"
+              title="开启或暂停网页 AI 对话自动采集"
+            >
+              <span className="text-muted-foreground">{enabled ? "网页采集" : "采集暂停"}</span>
+              <Switch checked={enabled} onCheckedChange={setEnabled} className="scale-[0.88]" aria-label="网页采集总开关" />
+            </label>
+          </div>
+        }
       />
 
-      {!detailOpen && mobileSearchOpen ? (
-        <div className="flex items-center gap-2 shrink-0 border-b border-border/40 bg-background px-3 py-2 lg:hidden">
-          <div className="relative flex-1 flex items-center">
-            <Search size={14} className="absolute left-2.5 text-muted-foreground pointer-events-none" />
-            <input
-              type="text"
-              value={query}
-              onCompositionStart={() => {
-                isComposingRef.current = true;
-              }}
-              onCompositionEnd={(e) => {
-                isComposingRef.current = false;
-                const val = e.target.value;
-                setQuery(val);
-                setSubmittedQuery(val.trim());
-              }}
-              onChange={(e) => {
-                const val = e.target.value;
-                setQuery(val);
-                if (!val.trim()) setSubmittedQuery("");
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  if (isComposingRef.current) return;
-                  e.preventDefault();
-                  setSubmittedQuery(query.trim());
-                } else if (e.key === "Escape") {
-                  setQuery("");
-                  setSubmittedQuery("");
-                }
-              }}
-              placeholder="搜索全部聊天记录 (输入即搜)..."
-              className="h-9 w-full rounded-md border border-border/60 bg-card pl-8 pr-16 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none"
-              autoFocus
-            />
-            <div className="absolute right-1.5 flex items-center gap-1">
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    setSubmittedQuery("");
+      {/* 主体内容区：顶部筛选条 + 下方小卡片网格 */}
+      <div className="min-h-0 flex-1 flex flex-col overflow-hidden">
+        <div className="mx-auto flex h-full w-full max-w-[1680px] min-h-0 flex-col px-3 pb-3 pt-3 lg:px-5 lg:pb-5 lg:pt-3.5">
+          {/* 顶部统一筛选工具栏 */}
+          <div className="shrink-0 rounded-xl border border-border/50 bg-card/70 p-2.5 backdrop-blur-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* 搜索框 */}
+              <div className="relative flex min-w-[200px] flex-1 items-center sm:max-w-sm lg:max-w-md">
+                <Search size={14} className="pointer-events-none absolute left-3 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={query}
+                  onCompositionStart={() => {
+                    isComposingRef.current = true;
                   }}
-                  className="p-1 text-muted-foreground hover:text-foreground"
-                  aria-label="清空搜索"
-                  title="清空"
-                >
-                  <X size={13} />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setSubmittedQuery(query.trim())}
-                disabled={!query.trim()}
-                className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
-                  query.trim() ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground/50"
-                }`}
-                title="立即搜索"
-              >
-                搜索
-              </button>
+                  onCompositionEnd={(e) => {
+                    isComposingRef.current = false;
+                    const val = e.target.value;
+                    setQuery(val);
+                    setSubmittedQuery(val.trim());
+                  }}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setQuery(val);
+                    if (!val.trim()) setSubmittedQuery("");
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      if (isComposingRef.current) return;
+                      e.preventDefault();
+                      setSubmittedQuery(query.trim());
+                    } else if (e.key === "Escape") {
+                      setQuery("");
+                      setSubmittedQuery("");
+                    }
+                  }}
+                  placeholder="搜索对话标题、内容或关键词..."
+                  className="h-9 w-full rounded-lg border border-border/60 bg-background/70 pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground/70 transition-all focus:border-primary/50 focus:bg-background focus:outline-none focus:ring-1 focus:ring-primary/30"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("");
+                      setSubmittedQuery("");
+                    }}
+                    className="absolute right-2 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    aria-label="清空搜索"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+
+              {/* 筛选控件组 */}
+              <div className="flex flex-wrap items-center gap-2">
+                {/* 1. AI 来源筛选（独立 Popover，搜索框不丢焦点） */}
+                <SourceFilterPopover
+                  rows={allSourceRows}
+                  selectedAgentId={selectedAgentId}
+                  selectedRow={selectedSourceRow}
+                  sourceKind={sourceKind}
+                  onSelectAgent={(id) => {
+                    setSelectedAgentId(id);
+                    if (id !== "all") setSourceKind("all");
+                  }}
+                  onSelectKind={(kind) => {
+                    setSourceKind(kind);
+                    setSelectedAgentId("all");
+                  }}
+                />
+
+                {/* 2. 时间范围筛选 */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors focus:outline-none ${
+                        timeRange !== "all"
+                          ? "border-primary/45 bg-primary/10 text-primary"
+                          : "border-border/60 bg-background/70 text-foreground/85 hover:bg-muted/50"
+                      }`}
+                    >
+                      <Calendar size={13} className={timeRange !== "all" ? "text-primary" : "text-muted-foreground"} />
+                      <span>{activeTimeLabel}</span>
+                      <ChevronDown size={13} className="opacity-60" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-40 p-1">
+                    {TIME_RANGE_OPTIONS.map((opt) => (
+                      <DropdownMenuItem
+                        key={opt.key}
+                        onClick={() => setTimeRange(opt.key)}
+                        className="flex cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-xs"
+                      >
+                        <span>{opt.label}</span>
+                        {timeRange === opt.key && <Check size={13} className="text-primary" />}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {/* 3. 沉淀状态筛选 */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors focus:outline-none ${
+                        statusFilter !== "all"
+                          ? "border-primary/45 bg-primary/10 text-primary"
+                          : "border-border/60 bg-background/70 text-foreground/85 hover:bg-muted/50"
+                      }`}
+                    >
+                      <Sparkles size={13} className={statusFilter !== "all" ? "text-primary" : "text-muted-foreground"} />
+                      <span>{activeStatusLabel}</span>
+                      <ChevronDown size={13} className="opacity-60" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-40 p-1">
+                    {STATUS_FILTER_OPTIONS.map((opt) => (
+                      <DropdownMenuItem
+                        key={opt.key}
+                        onClick={() => setStatusFilter(opt.key)}
+                        className="flex cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-xs"
+                      >
+                        <span>{opt.label}</span>
+                        {statusFilter === opt.key && <Check size={13} className="text-primary" />}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {/* 重置筛选 */}
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                    title="重置所有筛选条件"
+                  >
+                    <RotateCcw size={12} />
+                    <span>重置</span>
+                  </button>
+                )}
+              </div>
+
+              {/* 右侧实时结果计数 */}
+              <div className="ml-auto hidden items-center gap-2 text-xs text-muted-foreground md:flex">
+                {remoteLoadingMore && <Loader2 size={12} className="animate-spin text-primary" />}
+                <span>
+                  {submittedQuery.trim()
+                    ? `命中 ${Math.max(filteredConversations.length, externalSearchState.total)} 条`
+                    : selectedSourceRow
+                      ? `${selectedSourceRow.agent.name} · ${selectedSourceRow.count} 条`
+                      : hasActiveFilters
+                        ? `当前显示 ${filteredConversations.length} 条`
+                        : `共 ${totalConversations} 条对话`}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
-      ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
-        <main className="mx-auto w-full max-w-[1680px] px-0 py-0 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:px-4 lg:pb-4">
-          <section className="flex min-h-0 flex-1 flex-col bg-card lg:overflow-hidden lg:rounded-md lg:border lg:border-border/55">
-            <div className="hidden h-[68px] shrink-0 items-center justify-between gap-4 border-b border-border/45 px-4 lg:flex">
-              <div className="min-w-0 shrink">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="text-base font-medium">本地对话</h2>
-                  <span
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground/75"
-                    title="采集内容存在本机；开启 Tree 沉淀后，被沉淀的内容会发送给你配置的模型服务"
-                  >
-                    <ShieldCheck size={13} className="text-primary" /> 仅保存在本机 · 沉淀时除外
-                  </span>
-                  {!nativeAvailable && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-destructive">
-                      <AlertTriangle size={13} /> 网页端采集需在桌面端运行
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground truncate">
-                  全源上下文统一入口，Tree 仅从 Seed 增量蒸馏：汇聚第三方网页 AI、本地 CLI 与站内群聊/单聊
-                </p>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-3 xl:gap-4">
-                {/* 统一全源搜索框（融合模糊与具体搜索，回车触发） */}
-                <div className="flex items-center gap-2">
-                  <div className="relative flex items-center">
-                    <Search size={14} className="absolute left-2.5 text-muted-foreground pointer-events-none" />
-                    <input
-                      type="text"
-                      value={query}
-                      onCompositionStart={() => {
-                        isComposingRef.current = true;
-                      }}
-                      onCompositionEnd={(e) => {
-                        isComposingRef.current = false;
-                        const val = e.target.value;
-                        setQuery(val);
-                        setSubmittedQuery(val.trim());
-                      }}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setQuery(val);
-                        if (!val.trim()) setSubmittedQuery("");
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          if (isComposingRef.current) return;
-                          e.preventDefault();
-                          setSubmittedQuery(query.trim());
-                        } else if (e.key === "Escape") {
-                          setQuery("");
-                          setSubmittedQuery("");
-                        }
-                      }}
-                      placeholder="搜索全部聊天记录 (输入即搜)..."
-                      className="h-8 w-56 lg:w-72 xl:w-80 rounded-md border border-border/60 bg-muted/30 pl-8 pr-16 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:bg-background focus:outline-none focus:ring-1 focus:ring-primary/40 transition-all"
-                    />
-                    <div className="absolute right-1.5 flex items-center gap-1">
-                      {query && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setQuery("");
-                            setSubmittedQuery("");
-                          }}
-                          className="text-muted-foreground hover:text-foreground p-0.5"
-                          aria-label="清空搜索"
-                          title="清空"
-                        >
-                          <X size={12} />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setSubmittedQuery(query.trim())}
-                        disabled={!query.trim()}
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
-                          query.trim()
-                            ? "bg-primary/15 text-primary hover:bg-primary/25 cursor-pointer"
-                            : "bg-muted text-muted-foreground/40 cursor-default"
-                        }`}
-                        title="立即搜索"
-                      >
-                        搜索
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="h-5 w-px bg-border/60" aria-hidden="true" />
-                <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium shrink-0">
-                  <span>{enabled ? "网页采集开启" : "网页采集暂停"}</span>
-                  <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="对话采集总开关" />
-                </label>
-              </div>
-            </div>
-
-            <MobileSourcePicker
-              rows={filteredSourceRows}
-              filterTab={filterTab}
-              onFilterChange={setFilterTab}
-              counts={tabCounts}
-              selectedAgentId={selectedRow?.agent.id}
-              hidden={detailOpen}
-              onSelect={(agentId) => {
-                setSelectedAgentId(agentId);
-                setSelectedConversationId(null);
-                setDetailOpen(false);
-                setQuery("");
-              }}
-            />
-
-            <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[285px_minmax(0,1fr)] xl:grid-cols-[285px_368px_minmax(0,1fr)] 2xl:grid-cols-[300px_400px_minmax(0,1fr)]">
-            <aside className="hidden min-w-0 border-border/45 lg:flex lg:min-h-0 lg:flex-col lg:border-r">
-              <PanelTitle
-                title="AI 来源"
-                detail={sourcePanelDetail}
-              />
-
-              {/* 来源分类 Tab 过滤 */}
-              <div className="flex items-center gap-1 border-b border-border/40 bg-muted/20 px-3 py-1.5 shrink-0 overflow-x-auto [scrollbar-width:none]">
-                {[
-                  { key: "all", label: "全部", count: tabCounts.all },
-                  { key: "web", label: "网页 AI", count: tabCounts.web },
-                  { key: "cli", label: "本地 CLI", count: tabCounts.cli },
-                  { key: "group", label: "群聊", count: tabCounts.group },
-                ].map((tab) => (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setFilterTab(tab.key)}
-                    className={`flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors ${
-                      filterTab === tab.key
-                        ? "bg-background text-foreground shadow-xs font-medium"
-                        : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                    <span className="text-[10px] opacity-70">({tab.count})</span>
-                  </button>
-                ))}
-              </div>
-
-              {filteredSourceRows.length === 0 ? (
-                <div className="p-8 text-center text-xs text-muted-foreground">
-                  <Search size={18} className="mx-auto mb-2 text-muted-foreground/40" />
-                  <div className="font-semibold text-foreground/80">
-                    {submittedQuery.trim() ? "未检索到匹配的 AI 来源" : "暂无 AI 来源"}
-                  </div>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    {submittedQuery.trim()
-                      ? `所有来源中均无包含「${submittedQuery.trim()}」的聊天`
-                      : "当前分类下暂无已接入的对话来源"}
-                  </p>
+          {/* 下方：响应式多列小卡片网格 */}
+          <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-0.5 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-muted-foreground/20">
+            {filteredConversations.length === 0 ? (
+              remoteLoadingMore ? (
+                <div className="flex min-h-[280px] items-center justify-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 size={16} className="animate-spin" />
+                  <span>正在加载对话...</span>
                 </div>
               ) : (
-                <div className="max-h-none py-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:scrollbar-thin lg:scrollbar-track-transparent lg:scrollbar-thumb-muted-foreground/20">
-                  {filteredSourceRows.map((row) => (
-                    <SourceRow
-                      key={row.agent.id}
-                      row={row}
-                      enabled={enabled}
-                      selected={row.agent.id === selectedRow?.agent.id}
-                      onSelect={() => {
-                        setSelectedAgentId(row.agent.id);
-                        setSelectedConversationId(null);
-                        setDetailOpen(false);
-                        setQuery("");
+                <EmptyGridState
+                  hasActiveFilters={hasActiveFilters}
+                  searchQuery={submittedQuery.trim()}
+                  selectedSourceRow={selectedSourceRow}
+                  onReset={resetAllFilters}
+                />
+              )
+            ) : (
+              <>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                  {filteredConversations.slice(0, visibleConvLimit).map((item) => (
+                    <ConversationCard
+                      key={item.uniqueKey}
+                      item={item}
+                      searchQuery={submittedQuery.trim()}
+                      active={detailOpen && item.uniqueKey === activeConvKey}
+                      onClick={() => {
+                        setActiveConvKey(item.uniqueKey);
+                        setDetailOpen(true);
                       }}
-                      onAuthorizedChange={(value) => handleSourceAuthorizedChange(row, value)}
                     />
                   ))}
                 </div>
-              )}
-              {!enabled && (filterTab === "all" || filterTab === "web") && webAgents.length > 0 && (
-                <div className="m-3 rounded-lg bg-muted/45 px-3 py-2 text-xs leading-5 text-muted-foreground">
-                  网页 AI 需打开上方总开关后才能采集。
-                </div>
-              )}
-            </aside>
 
-            <div
-              className={`min-w-0 border-border/45 lg:min-h-0 lg:flex-1 lg:flex-col xl:border-r ${detailOpen ? "hidden xl:flex" : "block lg:flex"}`}
-            >
-              {submittedQuery.trim() ? (
-                <>
-                  <div className="border-b border-border/40 px-4 py-3 bg-muted/20">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold text-foreground">全源搜索结果</span>
-                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
-                            {globalSearchResults.length} 条命中
-                          </span>
-                        </div>
-                        <div className="mt-0.5 text-xs text-muted-foreground truncate">
-                          在所有聊天记录中检索「<span className="text-foreground font-medium">{submittedQuery.trim()}</span>」
-                        </div>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setQuery("");
-                          setSubmittedQuery("");
-                        }}
-                        className="h-7 text-xs text-muted-foreground hover:text-foreground shrink-0"
-                      >
-                        退出搜索
-                      </Button>
-                    </div>
+                {showLoadMore && (
+                  <div className="mt-4 flex justify-center pb-4">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={remoteLoadingMore}
+                      className="h-9 gap-2 rounded-lg border-border/60 bg-card/70 px-6 text-xs text-muted-foreground hover:text-foreground"
+                      onClick={handleLoadMore}
+                    >
+                      {remoteLoadingMore && <Loader2 size={13} className="animate-spin" />}
+                      <span>
+                        {remoteLoadingMore ? "加载中..." : "加载更多对话"}
+                      </span>
+                    </Button>
                   </div>
-
-                  <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:scrollbar-thin lg:scrollbar-track-transparent lg:scrollbar-thumb-muted-foreground/20">
-                    {globalSearchResults.length === 0 ? (
-                      <div className="p-8 text-center text-sm text-muted-foreground">
-                        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground mb-3">
-                          <Search size={18} />
-                        </div>
-                        <div className="font-semibold text-foreground">未检索到匹配的聊天</div>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          在全部 Web AI 与本地 CLI Agent 中均未找到包含「{submittedQuery.trim()}」的聊天记录。
-                        </p>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setQuery("");
-                            setSubmittedQuery("");
-                          }}
-                          className="mt-4 text-xs"
-                        >
-                          清除搜索条件
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="py-1">
-                        {globalSearchResults.map((conversation, index) => (
-                          <ConversationListItem
-                            key={`${conversation.agent?.id}_${conversation.convId || index}`}
-                            conversation={conversation}
-                            showAgentBadge={true}
-                            searchQuery={submittedQuery.trim()}
-                            active={conversation.convId === selectedConversation?.convId}
-                            onClick={() => {
-                              setSelectedAgentId(conversation.agent.id);
-                              setSelectedConversationId(conversation.convId);
-                              setDetailOpen(true);
-                            }}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </>
-              ) : selectedRow ? (
-                <>
-                  <div className="hidden border-b border-border/40 px-4 py-3 lg:block">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <AgentAvatar agent={selectedRow.agent} />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="truncate text-sm font-medium">{selectedRow.agent.name}</span>
-                            <span
-                              className={`rounded px-1.5 py-0.2 text-[10px] font-medium ${
-                                selectedRow.isWeb
-                                  ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
-                                  : selectedRow.isGroup
-                                    ? "bg-violet-500/10 text-violet-600 dark:text-violet-400"
-                                    : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                              }`}
-                            >
-                              {selectedRow.isWeb ? "网页 AI" : selectedRow.isGroup ? "群聊" : "本地 CLI"}
-                            </span>
-                          </div>
-                          <div className="mt-0.5 text-xs text-muted-foreground">
-                            <span className="lg:hidden">{selectedRow.count} 条对话</span>
-                            <span className="hidden lg:inline">
-                              {selectedRow.isWeb
-                                ? selectedRow.authorized ? "采集已授权" : "采集未授权"
-                                : selectedRow.authorized ? "已纳入 Seed" : "未纳入 Seed"} · {selectedRow.count} 条对话
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="hidden shrink-0 items-center gap-2 lg:flex">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => clearRecords(selectedRow.agent)}
-                          disabled={selectedRow.count === 0}
-                          className="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive"
-                          title="清空该来源"
-                          aria-label="清空该来源"
-                        >
-                          <Trash2 size={14} />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:scrollbar-thin lg:scrollbar-track-transparent lg:scrollbar-thumb-muted-foreground/20">
-                    {selectedConversations.length === 0 ? (
-                      <EmptyConversations agent={selectedRow.agent} authorized={selectedRow.authorized} />
-                    ) : (
-                      <div className="py-1">
-                        {selectedConversations.map((conversation, index) => (
-                          <ConversationListItem
-                            key={conversation.convId || index}
-                            conversation={conversation}
-                            seedRecord={seedRecordFor(selectedRow.agent, conversation)}
-                            searchQuery={submittedQuery.trim()}
-                            active={conversation.convId === selectedConversation?.convId}
-                            onClick={() => {
-                              setSelectedConversationId(conversation.convId);
-                              setDetailOpen(true);
-                            }}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div className="min-h-[320px] flex items-center justify-center p-6 text-center text-sm text-muted-foreground">
-                  选择一个 AI 来源后，就能查看它采集到的对话。
-                </div>
-              )}
-            </div>
-
-            <div
-              className={`min-w-0 lg:min-h-0 lg:flex-1 ${detailOpen ? "block" : "hidden xl:block"}`}
-            >
-              <ConversationDetailPanel
-                agent={activeAgent}
-                conversation={activeConversationWithDetails}
-                seedRecord={seedRecordFor(activeAgent, selectedConversation)}
-                seedResetting={seedResetting}
-                onResetSeed={resetSeedCursor}
-                total={submittedQuery.trim() ? globalSearchResults.length : selectedConversations.length}
-                onBack={() => setDetailOpen(false)}
-              />
-            </div>
-            </div>
-          </section>
-        </main>
+                )}
+              </>
+            )}
+          </div>
+        </div>
       </div>
 
+      {/* 对话详情阅读弹窗 */}
+      <ConversationDetailDialog
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        conversation={activeConversationWithDetails}
+        loading={
+          Boolean(
+            selectedConversation?.isExternal &&
+              externalDetailLoadingKey ===
+                externalMessageCacheKey(selectedConversation.externalSource, selectedConversation.convId)
+          )
+        }
+        seedRecord={selectedConversation?.seedRecord || null}
+        seedResetting={seedResetting}
+        onResetSeed={resetSeedCursor}
+        hasPrev={activeConvIndex > 0}
+        hasNext={activeConvIndex >= 0 && activeConvIndex < filteredConversations.length - 1}
+        onPrev={() => {
+          if (activeConvIndex > 0) {
+            setActiveConvKey(filteredConversations[activeConvIndex - 1].uniqueKey);
+          }
+        }}
+        onNext={() => {
+          if (activeConvIndex >= 0 && activeConvIndex < filteredConversations.length - 1) {
+            setActiveConvKey(filteredConversations[activeConvIndex + 1].uniqueKey);
+          }
+        }}
+      />
+
+      {/* 来源与采集设置管理弹窗 */}
       <CaptureSettingsDialog
         open={captureSettingsOpen}
         onOpenChange={setCaptureSettingsOpen}
         enabled={enabled}
         onEnabledChange={setEnabled}
-        row={selectedRow}
-        onAuthorizedChange={(value) => selectedRow && handleSourceAuthorizedChange(selectedRow, value)}
-        onClear={() => selectedRow && clearRecords(selectedRow.agent)}
+        rows={allSourceRows}
+        onAuthorizedChange={handleSourceAuthorizedChange}
+        onClear={clearRecords}
         nativeAvailable={nativeAvailable}
       />
     </div>
   );
 }
 
-function SummaryItem({ label, value, className = "" }) {
+/* =========================== 顶部 AI 来源筛选 Popover =========================== */
+
+function SourceFilterPopover({
+  rows,
+  selectedAgentId,
+  selectedRow,
+  sourceKind,
+  onSelectAgent,
+  onSelectKind,
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [searchText, setSearchText] = React.useState("");
+  const [innerTab, setInnerTab] = React.useState("all");
+  const containerRef = React.useRef(null);
+  const inputRef = React.useRef(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  React.useEffect(() => {
+    if (open) {
+      setTimeout(() => inputRef.current?.focus(), 0);
+    } else {
+      setSearchText("");
+    }
+  }, [open]);
+
+  const filteredRows = React.useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (innerTab !== "all" && r.kind !== innerTab) return false;
+      if (q && !String(r.agent?.name || "").toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [rows, innerTab, searchText]);
+
+  const activeKindLabel = SOURCE_KIND_OPTIONS.find((k) => k.key === sourceKind)?.label;
+  const isActive = selectedAgentId !== "all" || sourceKind !== "all";
+
   return (
-    <div className={`flex items-baseline gap-1.5 whitespace-nowrap ${className}`}>
-      <span className="text-sm font-medium text-foreground">{value}</span>
-      <span className="text-xs text-muted-foreground">{label}</span>
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={`inline-flex h-9 max-w-[210px] items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors focus:outline-none ${
+          isActive
+            ? "border-primary/45 bg-primary/10 text-primary"
+            : "border-border/60 bg-background/70 text-foreground/85 hover:bg-muted/50"
+        }`}
+      >
+        {selectedRow ? (
+          <AgentAvatar agent={selectedRow.agent} size="xs" />
+        ) : (
+          <Filter size={13} className={isActive ? "text-primary" : "text-muted-foreground"} />
+        )}
+        <span className="truncate">
+          {selectedRow
+            ? selectedRow.agent.name
+            : sourceKind !== "all"
+              ? `全部${activeKindLabel}`
+              : "全部 AI"}
+        </span>
+        <ChevronDown size={13} className={`shrink-0 opacity-60 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 top-[calc(100%+6px)] z-[60] w-72 overflow-hidden rounded-xl border border-border/70 bg-popover text-popover-foreground shadow-lg">
+          {/* 分类快切 */}
+          <div className="flex items-center gap-1 border-b border-border/40 bg-muted/25 p-1.5">
+            {SOURCE_KIND_OPTIONS.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setInnerTab(tab.key)}
+                className={`flex-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
+                  innerTab === tab.key
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* 来源搜索 */}
+          <div className="border-b border-border/40 p-2">
+            <div className="relative flex items-center">
+              <Search size={12} className="pointer-events-none absolute left-2.5 text-muted-foreground" />
+              <input
+                ref={inputRef}
+                type="text"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="筛选 AI 名称..."
+                className="h-7 w-full rounded-md border border-border/50 bg-background/80 pl-7 pr-6 text-xs text-foreground placeholder:text-muted-foreground/70 focus:border-primary/40 focus:outline-none"
+              />
+              {searchText && (
+                <button
+                  type="button"
+                  onClick={() => setSearchText("")}
+                  className="absolute right-1.5 text-muted-foreground hover:text-foreground"
+                >
+                  <X size={11} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* 快捷全选当前分类 */}
+          <div className="border-b border-border/35 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                onSelectKind(innerTab);
+                setOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs transition-colors hover:bg-accent ${
+                selectedAgentId === "all" && sourceKind === innerTab
+                  ? "bg-primary/10 font-medium text-primary"
+                  : "text-foreground"
+              }`}
+            >
+              <span>
+                {innerTab === "all"
+                  ? "全部 AI 来源"
+                  : `全部 ${SOURCE_KIND_OPTIONS.find((k) => k.key === innerTab)?.label}`}
+              </span>
+              {selectedAgentId === "all" && sourceKind === innerTab && <Check size={13} />}
+            </button>
+          </div>
+
+          {/* 具体 AI 列表 */}
+          <div className="max-h-64 overflow-y-auto p-1 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-muted-foreground/20">
+            {filteredRows.length === 0 ? (
+              <div className="py-6 text-center text-xs text-muted-foreground">没有匹配的 AI 来源</div>
+            ) : (
+              filteredRows.map((row) => {
+                const selected = selectedAgentId === row.agent.id;
+                return (
+                  <button
+                    key={row.agent.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectAgent(row.agent.id);
+                      setOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-accent ${
+                      selected ? "bg-primary/10 font-medium text-primary" : "text-foreground"
+                    }`}
+                  >
+                    <AgentAvatar agent={row.agent} size="xs" />
+                    <span className="min-w-0 flex-1 truncate">{row.agent.name}</span>
+                    <span className="shrink-0 text-[10px] text-muted-foreground">{row.count}</span>
+                    {selected && <Check size={13} className="shrink-0 text-primary" />}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
+/* =========================== 对话小卡片 =========================== */
+
+function ConversationCard({ item, active, onClick, searchQuery = "" }) {
+  const messages = Array.isArray(item?.messages) ? item.messages : [];
+  const title = getConversationTitle(item);
+  const matchedSnippet = searchQuery ? getMatchedSnippet(item, searchQuery) : null;
+  const preview = matchedSnippet || getConversationPreview(item);
+  const userCount = messages.filter((m) => isUserRole(m.role)).length;
+  const aiCount = messages.filter((m) => !isUserRole(m.role)).length;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`group flex flex-col justify-between rounded-xl border p-3.5 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+        active
+          ? "border-primary/50 bg-primary/[0.06] ring-1 ring-primary/30"
+          : "border-border/50 bg-card/85 hover:border-border hover:bg-muted/25 hover:shadow-sm"
+      }`}
+    >
+      <div>
+        {/* 顶部行：AI 来源头像 + 名称 + 类型 + 沉淀状态 */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <AgentAvatar agent={item.agent} size="xs" />
+            <span className="truncate text-xs font-medium text-foreground/85">
+              {item.agent?.name || "AI"}
+            </span>
+            <span
+              className={`shrink-0 rounded px-1 py-0.2 text-[9px] font-medium leading-tight ${
+                item.isWeb
+                  ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                  : item.isGroup
+                    ? "bg-violet-500/10 text-violet-600 dark:text-violet-400"
+                    : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+              }`}
+            >
+              {item.isWeb ? "Web" : item.isGroup ? "群聊" : "本地"}
+            </span>
+          </div>
+          <SeedProgressBadge seedRecord={item.seedRecord} />
+        </div>
+
+        {/* 标题 */}
+        <h3 className="mt-2.5 line-clamp-1 text-[13.5px] font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">
+          <HighlightText text={title} highlight={searchQuery} />
+        </h3>
+
+        {/* 摘要预览（固定两行高度，保证同行卡片齐平） */}
+        <p className="mt-1.5 line-clamp-2 min-h-[2.5rem] break-words text-xs leading-5 text-muted-foreground">
+          <HighlightText text={preview} highlight={searchQuery} />
+        </p>
+      </div>
+
+      {/* 底部元信息行 */}
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/30 pt-2.5 text-[11px] text-muted-foreground/85">
+        <span
+          className="inline-flex min-w-0 items-center gap-1 truncate"
+          title={formatDateTime(item?.updatedAt)}
+        >
+          <Clock3 size={11} className="shrink-0 opacity-75" />
+          <span className="truncate">{formatCompactTime(item?.updatedAt)}</span>
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground/75">
+          {messages.length > 0 ? (
+            <span>
+              你 {userCount} · AI {aiCount}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-0.5 transition-colors group-hover:text-foreground">
+              查看
+              <ChevronRight size={11} className="transition-transform group-hover:translate-x-0.5" />
+            </span>
+          )}
+        </span>
+      </div>
+    </button>
+  );
+}
+
+/* =========================== 空状态 =========================== */
+
+function EmptyGridState({ hasActiveFilters, searchQuery, selectedSourceRow, onReset }) {
+  return (
+    <div className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-dashed border-border/50 bg-card/30 p-8 text-center">
+      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground">
+        {searchQuery ? <Search size={18} /> : <Eye size={18} />}
+      </div>
+      <div className="mt-3 text-sm font-semibold text-foreground">
+        {searchQuery
+          ? `未找到包含「${searchQuery}」的对话`
+          : hasActiveFilters
+            ? "当前筛选条件下暂无对话"
+            : selectedSourceRow
+              ? `${selectedSourceRow.agent.name} 暂无对话`
+              : "还没有采集到任何对话"}
+      </div>
+      <p className="mt-1.5 max-w-sm text-xs leading-5 text-muted-foreground">
+        {hasActiveFilters
+          ? "可以切换其他 AI 来源、放宽时间范围或清除关键词再试。"
+          : "在网页 AI、本地客户端或聊天室中进行对话后，记录会自动汇聚到这里。"}
+      </p>
+      {hasActiveFilters && (
+        <Button variant="outline" size="sm" onClick={onReset} className="mt-4 h-8 gap-1.5 text-xs">
+          <RotateCcw size={12} />
+          清除筛选条件
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/* =========================== 对话详情弹窗 =========================== */
+
+function ConversationDetailDialog({
+  open,
+  onOpenChange,
+  conversation,
+  loading = false,
+  seedRecord = null,
+  seedResetting = false,
+  onResetSeed,
+  hasPrev,
+  hasNext,
+  onPrev,
+  onNext,
+}) {
+  const agent = conversation?.agent || null;
+  const messages = Array.isArray(conversation?.messages) ? conversation.messages : [];
+  const title = conversation ? getConversationTitle(conversation) : "对话详情";
+  const agentName = agent?.name || "AI";
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex h-[84vh] w-[calc(100vw-1.5rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-xl border-border/60 p-0">
+        <DialogHeader className="shrink-0 border-b border-border/45 bg-card px-5 py-3.5 pr-12 text-left">
+          <div className="flex items-start gap-3">
+            <AgentAvatar agent={agent || { name: agentName }} size="md" />
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="line-clamp-1 text-sm font-semibold leading-snug">
+                {title}
+              </DialogTitle>
+              <DialogDescription className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span>{agentName}</span>
+                <span>·</span>
+                <span>{messages.length} 条消息</span>
+                <span>·</span>
+                <span>{formatDateTime(conversation?.updatedAt)}</span>
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+
+        {seedRecord ? (
+          <div className="flex shrink-0 items-center gap-2 border-b border-border/40 bg-muted/25 px-5 py-2">
+            <Sparkles size={13} className="shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1 text-[11px] leading-4 text-muted-foreground">
+              {seedProgress(seedRecord)?.long}
+              {seedRecord.lastDistilledAt
+                ? ` · 最近一次 ${formatDateTime(seedRecord.lastDistilledAt)}`
+                : ""}
+            </div>
+            <SeedProgressBadge seedRecord={seedRecord} />
+            <button
+              type="button"
+              disabled={seedResetting || !seedRecord.lastDistilledSeq}
+              onClick={() => onResetSeed?.(seedRecord.id)}
+              title="清掉这场对话的沉淀水位线，允许重新蒸馏"
+              className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              重置
+            </button>
+          </div>
+        ) : null}
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-muted-foreground/20">
+          {loading && messages.length === 0 ? (
+            <div className="rounded-lg bg-muted/30 p-8 text-center text-sm text-muted-foreground">
+              正在读取对话内容...
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="rounded-lg bg-muted/30 p-8 text-center text-sm text-muted-foreground">
+              这个会话暂时没有可展示的消息。
+            </div>
+          ) : (
+            <div className="space-y-3.5">
+              {messages.map((message, index) => (
+                <ConversationMessage key={message.id || index} message={message} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {(hasPrev || hasNext) && (
+          <div className="flex shrink-0 items-center justify-between border-t border-border/45 bg-card/80 px-4 py-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!hasPrev}
+              onClick={onPrev}
+              className="h-7 gap-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft size={14} />
+              上一条
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={!hasNext}
+              onClick={onNext}
+              className="h-7 gap-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              下一条
+              <ChevronRight size={14} />
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* =========================== 来源与采集设置弹窗 =========================== */
 
 function CaptureSettingsDialog({
   open,
   onOpenChange,
   enabled,
   onEnabledChange,
-  row,
+  rows,
   onAuthorizedChange,
   onClear,
   nativeAvailable,
 }) {
-  const agentName = row?.agent?.name || "当前来源";
+  const [tab, setTab] = React.useState("all");
+  const [search, setSearch] = React.useState("");
+
+  const filtered = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (rows || []).filter((r) => {
+      if (tab !== "all" && r.kind !== tab) return false;
+      if (q && !String(r.agent?.name || "").toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [rows, tab, search]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="bottom-0 left-0 top-auto max-h-[78vh] max-w-none gap-0 rounded-t-xl border-x-0 border-b-0 p-0 [--dialog-content-transform:none] sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-w-md sm:rounded-lg sm:border sm:[--dialog-content-transform:translate(-50%,-50%)]"
-      >
-        <DialogHeader className="px-5 pb-3 pt-4 pr-12 text-left">
-          <DialogTitle className="text-base">采集设置</DialogTitle>
+      <DialogContent className="flex max-h-[82vh] w-[calc(100vw-1.5rem)] max-w-xl flex-col gap-0 overflow-hidden rounded-xl border-border/60 p-0">
+        <DialogHeader className="shrink-0 border-b border-border/45 px-5 pb-3.5 pt-4 pr-12 text-left">
+          <DialogTitle className="text-base">来源与采集管理</DialogTitle>
           <DialogDescription className="text-xs">
-            采集内容保存在当前设备。开启 Tree 沉淀后，被沉淀的内容会发送给你配置的模型服务。
+            采集内容仅保存在本机。开启 Tree 沉淀后，被沉淀的内容会发送给你配置的模型服务。
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mx-5 rounded-md bg-muted/35 px-3">
-          <SettingRow
-            title="对话采集"
-            detail={
-              enabled
-                ? "新对话会按来源授权自动保存，并按 Tree 的沉淀开关送入提炼"
-                : "所有来源已暂停采集，也不再送入提炼"
-            }
-          >
+        <div className="shrink-0 border-b border-border/40 bg-muted/20 px-5 py-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-sm font-medium text-foreground">网页 AI 自动采集</div>
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                {enabled
+                  ? "已开启：已授权的网页 AI 对话将自动保存并按需送入 Tree 沉淀"
+                  : "已暂停：所有网页 AI 来源暂不采集新对话"}
+              </div>
+            </div>
             <Switch checked={enabled} onCheckedChange={onEnabledChange} aria-label="对话采集总开关" />
-          </SettingRow>
-
-          {row ? (
-            <SettingRow
-              title={agentName}
-              detail={row.authorized ? `已授权 · ${row.count} 条对话` : "未授权采集"}
-              avatar={<AgentAvatar agent={row.agent} />}
-            >
-              <Switch
-                checked={row.authorized}
-                disabled={!enabled}
-                onCheckedChange={onAuthorizedChange}
-                aria-label={`${row.authorized ? "关闭" : "开启"} ${agentName} 采集授权`}
-              />
-            </SettingRow>
-          ) : null}
+          </div>
+          {!nativeAvailable && (
+            <div className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-destructive/10 px-2.5 py-1 text-[11px] text-destructive">
+              <AlertTriangle size={12} /> 网页端自动采集需要在桌面端运行
+            </div>
+          )}
         </div>
 
-        {!nativeAvailable ? (
-          <div className="mx-5 mb-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-            请在桌面端使用对话采集。
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/40 px-5 py-2.5">
+          <div className="flex items-center gap-1 rounded-lg bg-muted/40 p-0.5">
+            {SOURCE_KIND_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setTab(opt.key)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  tab === opt.key
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
-        ) : null}
+          <div className="relative flex-1 min-w-[140px]">
+            <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="搜索来源..."
+              className="h-7 w-full rounded-md border border-border/50 bg-background/80 pl-7 pr-2 text-xs text-foreground placeholder:text-muted-foreground/70 focus:border-primary/40 focus:outline-none"
+            />
+          </div>
+        </div>
 
-        <div className="px-5 py-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-          <Button
-            variant="ghost"
-            onClick={onClear}
-            disabled={!row || row.count === 0}
-            className="h-10 w-full justify-start gap-2 rounded-lg px-0 text-destructive hover:bg-transparent hover:text-destructive"
-          >
-            <Trash2 size={16} />
-            清空 {agentName} 的对话
-          </Button>
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-muted-foreground/20">
+          {filtered.length === 0 ? (
+            <div className="py-10 text-center text-xs text-muted-foreground">暂无匹配的 AI 来源</div>
+          ) : (
+            <div className="space-y-1">
+              {filtered.map((row) => (
+                <div
+                  key={row.agent.id}
+                  className="flex items-center gap-3 rounded-lg px-2.5 py-2 transition-colors hover:bg-muted/35"
+                >
+                  <AgentAvatar agent={row.agent} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-sm font-medium text-foreground">{row.agent.name}</span>
+                      <span
+                        className={`rounded px-1.5 py-0.2 text-[10px] font-medium ${
+                          row.isWeb
+                            ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                            : row.isGroup
+                              ? "bg-violet-500/10 text-violet-600 dark:text-violet-400"
+                              : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                        }`}
+                      >
+                        {row.isWeb ? "Web" : row.isGroup ? "群聊" : "本地"}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span>{row.count} 条对话</span>
+                      {row.updatedAt && (
+                        <>
+                          <span>·</span>
+                          <span>{formatRelativeTime(row.updatedAt)}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  {!row.isExternal && row.count > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => onClear?.(row.agent)}
+                      className="h-7 w-7 shrink-0 rounded-md text-muted-foreground hover:text-destructive"
+                      title={`清空 ${row.agent.name} 的对话`}
+                      aria-label={`清空 ${row.agent.name} 的对话`}
+                    >
+                      <Trash2 size={13} />
+                    </Button>
+                  )}
+                  <Switch
+                    checked={row.authorized}
+                    disabled={row.isWeb && !enabled}
+                    onCheckedChange={(val) => onAuthorizedChange?.(row, val)}
+                    className="scale-[0.85] shrink-0"
+                    aria-label={`${row.authorized ? "关闭" : "开启"} ${row.agent.name} 采集授权`}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
   );
 }
 
-function SettingRow({ title, detail, avatar, children }) {
-  return (
-    <div className="flex min-h-[68px] items-center gap-3 py-3">
-      {avatar}
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-semibold">{title}</div>
-        <div className="mt-0.5 truncate text-xs text-muted-foreground">{detail}</div>
-      </div>
-      <div className="shrink-0">{children}</div>
-    </div>
-  );
-}
+/* =========================== 沉淀状态 & 消息渲染 =========================== */
 
-function MobileSourcePicker({ rows, selectedAgentId, hidden, onSelect, filterTab, onFilterChange, counts }) {
-  if (rows.length === 0) {
-    return (
-      <div className={`${hidden ? "hidden" : "block"} border-b border-border/45 px-4 py-3 text-xs text-muted-foreground lg:hidden`}>
-        {counts && (
-          <div className="flex items-center gap-1.5 mb-2">
-            {[
-              { key: "all", label: "全部", count: counts.all },
-              { key: "web", label: "网页 AI", count: counts.web },
-              { key: "cli", label: "本地 CLI", count: counts.cli },
-              { key: "group", label: "群聊", count: counts.group },
-            ].map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => onFilterChange?.(t.key)}
-                className={`px-2 py-0.5 rounded text-[11px] font-medium ${
-                  filterTab === t.key ? "bg-primary/15 text-primary font-semibold" : "text-muted-foreground"
-                }`}
-              >
-                {t.label} ({t.count})
-              </button>
-            ))}
-          </div>
-        )}
-        暂无可用的 AI 来源
-      </div>
-    );
-  }
-
-  return (
-    <div className={`${hidden ? "hidden" : "block"} border-b border-border/45 lg:hidden`}>
-      {counts && (
-        <div className="flex items-center gap-1.5 px-3 pt-2 pb-1">
-          {[
-            { key: "all", label: "全部", count: counts.all },
-            { key: "web", label: "网页 AI", count: counts.web },
-            { key: "cli", label: "本地 CLI", count: counts.cli },
-          ].map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => onFilterChange?.(t.key)}
-              className={`px-2 py-0.5 rounded text-[11px] font-medium ${
-                filterTab === t.key ? "bg-primary/15 text-primary font-semibold" : "text-muted-foreground"
-              }`}
-            >
-              {t.label} ({t.count})
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="flex snap-x snap-mandatory gap-0.5 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {rows.map((row) => {
-          const selected = row.agent.id === selectedAgentId;
-          return (
-            <button
-              key={row.agent.id}
-              type="button"
-              onClick={() => onSelect(row.agent.id)}
-              className={`relative flex w-[66px] shrink-0 snap-start flex-col items-center gap-1.5 px-1 pb-2.5 pt-2.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
-                selected ? "text-foreground" : "text-muted-foreground"
-              }`}
-              aria-current={selected ? "true" : undefined}
-            >
-              <span className="relative">
-                <AgentAvatar agent={row.agent} />
-                {row.authorized ? (
-                  <span
-                    className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${
-                      row.isWeb ? "bg-sky-500" : "bg-emerald-500"
-                    }`}
-                    title={row.isWeb ? "采集已授权" : "已纳入 Seed"}
-                  />
-                ) : null}
-              </span>
-              <span className="w-full truncate text-xs font-medium">{row.agent.name}</span>
-              {selected ? <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-t bg-primary" /> : null}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function PanelTitle({ title, detail }) {
-  return (
-    <div className="flex h-[61px] items-center justify-between gap-3 border-b border-border/45 px-4">
-      <div className="min-w-0">
-        <div className="truncate text-sm font-medium">{title}</div>
-        <div className="mt-0.5 truncate text-xs text-muted-foreground">{detail}</div>
-      </div>
-    </div>
-  );
-}
-
-function SourceRow({ row, enabled, selected, onSelect, onAuthorizedChange }) {
-  const { agent, authorized, count, updatedAt, isWeb, isGroup, matchCount } = row;
-  const isSearchActive = matchCount !== null;
-  return (
-    <div className={`mx-1 grid min-h-[60px] grid-cols-[minmax(0,1fr)_40px] items-center gap-2 rounded-md px-2.5 py-2 transition-colors ${
-      selected ? "bg-primary/[0.06]" : isSearchActive && matchCount > 0 ? "bg-primary/[0.03] hover:bg-muted/50" : "hover:bg-muted/40"
-    }`}>
-      <button
-        type="button"
-        onClick={onSelect}
-        className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-lg"
-      >
-        <div className="flex items-center gap-2.5">
-          <AgentAvatar agent={agent} />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-sm font-medium">{agent.name}</span>
-              <span
-                className={`rounded px-1 py-0.2 text-[9px] font-medium leading-none ${
-                  isWeb
-                    ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
-                    : isGroup
-                      ? "bg-violet-500/10 text-violet-600 dark:text-violet-400"
-                      : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                }`}
-              >
-                {isWeb ? "Web" : isGroup ? "群聊" : "CLI"}
-              </span>
-            </div>
-            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              {isSearchActive ? (
-                <span className={`shrink-0 font-medium ${matchCount > 0 ? "text-primary font-semibold" : "opacity-45"}`}>
-                  {matchCount > 0 ? `匹配 ${matchCount} 条` : "无匹配"}
-                </span>
-              ) : (
-                <span className="shrink-0">{count} 条对话</span>
-              )}
-              {updatedAt ? <><span className="shrink-0" aria-hidden="true">·</span><span className="truncate">{formatRelativeTime(updatedAt)}</span></> : null}
-            </div>
-          </div>
-        </div>
-      </button>
-      <Switch
-        checked={authorized}
-        disabled={isWeb && !enabled}
-        onCheckedChange={onAuthorizedChange}
-        className="origin-right scale-[0.82] justify-self-end"
-        aria-label={`${authorized ? "关闭" : "开启"} ${agent.name} ${isWeb ? "采集授权" : "Seed 索引"}`}
-        title={isWeb ? "网页端采集授权" : "纳入 Seed 索引"}
-      />
-    </div>
-  );
-}
-
-/**
- * 一场对话的沉淀进度。返回 null 表示无从谈起——本地会话不经过 Seed，
- * 网页采集在推送落地前也还没有后端记录。
- */
 function seedProgress(seedRecord) {
   if (!seedRecord) return null;
   const pending = seedRecord.pendingCount || 0;
@@ -1457,7 +2234,7 @@ function SeedProgressBadge({ seedRecord }) {
   if (!progress) return null;
   return (
     <span
-      className={`shrink-0 rounded px-1.5 py-0.2 text-[10px] font-medium ${SEED_TONE_CLASS[progress.tone]}`}
+      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium leading-none ${SEED_TONE_CLASS[progress.tone]}`}
     >
       {progress.short}
     </span>
@@ -1479,7 +2256,7 @@ function HighlightText({ text, highlight }) {
     <>
       {parts.map((part, i) =>
         part.toLowerCase() === trimmed.toLowerCase() ? (
-          <mark key={i} className="bg-primary/20 text-primary font-semibold rounded px-0.5 not-italic">
+          <mark key={i} className="rounded bg-primary/20 px-0.5 font-semibold not-italic text-primary">
             {part}
           </mark>
         ) : (
@@ -1510,171 +2287,6 @@ function getMatchedSnippet(conversation, query) {
   return null;
 }
 
-function ConversationListItem({ conversation, active, onClick, seedRecord = null, showAgentBadge = false, searchQuery = "" }) {
-  const messages = Array.isArray(conversation?.messages) ? conversation.messages : [];
-  const title = getConversationTitle(conversation);
-  const matchedSnippet = searchQuery ? getMatchedSnippet(conversation, searchQuery) : null;
-  const preview = matchedSnippet || getConversationPreview(conversation);
-  const userCount = messages.filter((m) => isUserRole(m.role)).length;
-  const aiCount = messages.filter((m) => !isUserRole(m.role)).length;
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`group mx-1.5 w-[calc(100%-0.75rem)] rounded-md px-3 py-2.5 text-left transition-colors focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:px-3 lg:py-3 ${
-        active
-          ? "bg-primary/[0.06]"
-          : "hover:bg-muted/40"
-      }`}
-    >
-      <div className="flex items-start gap-2.5">
-        {showAgentBadge && conversation.agent ? (
-          <AgentAvatar agent={conversation.agent} />
-        ) : (
-          <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted/70 ${active ? "text-primary" : "text-muted-foreground"}`}>
-            <MessageSquareText size={15} />
-          </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="truncate text-sm font-semibold">
-              <HighlightText text={title} highlight={searchQuery} />
-            </span>
-            {showAgentBadge && conversation.agent && (
-              <span
-                className={`rounded px-1.5 py-0.2 text-[10px] font-medium shrink-0 ${
-                  conversation.isWeb
-                    ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
-                    : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                }`}
-              >
-                {conversation.agent.name}
-              </span>
-            )}
-            <SeedProgressBadge seedRecord={seedRecord} />
-          </div>
-        </div>
-        <ChevronRight size={14} className="mt-1 shrink-0 text-muted-foreground/40 transition-transform group-hover:translate-x-0.5" />
-      </div>
-      <div className="mt-1.5 line-clamp-1 break-words text-xs leading-5 text-muted-foreground lg:mt-2 lg:line-clamp-2">
-        <HighlightText text={preview} highlight={searchQuery} />
-      </div>
-      <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground lg:mt-2 lg:text-[11px]">
-        <Clock3 size={12} />
-        <span>{formatDateTime(conversation?.updatedAt)}</span>
-        <span className="ml-1 hidden lg:inline" aria-hidden="true">·</span>
-        <span className="hidden lg:inline">你 {userCount}</span>
-        <span className="hidden lg:inline" aria-hidden="true">·</span>
-        <span className="hidden lg:inline">AI {aiCount}</span>
-        <span className="hidden lg:inline" aria-hidden="true">·</span>
-        <span className="hidden lg:inline">共 {messages.length} 条</span>
-      </div>
-    </button>
-  );
-}
-
-function EmptyConversations({ agent, authorized }) {
-  const isWeb = isWebAgent(agent);
-  return (
-    <div className="p-6 min-h-[220px] flex flex-col items-center justify-center text-center">
-      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-        <Eye size={18} />
-      </div>
-      <div className="mt-3 text-sm font-semibold">
-        {isWeb ? "还没有采集到对话" : "还没有本地历史对话"}
-      </div>
-      <p className="mt-1.5 max-w-xs text-xs leading-5 text-muted-foreground">
-        {isWeb
-          ? authorized
-            ? `去和 ${agent.name} 对话后，新的网页内容会自动采集到这里。`
-            : `打开 ${agent.name} 的授权后，再去对话即可开始采集。`
-          : `在聊天室中与 ${agent.name} 对话，产生的工程与代码上下文将自动归档至此。`}
-      </p>
-    </div>
-  );
-}
-
-function ConversationDetailPanel({
-  agent,
-  conversation,
-  seedRecord = null,
-  seedResetting = false,
-  onResetSeed,
-  total,
-  onBack,
-}) {
-  if (!conversation) {
-    return (
-      <div className="min-h-[320px] flex items-center justify-center p-6 text-center text-sm text-muted-foreground">
-        {total > 0 ? "选择左侧任意对话查看内容。" : "这里会展示选中对话的完整上下文内容。"}
-      </div>
-    );
-  }
-
-  const messages = Array.isArray(conversation?.messages) ? conversation.messages : [];
-  const title = getConversationTitle(conversation);
-  const agentName = agent?.name || "AI";
-
-  return (
-    <div className="min-w-0 lg:flex lg:h-full lg:min-h-0 lg:flex-col">
-      <div className="hidden border-b border-border/40 bg-card p-3 lg:block lg:shrink-0">
-        <div className="flex items-start gap-2.5">
-          <MobileBackButton
-            onClick={onBack}
-            className="h-8 w-8 xl:hidden"
-            iconClassName="h-4 w-4"
-            label="返回对话列表"
-          />
-          <AgentAvatar agent={agent || { name: agentName }} />
-          <div className="min-w-0 flex-1">
-            <div className="line-clamp-2 text-sm font-medium">{title}</div>
-            <div className="mt-1 text-[11px] text-muted-foreground">
-              {agentName} · {messages.length} 条消息 · {formatDateTime(conversation?.updatedAt)}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {seedRecord ? (
-        <div className="flex items-center gap-2 border-b border-border/40 bg-muted/20 px-3 py-2">
-          <Sparkles size={13} className="shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1 text-[11px] leading-4 text-muted-foreground">
-            {seedProgress(seedRecord)?.long}
-            {seedRecord.lastDistilledAt
-              ? ` · 最近一次 ${formatDateTime(seedRecord.lastDistilledAt)}`
-              : ""}
-          </div>
-          <SeedProgressBadge seedRecord={seedRecord} />
-          <button
-            type="button"
-            disabled={seedResetting || !seedRecord.lastDistilledSeq}
-            onClick={() => onResetSeed?.(seedRecord.id)}
-            title="清掉这场对话的沉淀水位线，允许重新蒸馏"
-            className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            重置
-          </button>
-        </div>
-      ) : null}
-
-      <div className="p-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:scrollbar-thin lg:scrollbar-track-transparent lg:scrollbar-thumb-muted-foreground/20">
-        {messages.length === 0 ? (
-          <div className="rounded-lg bg-muted/30 p-6 text-center text-sm text-muted-foreground">
-            这个会话暂时没有可展示的消息。
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {messages.map((message, index) => (
-              <ConversationMessage key={message.id || index} message={message} />
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function ConversationMessage({ message }) {
   const isUser = isUserRole(message?.role);
   const content = String(message?.content || "").trim();
@@ -1687,7 +2299,7 @@ function ConversationMessage({ message }) {
 
   return (
     <div className={`flex w-full ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className={`flex max-w-[94%] md:max-w-[85%] gap-2 ${isUser ? "flex-row-reverse" : "flex-row"}`}>
+      <div className={`flex max-w-[94%] gap-2 md:max-w-[85%] ${isUser ? "flex-row-reverse" : "flex-row"}`}>
         <div
           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[10px] font-medium ${
             isUser ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
@@ -1701,13 +2313,13 @@ function ConversationMessage({ message }) {
               {message.senderName}
             </div>
           ) : null}
-          {/* 思考过程 Reasoning */}
+
           {reasoning && !isUser && (
-            <div className="rounded-lg border border-border/40 bg-muted/20 text-xs overflow-hidden">
+            <div className="overflow-hidden rounded-lg border border-border/40 bg-muted/20 text-xs">
               <button
                 type="button"
                 onClick={() => setReasoningExpanded((v) => !v)}
-                className="flex w-full items-center justify-between px-2.5 py-1.5 text-muted-foreground hover:text-foreground text-left"
+                className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-muted-foreground hover:text-foreground"
               >
                 <span className="flex items-center gap-1.5 font-mono text-[11px]">
                   <Sparkles size={12} className="text-amber-500" />
@@ -1719,20 +2331,19 @@ function ConversationMessage({ message }) {
                 />
               </button>
               {reasoningExpanded && (
-                <div className="px-3 pb-2.5 pt-1 text-muted-foreground/90 leading-relaxed border-t border-border/20 text-[11px]">
+                <div className="border-t border-border/20 px-3 pb-2.5 pt-1 text-[11px] leading-relaxed text-muted-foreground/90">
                   <MarkdownView content={reasoning} variant="agent" />
                 </div>
               )}
             </div>
           )}
 
-          {/* 工具调用 Tool Calls */}
           {toolCalls.length > 0 && !isUser && (
-            <div className="rounded-lg border border-border/40 bg-muted/20 text-xs overflow-hidden">
+            <div className="overflow-hidden rounded-lg border border-border/40 bg-muted/20 text-xs">
               <button
                 type="button"
                 onClick={() => setToolsExpanded((v) => !v)}
-                className="flex w-full items-center justify-between px-2.5 py-1.5 text-muted-foreground hover:text-foreground text-left"
+                className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-muted-foreground hover:text-foreground"
               >
                 <span className="flex items-center gap-1.5 font-mono text-[11px]">
                   <Code2 size={12} className="text-primary" />
@@ -1744,13 +2355,18 @@ function ConversationMessage({ message }) {
                 />
               </button>
               {toolsExpanded && (
-                <div className="space-y-1.5 px-2.5 pb-2 pt-1 border-t border-border/20">
+                <div className="space-y-1.5 border-t border-border/20 px-2.5 pb-2 pt-1">
                   {toolCalls.map((tc, idx) => (
-                    <div key={tc.id || idx} className="rounded bg-background/80 p-2 font-mono text-[11px] border border-border/30">
+                    <div
+                      key={tc.id || idx}
+                      className="rounded border border-border/30 bg-background/80 p-2 font-mono text-[11px]"
+                    >
                       <div className="font-semibold text-primary">{tc.name || "Tool"}</div>
                       {tc.arguments && (
-                        <pre className="mt-1 max-h-36 overflow-auto text-[10px] text-muted-foreground whitespace-pre-wrap break-all">
-                          {typeof tc.arguments === "string" ? tc.arguments : JSON.stringify(tc.arguments, null, 2)}
+                        <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap break-all text-[10px] text-muted-foreground">
+                          {typeof tc.arguments === "string"
+                            ? tc.arguments
+                            : JSON.stringify(tc.arguments, null, 2)}
                         </pre>
                       )}
                     </div>
@@ -1760,7 +2376,6 @@ function ConversationMessage({ message }) {
             </div>
           )}
 
-          {/* 消息正文 */}
           {content && (
             <div
               className={`min-w-0 overflow-hidden rounded-lg px-3 py-2 ${
@@ -1778,6 +2393,23 @@ function ConversationMessage({ message }) {
   );
 }
 
+/* =========================== 工具函数 =========================== */
+
+function getMinTimestampForRange(range) {
+  if (!range || range === "all") return null;
+  const now = new Date();
+  if (range === "today") {
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  }
+  if (range === "7d") return Date.now() - 7 * 24 * 60 * 60 * 1000;
+  if (range === "30d") return Date.now() - 30 * 24 * 60 * 60 * 1000;
+  if (range === "90d") return Date.now() - 90 * 24 * 60 * 60 * 1000;
+  if (range === "year") {
+    return new Date(now.getFullYear(), 0, 1).getTime();
+  }
+  return null;
+}
+
 function matchConversation(conversation, query) {
   const normalized = String(query || "").trim();
   if (!normalized) return true;
@@ -1785,12 +2417,11 @@ function matchConversation(conversation, query) {
   const title = getConversationTitle(conversation);
   const preview = getConversationPreview(conversation);
   const messages = Array.isArray(conversation?.messages) ? conversation.messages : [];
-
   const qLower = normalized.toLowerCase();
 
-  // 具体搜索：纯正的子串包含匹配（支持中文词句、代码片段、标点符号、日志文本等精确命中）
   if (title.toLowerCase().includes(qLower)) return true;
   if (preview.toLowerCase().includes(qLower)) return true;
+  if (String(conversation?.agent?.name || "").toLowerCase().includes(qLower)) return true;
   for (const m of messages) {
     const c = String(m?.content || "").toLowerCase();
     const r = String(m?.reasoning || "").toLowerCase();
@@ -1798,12 +2429,6 @@ function matchConversation(conversation, query) {
   }
 
   return false;
-}
-
-function filterConversations(conversations, query) {
-  const normalized = String(query || "").trim();
-  if (!normalized) return conversations;
-  return conversations.filter((conversation) => matchConversation(conversation, normalized));
 }
 
 function latestConversationTime(conversations) {
@@ -1817,7 +2442,8 @@ function latestConversationTime(conversations) {
 function getConversationPreview(conversation) {
   const messages = Array.isArray(conversation?.messages) ? conversation.messages : [];
   const previewMessage = [...messages].reverse().find((m) => String(m?.content || "").trim());
-  return String(previewMessage?.content || "暂无消息内容").replace(/\s+/g, " ").trim();
+  const fallback = String(conversation?.preview || conversation?.title || "").trim();
+  return String(previewMessage?.content || fallback || "暂无消息内容").replace(/\s+/g, " ").trim();
 }
 
 function isUserRole(role) {
@@ -1859,27 +2485,56 @@ function formatRelativeTime(ts) {
   return new Date(ts).toLocaleDateString();
 }
 
+function formatCompactTime(ts) {
+  if (!ts) return "未知时间";
+  const d = new Date(ts);
+  const time = d.getTime();
+  if (!Number.isFinite(time)) return "未知时间";
+  const diff = Date.now() - time;
+  const minute = 60 * 1000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  if (diff >= 0 && diff < minute) return "刚刚";
+  if (diff >= 0 && diff < hour) return `${Math.floor(diff / minute)} 分钟前`;
+  if (diff >= 0 && diff < day) return `${Math.floor(diff / hour)} 小时前`;
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  if (d.getFullYear() === now.getFullYear()) {
+    return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
+}
+
 function AgentAvatar({ agent, size = "md" }) {
-  const sizeClass = size === "lg" ? "w-10 h-10 rounded-xl" : "w-8 h-8 rounded-lg";
+  const sizeClass =
+    size === "lg"
+      ? "w-10 h-10 rounded-xl"
+      : size === "xs"
+        ? "w-5 h-5 rounded-md"
+        : "w-8 h-8 rounded-lg";
+  const px = size === "lg" ? 40 : size === "xs" ? 20 : 32;
+
   if (agent?.id === GROUP_SOURCE_ID) {
     return (
-      <div className={`${sizeClass} bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0`}>
-        <MessageSquareText size={size === "lg" ? 20 : 16} />
+      <div
+        className={`${sizeClass} flex shrink-0 items-center justify-center bg-violet-500/10 text-violet-600 dark:text-violet-400`}
+      >
+        <MessageSquareText size={size === "lg" ? 20 : size === "xs" ? 12 : 16} />
       </div>
     );
   }
   return (
-    <div className={`${sizeClass} overflow-hidden bg-muted flex items-center justify-center shrink-0`}>
+    <div className={`${sizeClass} flex shrink-0 items-center justify-center overflow-hidden bg-muted`}>
       <StandardAgentAvatar
         agentId={agent?.id}
         agentType={agent?.type}
         avatar={agent?.avatar}
         name={agent?.name}
         url={agent?.metadata?.url}
-        size={size === "lg" ? 40 : 32}
+        size={px}
         imageClassName="w-full h-full object-cover"
-        brandClassName={size === "lg" ? "p-1.5" : "p-1"}
-        textClassName={size === "lg" ? "text-lg" : "text-sm"}
+        brandClassName={size === "lg" ? "p-1.5" : size === "xs" ? "p-0.5" : "p-1"}
+        textClassName={size === "lg" ? "text-lg" : size === "xs" ? "text-[10px]" : "text-sm"}
       />
     </div>
   );

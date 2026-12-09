@@ -28,7 +28,7 @@ export const DEFAULT_BUILTIN_EXTENSIONS: EdenExtensionManifest[] = [
   {
     id: "eden.builtin.question",
     name: "审批",
-    description: "AI 权限申请、敏感操作审批与 Ask User 决策便签",
+    description: "AI 权限申请、敏感操作审批与 Ask User 决策插件",
     version: "1.0.0",
     icon: "ShieldCheck",
     author: "Eden Core Team",
@@ -100,7 +100,7 @@ interface ExtensionStoreState {
   // 是否处于沉浸式最大化状态
   isMaximized: boolean;
 
-  // 跟着聊天室走的便签开启配置: { [sessionId]: { [extensionId]: boolean } }
+  // 跟着聊天室走的插件开启配置: { [sessionId]: { [extensionId]: boolean } }
   // 默认全部为 false（都不展示），用户需在聊天详情手动开启
   sessionExtensionVisibility: Record<string, Record<string, boolean>>;
 
@@ -111,7 +111,7 @@ interface ExtensionStoreState {
   toggleMaximize: () => void;
   setPanelWidth: (id: string, width: number) => void;
 
-  // 会话级/聊天室级便签显隐管理 (按聊天室隔离)
+  // 会话级/聊天室级插件显隐管理 (按聊天室隔离)
   toggleSessionExtension: (scopeKey: string, extensionId: string, mirrorKey?: string) => void;
   setSessionExtensionVisible: (scopeKey: string, extensionId: string, visible: boolean, mirrorKey?: string) => void;
   setSessionExtensionMap: (scopeKey: string, map: Record<string, boolean>) => void;
@@ -364,7 +364,7 @@ export const useExtensionStore = create<ExtensionStoreState>()(
           }
         });
 
-        // 清理会话便签可见性配置中废弃键
+        // 清理会话插件可见性配置中废弃键
         const cleanSessionVisibility: Record<string, Record<string, boolean>> = {};
         if (persistedState.sessionExtensionVisibility) {
           for (const [scopeKey, map] of Object.entries(

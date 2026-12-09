@@ -73,8 +73,8 @@ export type BridgeMessageType =
   | "EDEN_EXT_STORAGE_SET"    // 插件 -> 宿主: 写入插件专属存储
   | "EDEN_EXT_RESIZE"         // 插件 -> 宿主: 建议调整侧栏宽度
   | "EDEN_EXT_NOTIFY"         // 插件 -> 宿主: 发出通知气泡/红点
-  | "EDEN_MEMO_SAVE"          // 插件 -> 宿主: 保存便签数据
-  | "EDEN_MEMO_UPDATED";      // 宿主 -> 插件: 便签数据已更新
+  | "EDEN_MEMO_SAVE"          // 插件 -> 宿主: 保存插件数据
+  | "EDEN_MEMO_UPDATED";      // 宿主 -> 插件: 插件数据已更新
 
 export interface BridgeMessage<T = any> {
   source: "eden-host" | "eden-extension";

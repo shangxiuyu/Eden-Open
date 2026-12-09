@@ -55,17 +55,23 @@ class MessageHistoryCommandHandler:
                 "metadata": item["metadata"],
             }
             is_user = item["sender_id"] == "WebUser"
+            item_meta = item["metadata"] or {}
+            is_system = (
+                item["sender_id"] == "system"
+                or item.get("type") == "system"
+                or bool(item_meta.get("is_system_notice"))
+            )
             sender_name = item.get("sender_name")
-            if not sender_name and not is_user:
+            if not sender_name and not is_user and not is_system:
                 agent = self._hub.get_agent(item["sender_id"])
                 sender_name = agent.name if agent else None
             messages.append({
                 "id": item["id"], "sessionId": session_id,
-                "sender": "user" if is_user else "agent", "senderId": item["sender_id"],
+                "sender": "user" if is_user else ("system" if is_system else "agent"), "senderId": item["sender_id"],
                 "senderName": sender_name, "content": item["content"],
                 "reasoning": item["reasoning"],
                 "timestamp": int(item["timestamp"].timestamp() * 1000),
-                "isUser": is_user, "isStreaming": False, **(item["metadata"] or {}),
+                "isUser": is_user, "isStreaming": False, **item_meta,
             })
         await self._send(websocket, {"type": "message_history", "data": {
             "sessionId": session_id, "messages": messages,

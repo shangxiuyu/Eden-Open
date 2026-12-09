@@ -1,6 +1,6 @@
 """
 Eden Universal Session Memo REST API
-统一会话便签 REST 接口
+统一会话插件 REST 接口
 """
 
 import logging
@@ -58,7 +58,7 @@ def create_memo_router(
     async def list_session_memos(
         session_id: str, request: Request, include_catalog: bool = False
     ):
-        """列出指定会话的所有便签状态"""
+        """列出指定会话的所有插件状态"""
         tenant_id = await authorize(request, session_id)
         memos = await memo_manager.list_memos(
             session_id, tenant_id=tenant_id, include_catalog=include_catalog
@@ -71,7 +71,7 @@ def create_memo_router(
 
     @api_router.get("/api/sessions/{session_id}/memos/{memo_id}")
     async def get_session_memo(session_id: str, memo_id: str, request: Request):
-        """获取指定会话中某个便签的具体状态"""
+        """获取指定会话中某个插件的具体状态"""
         tenant_id = await authorize(request, session_id)
         memo = await memo_manager.get_memo(session_id, memo_id, tenant_id=tenant_id)
         if not memo:
@@ -91,7 +91,7 @@ def create_memo_router(
     async def save_session_memo(
         session_id: str, memo_id: str, payload: SaveMemoRequest, request: Request
     ):
-        """保存或修改便签内容"""
+        """保存或修改插件内容"""
         tenant_id = await authorize(request, session_id)
         try:
             saved = await memo_manager.save_memo(
@@ -117,7 +117,7 @@ def create_memo_router(
 
     @api_router.delete("/api/sessions/{session_id}/memos/{memo_id}")
     async def delete_session_memo(session_id: str, memo_id: str, request: Request):
-        """删除指定便签"""
+        """删除指定插件"""
         tenant_id = await authorize(request, session_id)
         try:
             success = await memo_manager.delete_memo(
@@ -133,7 +133,7 @@ def create_memo_router(
 
     @api_router.get("/api/sessions/{session_id}/mounted_extensions")
     async def get_mounted_extensions(session_id: str, request: Request):
-        """获取当前会话挂载启用的便签列表"""
+        """获取当前会话挂载启用的插件列表"""
         tenant_id = await authorize(request, session_id)
         exts = await memo_manager.get_mounted_extensions(
             session_id, tenant_id=tenant_id
@@ -151,7 +151,7 @@ def create_memo_router(
     async def set_mounted_extensions(
         session_id: str, payload: SetMountedExtensionsRequest, request: Request
     ):
-        """设置当前会话挂载启用的便签列表"""
+        """设置当前会话挂载启用的插件列表"""
         tenant_id = await authorize(request, session_id)
         try:
             saved = await memo_manager.set_mounted_extensions(

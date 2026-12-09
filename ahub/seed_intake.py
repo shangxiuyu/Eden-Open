@@ -44,6 +44,7 @@ UNKNOWN = "unknown"
 EDEN_ROOM_CAPTURE_KEY = "eden-room"
 EDEN_ROOM_SOURCE_HOST = "eden.local"
 EDEN_ROOM_SOURCE_KIND = "eden_room"
+EXTERNAL_CLI_SOURCE_KIND = "external_cli"
 
 _INTERNAL_ARTIFACT_PREFIXES = (
     "[树状知识库",
@@ -133,8 +134,9 @@ def classify_id_kind(*, source_kind: Any, conversation_id: Any, url: Any = "") -
 
     kind = str(source_kind or "").strip().lower()
     # The network path reads the id out of the request body, so it is the site's
-    # own conversation id; internal Eden rooms always carry their native room id.
-    if kind in ("network", "mixed", EDEN_ROOM_SOURCE_KIND):
+    # own conversation id; internal Eden rooms and local external CLI/IDE histories
+    # always carry their native conversation/session id.
+    if kind in ("network", "mixed", EDEN_ROOM_SOURCE_KIND, EXTERNAL_CLI_SOURCE_KIND):
         return NATIVE
     if kind == "dom":
         # `domConvId` has exactly two outcomes: a token lifted by `genericConvId`

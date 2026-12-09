@@ -19,8 +19,11 @@
 # 列出当前已配置的定时任务
 eden task list
 
-# 创建新的定时任务
+# 创建定点汇报任务（默认 chat）
 eden task create '{"title":"微信每日摘要","prompt":"请读取今日微信群聊记录并提炼待办汇报","schedule_expr":"0 22 * * *"}'
+
+# 创建静默巡检/盯盘任务（无变化自动跳过，0 打扰；有结果才推送）
+eden task create '{"title":"盯项目构建状态","prompt":"检查 /path/to/repo 最近构建日志，如有报错总结原因","schedule_expr":"30m","delivery_mode":"notify_on_change"}'
 
 # 取消定时任务
 eden task cancel <task_id>
@@ -29,11 +32,38 @@ eden task cancel <task_id>
 ## 参数说明
 
 - `title`：任务简短标题（例如“微信每日摘要”）。
-- `prompt`：到期触发时注入给 Agent 的具体执行指令。
+- `prompt`：到期触发时注入给 Agent 的具体执行指令。**必须自包含**（写明背景、目标路径/对象与产出要求，不依赖临时聊天上下文）。
 - `schedule_expr`：
   - 每天定时（Cron）：`0 22 * * *`（每天 22:00）、`0 9 * * 1-5`（工作日 09:00）
   - 周期触发（Interval）：`30m`（每30分钟）、`2h`（每2小时）、`1d`（每天）
   - 指定时刻（Once）：ISO 时间字符串如 `2026-11-05T09:30:00`
 - `schedule_type`：可选，`"cron"`、`"interval"`、`"once"`（不传则自动推断）。
-- `agent_id`：可选，默认当前 Agent。
+- `delivery_mode`：可选，默认 `"chat"`：
+  - `"chat"`：定点汇报/提醒，直接唤醒当前会话交付结果；
+  - `"notify_on_change"`：**巡检/盯盘首选**，在后台隔离上下文核查（带原房间最近 5 条只读背景），若无变化输出 `SILENT_OK` 则静默跳过不打扰，有明确进展或异常才向会话推送精炼结果；
+  - `"silent"`：纯后台静默执行，不向主聊天窗推送消息。
+- `misfire_policy`：可选，默认 `"catch_up_within_grace"`（30 分钟内休眠唤醒补跑，适合日报/汇总）；强时效提醒（如“8点开会/吃药”）请传 `"skip"`（过期不补发）。
+- `agent_id`：可选，默认当前 Agent（单 Agent 生效上限 20 条，周期任务最小间隔 5 分钟，同会话同标题同周期自动去重更新）。
 - `session_id`：可选，默认当前会话窗口。
+
+---
+
+## 心跳与关注清单工具 (`eden heartbeat`)
+
+除确定性的定时任务外，你还拥有自主的**心跳关注清单（Watchlist）**与**主动休眠（Snooze）**工具，用于软性跟进和主动克制打扰：
+
+```bash
+# 查看自己当前登记的持续关注清单
+eden heartbeat list
+
+# 添加持续关注项（下次心跳会自动带入上下文核查；单 Agent 上限 15 条，同主题自动去重）
+eden heartbeat watch '{"topic":"盯下周二路演PPT定稿","note":"若用户已发定稿则标记 done","expires_in_hours":120}'
+
+# 事项已完结，从关注清单移除
+eden heartbeat done <item_id>
+
+# 主动推迟下次心跳（例如用户表示接下来两天闭关不希望被打扰，范围 1~168 小时）
+eden heartbeat snooze 48 "用户闭关写代码，先不打扰"
+```
+
+- 在心跳决策 JSON 中，也可附带可选字段 `"next_check_hours": <小时数>` 自主建议下次唤醒节奏（平台会自动夹紧在最小冷却与 7 天护栏内）。

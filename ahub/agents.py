@@ -54,12 +54,11 @@ from ahub.agent_runtime_helpers import (
     get_llm_env_vars,
 )
 from ahub.cli_agent_base import CLIAgentBase
-from ahub.agent_adapters.adam import AdamAdapter
+from ahub.agent_adapters.eden import EdenAdapter
 from ahub.agent_adapters.alice import AliceAdapter
 from ahub.agent_adapters.eve import EveAdapter
 from ahub.agent_adapters.cli_simple import (
     AntigravityAdapter,
-    GeminiCLIAdapter,
     KratosAdapter,
 )
 from ahub.agent_adapters.generic_agent import GenericAgentAdapter

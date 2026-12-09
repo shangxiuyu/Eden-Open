@@ -470,7 +470,7 @@ async def meter_distillation(
     model: str,
     usage: Optional[Dict[str, Any]],
     run_id: str,
-    agent_name: str = "Adam",
+    agent_name: str = "Eden",
 ) -> int:
     """把一次蒸馏的用量记到**平台 owner** 的 Eden 额度上。
 
@@ -2631,7 +2631,7 @@ def _direct_distill_prompt(
     wiki_context: str,
     transcript: str,
     project_hint: str = "",
-    agent_name: str = "Adam",
+    agent_name: str = "Eden",
     tree_readme: str = "",
 ) -> str:
     project_clause = f"\n用户指定当前会话关联项目：【{project_hint}】\n" if project_hint else ""
@@ -2892,7 +2892,7 @@ def _build_direct_page_patches(
             "operation": "update_page" if exists else "create_page",
             "page_title": page_title,
             "page_type": _page_type_from_path(target_path),
-            "rationale": f"Adam 结合知识树现状完成增量架构演进（共 {len(ops)} 项沉淀）",
+            "rationale": f"Eden 结合知识树现状完成增量架构演进（共 {len(ops)} 项沉淀）",
             "draft_markdown": body.strip() + "\n",
             "base_revision": _page_revision(root, target_path),
             "evidence_refs": evidence_refs,
@@ -2905,7 +2905,7 @@ def _build_direct_page_patches(
     return operations, patches
 
 
-_ADAM_TREE_TOOLS: List[Dict[str, Any]] = [
+_EDEN_TREE_TOOLS: List[Dict[str, Any]] = [
     {
         "type": "function",
         "function": {
@@ -3158,7 +3158,7 @@ def _cleanup_empty_branch_dirs(root: Path, start_dir: Path) -> None:
         current = current.parent
 
 
-def _execute_adam_tree_tool(
+def _execute_eden_tree_tool(
     *,
     root: Path,
     run_id: str,
@@ -3172,7 +3172,7 @@ def _execute_adam_tree_tool(
     snapshotted_paths: set[str],
     changed_paths: List[str],
     deleted_paths: List[str],
-    adam_operations: List[Dict[str, Any]],
+    eden_operations: List[Dict[str, Any]],
 ) -> str:
     try:
         args = json.loads(raw_arguments or "{}")
@@ -3240,7 +3240,7 @@ def _execute_adam_tree_tool(
     if tool_name == "write_tree_page":
         raw_path = str(args.get("target_path") or "").strip()
         markdown = str(args.get("markdown") or "").strip()
-        reason = str(args.get("reason") or "Adam 自动维护页面").strip()[:120]
+        reason = str(args.get("reason") or "Eden 自动维护页面").strip()[:120]
         if not markdown:
             return json.dumps({"ok": False, "error": "markdown 内容不能为空"}, ensure_ascii=False)
         try:
@@ -3350,7 +3350,7 @@ def _execute_adam_tree_tool(
 
         parts = Path(target).parts
         project_names = [parts[1]] if len(parts) > 2 and parts[0] == PROJECT_ROOT else []
-        adam_operations.append(
+        eden_operations.append(
             {
                 "id": f"op-{uuid.uuid4().hex[:12]}",
                 "title": page_title,
@@ -3405,7 +3405,7 @@ def _execute_adam_tree_tool(
             changed_paths.remove(target)
         if target not in deleted_paths:
             deleted_paths.append(target)
-        adam_operations.append(
+        eden_operations.append(
             {
                 "id": f"op-{uuid.uuid4().hex[:12]}",
                 "title": _page_title_from_path(target),
@@ -3425,7 +3425,7 @@ def _execute_adam_tree_tool(
 
     if tool_name == "noop_decision":
         reason = str(args.get("reason") or "本次对话无可沉淀长半衰期知识，保持现有 Tree 不动。").strip()[:150]
-        adam_operations.append(
+        eden_operations.append(
             {
                 "id": f"op-{uuid.uuid4().hex[:12]}",
                 "title": "保持沉默 (NOOP)",
@@ -3446,7 +3446,7 @@ def _execute_adam_tree_tool(
     return json.dumps({"ok": False, "error": f"未知工具: {tool_name}"}, ensure_ascii=False)
 
 
-async def _invoke_adam_provider(
+async def _invoke_eden_provider(
     provider: Any,
     model: str,
     messages: List[ProviderMessage],
@@ -3477,7 +3477,7 @@ async def create_distill_run(
     provider: Any,
     model: str,
     project_hint: str = "",
-    agent_name: str = "Adam",
+    agent_name: str = "Eden",
     source_type: str = SOURCE_TYPE_CHAT,
     source_host: str = "",
     source_ref: str = "",
@@ -3516,24 +3516,24 @@ async def create_distill_run(
     snapshotted_paths: set[str] = set()
     changed_paths: List[str] = []
     deleted_paths: List[str] = []
-    adam_operations: List[Dict[str, Any]] = []
+    eden_operations: List[Dict[str, Any]] = []
     tool_trace: List[Dict[str, Any]] = []
     llm_usage: Optional[Dict[str, Any]] = None
     summary = ""
     proposals: List[Dict[str, Any]] = []
-    used_adam_tools = False
+    used_eden_tools = False
     json_fallback_retries = 0
     max_turns = 12
 
     for turn in range(max_turns):
         try:
-            response_msg, turn_usage = await _invoke_adam_provider(
-                provider, model, conversation, tools=_ADAM_TREE_TOOLS
+            response_msg, turn_usage = await _invoke_eden_provider(
+                provider, model, conversation, tools=_EDEN_TREE_TOOLS
             )
         except Exception as exc:
-            if getattr(exc, "status_code", None) is not None or turn == 0 and used_adam_tools:
+            if getattr(exc, "status_code", None) is not None or turn == 0 and used_eden_tools:
                 raise
-            if used_adam_tools:
+            if used_eden_tools:
                 break
             raise
         llm_usage = _accumulate_usage(llm_usage, turn_usage)
@@ -3547,7 +3547,7 @@ async def create_distill_run(
         )
 
         if tool_calls:
-            used_adam_tools = True
+            used_eden_tools = True
             conversation.append(
                 ProviderMessage(
                     role="assistant",
@@ -3559,7 +3559,7 @@ async def create_distill_run(
             for tc in tool_calls:
                 fn_info = tc["function"]
                 tool_name = fn_info["name"]
-                tool_output = _execute_adam_tree_tool(
+                tool_output = _execute_eden_tree_tool(
                     root=root,
                     run_id=run_id,
                     source_page_path=source_page_path,
@@ -3572,7 +3572,7 @@ async def create_distill_run(
                     snapshotted_paths=snapshotted_paths,
                     changed_paths=changed_paths,
                     deleted_paths=deleted_paths,
-                    adam_operations=adam_operations,
+                    eden_operations=eden_operations,
                 )
                 tool_trace.append({"tool": tool_name, "arguments": fn_info["arguments"], "result": tool_output[:300]})
                 conversation.append(
@@ -3585,13 +3585,13 @@ async def create_distill_run(
                 )
                 if tool_name == "noop_decision":
                     # 决策保持沉默，无需继续多轮
-                    used_adam_tools = True
+                    used_eden_tools = True
                     break
             if any(tc["function"]["name"] == "noop_decision" for tc in tool_calls):
                 break
             continue
 
-        if used_adam_tools:
+        if used_eden_tools:
             summary = raw_content
             break
 
@@ -3639,16 +3639,16 @@ async def create_distill_run(
 
     last_message_id = str(messages[-1].get("id") or "") if messages else ""
 
-    if used_adam_tools:
+    if used_eden_tools:
         all_touched = [*changed_paths, *deleted_paths]
         has_mutations = bool(all_touched)
-        has_noop = any(op.get("operation") == "noop" for op in adam_operations)
+        has_noop = any(op.get("operation") == "noop" for op in eden_operations)
         if not summary:
             if has_noop:
-                noop_reasons = [op["reason"] for op in adam_operations if op.get("operation") == "noop"]
+                noop_reasons = [op["reason"] for op in eden_operations if op.get("operation") == "noop"]
                 summary = f"已审阅对话，保持知识树不动（{noop_reasons[-1]}）" if noop_reasons else "已审阅对话，保持知识树不动"
             else:
-                summary = f"Adam 已直接维护 {len(changed_paths)} 个页面" + (
+                summary = f"Eden 已直接维护 {len(changed_paths)} 个页面" + (
                     f"并清理 {len(deleted_paths)} 个冗余页面" if deleted_paths else ""
                 )
         run = {
@@ -3672,16 +3672,16 @@ async def create_distill_run(
             "tasks": [],
             "entities": [],
             "relationships": [],
-            "candidate_count": len(adam_operations),
-            "accepted_candidate_count": len(adam_operations),
+            "candidate_count": len(eden_operations),
+            "accepted_candidate_count": len(eden_operations),
             "skipped_candidate_count": 0,
-            "operations": adam_operations,
+            "operations": eden_operations,
             "page_patches": [],
             "changed_paths": changed_paths,
             "deleted_paths": deleted_paths,
             "tool_trace": tool_trace,
-            "review_digest": _review_digest([{**op, "state": "pending"} for op in adam_operations]),
-            "applied_candidate_ids": [op["id"] for op in adam_operations],
+            "review_digest": _review_digest([{**op, "state": "pending"} for op in eden_operations]),
+            "applied_candidate_ids": [op["id"] for op in eden_operations],
             "applied_patch_ids": [],
         }
         if has_mutations:
@@ -3735,7 +3735,7 @@ async def create_distill_run(
     if bill_tokens:
         run["billed_tokens"] = await meter_distillation(
             # 按档位（eden-code）计价，不是解析后的后端模型名 —— 价格表里档位
-            # 带官方加价，而且 Adam 自己的聊天也是按档位计的
+            # 带官方加价，而且 Eden 自己的聊天也是按档位计的
             model=billing_model or model,
             usage=llm_usage,
             run_id=run["id"],
@@ -4312,7 +4312,7 @@ def apply_distill_run(*, root: Path, run_id: str, candidate_ids: Optional[Sequen
         _refresh_tree_index(root)
         _append_tree_log(root, run, changed, "distill")
         _write_json(_runs_root(root) / f"{run_id}.json", run)
-        author_name = str(run.get("distilled_by") or "Adam")
+        author_name = str(run.get("distilled_by") or "Eden")
         git_commit_tree(
             root,
             f"{author_name}: 增量沉淀 [会话: {run.get('room_name') or '原会话'}] (run: {run_id[:8]})",
@@ -4358,7 +4358,7 @@ def apply_distill_run(*, root: Path, run_id: str, candidate_ids: Optional[Sequen
     _refresh_tree_index(root)
     _append_tree_log(root, run, changed, "distill-legacy")
     _write_json(_runs_root(root) / f"{run_id}.json", run)
-    author_name = str(run.get("distilled_by") or "Adam")
+    author_name = str(run.get("distilled_by") or "Eden")
     git_commit_tree(
         root,
         f"{author_name}: 增量沉淀 [会话: {run.get('room_name') or '原会话'}] (run: {run_id[:8]})",

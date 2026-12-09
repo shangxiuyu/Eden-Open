@@ -38,8 +38,6 @@
 
 ## 📸 界面预览
 
-### 桌面端 / Web
-
 <p align="center">
   <img src="docs/screenshots/chatroom.png" alt="多 Agent 群聊协作" width="100%" />
   <br />
@@ -78,23 +76,6 @@
   <tr>
     <td align="center"><b>生活服务 Agent（需求拆解与清单推荐）</b></td>
     <td align="center"><b>侧边栏内嵌网页（对话到下单结算闭环）</b></td>
-  </tr>
-</table>
-
-### 移动端
-
-<table>
-  <tr>
-    <td width="25%"><img src="docs/screenshots/mobile-chatlist.png" alt="移动端 - 聊天列表" /></td>
-    <td width="25%"><img src="docs/screenshots/mobile-chat.png" alt="移动端 - 会话" /></td>
-    <td width="25%"><img src="docs/screenshots/mobile-agent.png" alt="移动端 - Agent" /></td>
-    <td width="25%"><img src="docs/screenshots/mobile-discover.png" alt="移动端 - 发现" /></td>
-  </tr>
-  <tr>
-    <td align="center"><b>聊天列表</b></td>
-    <td align="center"><b>多 Agent 会话</b></td>
-    <td align="center"><b>Agent / 通讯录</b></td>
-    <td align="center"><b>发现</b></td>
   </tr>
 </table>
 

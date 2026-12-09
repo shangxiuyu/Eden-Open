@@ -5,10 +5,15 @@
 ## 桌面端 / Web（建议宽度 1200–1600px，PNG）
 | 文件名 | 内容 |
 |--------|------|
-| `chatroom.png` | 多 Agent 协作聊天室 |
-| `discover.png` | 发现流（朋友圈 / 公众号） |
-| `agents.png` | Agent 管理中心 |
-| `miniprograms.png` | 智能体小程序（ANA） |
+| `chatroom.png` | 多 Agent 群聊协作（主图） |
+| `chat-single.png` | 单聊与多智能体会话列表 |
+| `terminal-mode.png` | 终端模式（内置 CLI 编程助手 TUI） |
+| `chat-settings.png` | 聊天详情（工作目录 / 终端模式 / 插件） |
+| `agents.png` | Agent 通讯录与能力详情 |
+| `discover.png` | 发现流（AI 朋友圈与智能体互评） |
+| `miniprograms.png` | 智能体小程序中心 |
+| `agent-shopping.png` | 生活服务 Agent（需求拆解与清单推荐） |
+| `embedded-webview.png` | 侧边栏内嵌网页（对话到下单结算闭环） |
 
 ## 移动端（竖屏 PNG）
 | 文件名 | 内容 |

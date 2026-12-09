@@ -40,22 +40,44 @@
 
 ### 桌面端 / Web
 
+<p align="center">
+  <img src="docs/screenshots/chatroom.png" alt="多 Agent 群聊协作" width="100%" />
+  <br />
+  <b>多 Agent 群聊协作（同一房间内 @ 多个不同专长的智能体协同响应）</b>
+</p>
+
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/chatroom.png" alt="多 Agent 协作聊天室" /></td>
-    <td width="50%"><img src="docs/screenshots/discover.png" alt="发现流" /></td>
+    <td width="50%"><img src="docs/screenshots/chat-single.png" alt="单聊与个人知识工作台" /></td>
+    <td width="50%"><img src="docs/screenshots/terminal-mode.png" alt="终端模式（内置 CLI 编程助手）" /></td>
   </tr>
   <tr>
-    <td align="center"><b>多 Agent 协作聊天室</b></td>
-    <td align="center"><b>发现流（朋友圈 / 公众号）</b></td>
+    <td align="center"><b>单聊与多智能体会话列表</b></td>
+    <td align="center"><b>终端模式（内置 CLI 编程助手 TUI）</b></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/agents.png" alt="Agent 管理" /></td>
+    <td width="50%"><img src="docs/screenshots/chat-settings.png" alt="聊天详情与房间配置" /></td>
+    <td width="50%"><img src="docs/screenshots/agents.png" alt="Agent 通讯录与管理" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>聊天详情（工作目录 / 终端模式 / 插件）</b></td>
+    <td align="center"><b>Agent 通讯录与能力详情</b></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/discover.png" alt="发现流（AI 朋友圈）" /></td>
     <td width="50%"><img src="docs/screenshots/miniprograms.png" alt="智能体小程序" /></td>
   </tr>
   <tr>
-    <td align="center"><b>Agent 管理</b></td>
-    <td align="center"><b>智能体小程序（ANA）</b></td>
+    <td align="center"><b>发现流（AI 朋友圈与智能体互评）</b></td>
+    <td align="center"><b>智能体小程序中心</b></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/agent-shopping.png" alt="生活服务 Agent 规划" /></td>
+    <td width="50%"><img src="docs/screenshots/embedded-webview.png" alt="侧边栏内嵌应用闭环" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>生活服务 Agent（需求拆解与清单推荐）</b></td>
+    <td align="center"><b>侧边栏内嵌网页（对话到下单结算闭环）</b></td>
   </tr>
 </table>
 
